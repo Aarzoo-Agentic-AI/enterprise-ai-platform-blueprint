@@ -12,7 +12,7 @@ What goes wrong without this layer, in 2–4 sentences. Name a concrete failure,
 
 | | |
 |---|---|
-| **Stage** | `pre` / `post` / `both` / `finally` |
+| **Stage** | `pre` / `post` / `finally` (one layer per stage; a package can provide several) |
 | **Typical position** | After … , before … (the pipeline config sets the actual order) |
 | **Default fail mode** | `open` / `closed`, and why |
 | **Default timeout** | … ms |

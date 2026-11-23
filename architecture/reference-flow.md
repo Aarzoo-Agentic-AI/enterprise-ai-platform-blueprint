@@ -99,6 +99,6 @@ When the reply is streamed, `post` layers handle it chunk by chunk:
 
 - **Output guardrails** check a sliding window of recent text, so an unsafe phrase split across two chunks is still caught. A `block` mid-stream stops the stream and sends the policy message.
 - **Detokenize** holds back a few characters at the end of each chunk, so a placeholder split across chunks (`<PERS` + `ON_1>`) is still restored.
-- Layers that need the whole reply (for example, an output schema check) declare it, and the pipeline buffers for them.
+- Layers that don't support streaming (for example, an output schema check) get the whole reply: the pipeline buffers from that layer onward, so such layers go last in `post`.
 
 These rules are recorded in ADR-0004 (Day 3).

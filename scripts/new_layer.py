@@ -35,7 +35,7 @@ PLANNED_FILES = {
     "reference/pyproject.toml",
     f"reference/src/{PACKAGE_PLACEHOLDER}/__init__.py",
     f"reference/src/{PACKAGE_PLACEHOLDER}/layer.py",
-    "reference/tests/test_layer.py",
+    f"reference/tests/test_{PACKAGE_PLACEHOLDER}.py",
 }
 
 # The README lists only files the layer actually has, so links never break.

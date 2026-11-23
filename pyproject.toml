@@ -8,6 +8,7 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "mypy>=1.10",
     "pytest>=8",
     "ruff>=0.6",
 ]
@@ -19,8 +20,8 @@ package = false
 [tool.uv.workspace]
 # Each layer's code lives in a workspace member with a valid import name (eap_*).
 # Globs pick up new members automatically once they have a pyproject.toml.
-# "contracts" is added on Day 3, when that package is created.
 members = [
+    "contracts",
     "layers/*/reference",
     "providers/*",
     "solutions/*",
@@ -38,6 +39,14 @@ select = ["E", "F", "I", "UP", "B"]
 [tool.ruff.lint.isort]
 known-first-party = ["eap_*"]
 
+[tool.mypy]
+python_version = "3.12"
+strict = true
+plugins = ["pydantic.mypy"]
+exclude = ["^templates/"]
+
 [tool.pytest.ini_options]
 # importlib mode lets every layer use the same test file names without clashing.
 addopts = "-q --import-mode=importlib"
+# Template tests contain placeholders and only run once generated.
+norecursedirs = [".git", ".venv", "templates"]

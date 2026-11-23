@@ -119,7 +119,7 @@ Recorded as **ADR-0003** on Day 3.
 |---|---|---|
 | Language | **Python 3.12+** | Most AI security, evaluation, and PII tools are in Python |
 | Packaging | **uv** (workspace) | Fast, one lockfile, simple monorepo setup |
-| Code quality | **ruff** (lint + format), **pyright** or **mypy** (types) | Fast, standard, easy in CI |
+| Code quality | **ruff** (lint + format), **mypy** (strict, with the Pydantic plugin) | Fast, standard, pure Python, easy in CI |
 | Tests | **pytest** | Standard; simple to run for contributors |
 | HTTP (gateway, demo) | **FastAPI** + **httpx** | Async, streaming support, OpenAPI docs for free |
 | Data models | **Pydantic v2** | Shared interface types with validation |
@@ -252,13 +252,13 @@ Every layer implements the same small contract:
 
 - **Context:** request ID, tenant, user/principal, messages, metadata, findings collected from earlier layers.
 - **Decision:** `allow` | `block` | `transform` | `flag`, plus reasons and latency.
-- **Layer:** a name, a stage (`pre` / `post` / `both`), a `fail_mode` (`open` / `closed`), a `timeout_ms`, and an **async** `process(context) → (context, decision)` method.
+- **Layer:** a name, a stage (`pre` / `post` / `finally`; a package that works in two stages provides one layer per stage, e.g. `sanitization` and `sanitization.detokenize`), a `fail_mode` (`open` / `closed`), a `timeout_ms`, and an **async** `process(context) → (context, decision)` method.
 
 ### Runtime rules (decided on Day 3, recorded in ADR-0002)
 
 - **Async-first.** `process` is `async`. A layer with sync code is wrapped by the pipeline (run in a thread), so layer authors can write either.
 - **How decisions combine.** Precedence is **`block` > `transform` > `flag` > `allow`**. The first `block` stops the `pre`/`post` chain. `transform` changes the context passed to the next layer. `flag` adds findings without changing anything. Every layer's findings build up in `context.findings` in order, so later layers and the audit log see all of them.
-- **Errors and timeouts.** The pipeline runner, not each layer, wraps every layer call with its `timeout_ms`. On an exception or timeout it applies that layer's `fail_mode`: `closed` → `block` with reason `layer_error`; `open` → `flag` with reason `layer_error`, and the request continues. Defaults: guardrails and sanitization are `closed`; FinOps metering and observability are `open`.
+- **Errors and timeouts.** The pipeline runner, not each layer, wraps every layer call with its `timeout_ms`. On an exception or timeout it applies that layer's `fail_mode`: `closed` → `block` with reason `layer_error` or `layer_timeout`; `open` → `flag` with the same reason, and the request continues. Defaults: guardrails and sanitization are `closed`; FinOps metering and observability are `open`.
 - **Always-run stage.** A `finally` stage runs on **every** path: allowed, blocked, or error. FinOps metering and the audit step live here, because every request needs an audit record, and many blocked requests still cost money (a reply blocked in `post` was already generated; model-based checks use tokens even when they block in `pre`).
 - **Minimal audit step (v0.1).** Writes one JSON line per request (request ID, tenant, decisions, findings, token counts, latency) to a local file. It never writes raw prompts or restored PII, only tokenized text and finding types. The full Observability & Audit layer (OTel, tamper-evident log) replaces it later through the same interface.
 - **Contract versioning.** `eap-contracts` follows semver from `0.1.0`. Breaking changes need a new ADR and a minor version bump while below `1.0`.
@@ -267,8 +267,8 @@ Every layer implements the same small contract:
 
 Streaming affects the Gateway, output guardrails, and detokenizing, so it is part of the contract from the start:
 
-- Post-stage layers can implement an optional **`process_chunk(context, chunk) → (chunk, decision)`** method.
-- Layers that need the full response (e.g., output schema checks) declare **`needs_full_response = True`**; the pipeline buffers for them.
+- Post-stage layers can implement the optional **`StreamingLayer`** methods: **`process_chunk(context, chunk) → (text, decision)`**, and **`flush(context) → (text, decision)`** at the end of the stream, which returns any text still held back.
+- Layers that don't implement them (e.g., output schema checks) get the full response; the pipeline buffers from that layer onward, so non-streaming `post` layers go last.
 - Detokenizing keeps a **small look-ahead buffer**, so a token split across two chunks is still restored correctly.
 - A `block` decision mid-stream **stops the stream** and returns a policy message.
 - Output guardrails on streams check a **sliding window** of recent text, not single chunks, so a phrase split across chunks is still caught.

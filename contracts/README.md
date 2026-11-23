@@ -1,11 +1,35 @@
 # Contracts
 
-The shared interfaces every layer implements (package `eap-contracts`, import `eap_contracts`):
+The shared interfaces every layer implements: package `eap-contracts`, import `eap_contracts`. Layers depend on this package and on no other layer. The rules behind it are in [ADR-0002](../adr/0002-shared-interface.md) and [ADR-0004](../adr/0004-streaming.md).
 
-- **Context:** the request or response passing through the pipeline, plus findings from earlier layers.
-- **Decision:** `allow`, `block`, `transform`, or `flag`, with reasons and latency.
-- **Layer:** a name, stage, fail mode, timeout, and an async `process` method, plus optional streaming hooks.
+| Name | What it is |
+|---|---|
+| `Context` | One request as it moves through the pipeline: tenant, messages, response, usage, findings, trace, outcome |
+| `Decision` / `Action` | A layer's verdict: `allow`, `flag`, `transform`, or `block`, with reason codes |
+| `Layer` | The interface: `name`, `stage`, `fail_mode`, `timeout_ms`, `process(context)` |
+| `StreamingLayer` | Optional, for `post` layers: `process_chunk` and `flush` |
+| `Finding` | Something a layer noticed: kind, label, count, score; never raw content |
+| `Stage`, `FailMode`, `Outcome` | `pre` / `post` / `finally`; `open` / `closed`; `allowed` / `blocked` / `error` |
+| `strongest()` | Combines actions by precedence: block > transform > flag > allow |
 
-Layers depend only on these contracts, never on each other.
+## A minimal layer
 
-**Status:** planned for Day 3, with the design recorded in ADR-0002 (interface and runtime rules) and ADR-0004 (streaming).
+```python
+from eap_contracts import Context, Decision, FailMode, Stage
+
+
+class ShoutingCheck:
+    name: str = "shouting_check"
+    stage: Stage = "pre"
+    fail_mode: FailMode = "open"
+    timeout_ms: int = 50
+
+    async def process(self, context: Context) -> tuple[Context, Decision]:
+        text = context.messages[-1].content
+        if text.isupper():
+            context.add_finding(self.name, kind="style", label="all_caps")
+            return context, Decision.flag("all_caps")
+        return context, Decision.allow()
+```
+
+Version `0.1.0`, following semver. Breaking changes need an ADR.

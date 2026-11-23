@@ -1,0 +1,41 @@
+"""Shared interfaces for the Enterprise AI Platform Blueprint.
+
+Every layer depends on this package and on no other layer. Versioned with semver;
+breaking changes need an ADR (see adr/0002).
+"""
+
+from eap_contracts.context import (
+    Context,
+    Finding,
+    LayerResult,
+    Message,
+    Principal,
+    Role,
+    Usage,
+)
+from eap_contracts.decision import Action, Decision, strongest
+from eap_contracts.layer import Layer, StreamingLayer, supports_streaming
+from eap_contracts.stages import LAYER_ERROR, LAYER_TIMEOUT, FailMode, Outcome, Stage
+
+__version__ = "0.1.0"
+
+__all__ = [
+    "LAYER_ERROR",
+    "LAYER_TIMEOUT",
+    "Action",
+    "Context",
+    "Decision",
+    "FailMode",
+    "Finding",
+    "Layer",
+    "LayerResult",
+    "Message",
+    "Outcome",
+    "Principal",
+    "Role",
+    "Stage",
+    "StreamingLayer",
+    "Usage",
+    "strongest",
+    "supports_streaming",
+]

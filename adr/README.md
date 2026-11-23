@@ -4,7 +4,7 @@ Each significant design decision is recorded here, with its context, the options
 
 | ADR | Decision | Status |
 |---|---|---|
-| ADR-0001 | Repository structure and package naming | Planned (Day 3) |
-| ADR-0002 | Shared interface and runtime rules | Planned (Day 3) |
-| ADR-0003 | Tech stack | Planned (Day 3) |
-| ADR-0004 | Streaming | Planned (Day 3) |
+| [ADR-0001](0001-repository-structure.md) | Repository structure and package naming | Accepted |
+| [ADR-0002](0002-shared-interface.md) | Shared interface and runtime rules | Accepted |
+| [ADR-0003](0003-tech-stack.md) | Tech stack | Accepted |
+| [ADR-0004](0004-streaming.md) | Streaming | Accepted |

@@ -26,4 +26,4 @@ Placeholders use `${name}` syntax and are filled in by the generator:
 | `${maturity_badge}` | `🟢 Reference` or `⚪ Planned` |
 | `${files_table}` | The README's file list, matching the files the layer has |
 
-The folder `reference/src/_package_/` is renamed to the import name (for example `eap_sanitization`).
+`_package_` in file and folder names is replaced with the import name: `reference/src/_package_/` becomes `reference/src/eap_sanitization/`, and `tests/test__package_.py` becomes `tests/test_eap_sanitization.py`, so test files never clash between layers.
