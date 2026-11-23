@@ -3,59 +3,31 @@
 from __future__ import annotations
 
 import asyncio
-import inspect
-import logging
-from collections.abc import Coroutine, Iterable
-from dataclasses import dataclass, field
+from collections.abc import AsyncGenerator, AsyncIterator, Iterable
+from contextlib import aclosing
 from time import perf_counter
-from typing import Any, Literal
+from types import TracebackType
+from typing import Self
 
 from eap_contracts import (
-    LAYER_ERROR,
-    LAYER_TIMEOUT,
-    Action,
     Completion,
     Context,
-    Decision,
     Layer,
-    LayerResult,
     Message,
     ModelCall,
-    Outcome,
     Stage,
-    Usage,
+    StreamChunk,
+    StreamingCall,
 )
+from eap_pipeline.call import as_stream
 from eap_pipeline.config import PipelineConfig
-
-logger = logging.getLogger("eap_pipeline")
-
-RunError = Literal["model_error", "model_timeout", "no_response", "cancelled"]
+from eap_pipeline.layers import blocked, logger, run_layer
+from eap_pipeline.state import PipelineResult, Run, elapsed_ms, finish
+from eap_pipeline.streaming import stream_reply
 
 
 class PipelineSetupError(ValueError):
     """The configuration doesn't match the layers it was given."""
-
-
-@dataclass(frozen=True)
-class PipelineResult:
-    outcome: Outcome
-    status: int
-    reply: str
-    """The only text the client may see. On a block or error it is the configured message."""
-    context: Context
-    """Internal: can hold the model's blocked reply or restored personal data."""
-    error: RunError | None = None
-
-
-@dataclass
-class _Run:
-    """The state of one request."""
-
-    context: Context
-    started: float = field(default_factory=perf_counter)
-    model_ms: float | None = None
-    reply: str | None = None
-    error: RunError | None = None
 
 
 class Pipeline:
@@ -78,52 +50,37 @@ class Pipeline:
         self._finally = _pick(config.finally_, "finally", by_name)
 
     async def run(self, context: Context) -> PipelineResult:
-        # Work on a copy with the pipeline-owned fields cleared, so callers can reuse a context.
-        run = _Run(
-            context.model_copy(
-                deep=True,
-                update={
-                    "response": None,
-                    "usage": Usage(),
-                    "findings": [],
-                    "trace": [],
-                    "outcome": None,
-                },
-            )
-        )
-        # Only a run that reaches the end is `allowed`; anything unexpected is `error`.
-        outcome: Outcome = "error"
+        """Run the request and return the whole reply."""
+        run = Run.start(context, stream=False)
         try:
-            outcome = await self._main(run)
+            await self._main(run)
         except asyncio.CancelledError:
             run.error = "cancelled"
             raise
         finally:
-            run.context.outcome = outcome
-            await _finish(self._finally_stage(run))
-        return self._result(run, outcome)
+            await finish(self._finally_stage(run))
+        return self._result(run)
 
-    async def _main(self, run: _Run) -> Outcome:
-        if await self._blocked(run, self._pre):
-            return "blocked"
-        if not await self._call_model(run):
-            return "error"
-        if await self._blocked(run, self._post):
-            return "blocked"
-        if run.context.response is None:
-            run.error = "no_response"
-            return "error"
-        # Fixed here, so a `finally` layer can't change a reply that has passed every check.
-        run.reply = run.context.response.content
-        return "allowed"
+    def stream(self, context: Context) -> PipelineStream:
+        """Run the request and stream the reply:
 
-    async def _blocked(self, run: _Run, layers: tuple[Layer, ...]) -> bool:
-        for layer in layers:
-            if (await self._run_layer(run, layer)).blocks:
-                return True
-        return False
+        async with pipeline.stream(context) as stream:
+            async for text in stream:
+                send(text)
+        result = stream.result
+        """
+        return PipelineStream(self, Run.start(context, stream=True))
 
-    async def _call_model(self, run: _Run) -> bool:
+    async def _main(self, run: Run) -> None:
+        if await blocked(run, self._pre):
+            run.outcome = "blocked"
+        elif await self._call_model(run):
+            if await blocked(run, self._post):
+                run.outcome = "blocked"
+            else:
+                run.allow()
+
+    async def _call_model(self, run: Run) -> bool:
         started = perf_counter()
         timer = asyncio.timeout(self._config.call_timeout_ms / 1000)
         try:
@@ -132,75 +89,119 @@ class Pipeline:
             if not isinstance(completion, Completion):
                 raise TypeError("call must return a Completion")
         except Exception as exc:
+            run.outcome = "error"
             run.error = "model_timeout" if timer.expired() else "model_error"
             # The exception text may contain prompt content, so only its type is logged.
             logger.warning("%s: %s (%s)", self._call.name, run.error, type(exc).__name__)
             return False
         finally:
-            run.model_ms = _elapsed_ms(started)
+            run.model_ms = elapsed_ms(started)
         run.context.response = Message(role="assistant", content=completion.text)
         run.context.usage = completion.usage
         return True
 
-    async def _finally_stage(self, run: _Run) -> None:
+    async def _stream_text(self, run: Run) -> AsyncGenerator[str, None]:
+        sent = False
+        try:
+            if await blocked(run, self._pre):
+                run.outcome = "blocked"
+            else:
+                reply = stream_reply(
+                    run,
+                    self._call.name,
+                    lambda: self._open_stream(run),
+                    self._config.call_timeout_ms,
+                    self._post,
+                )
+                async with aclosing(reply):
+                    async for text in reply:
+                        sent = True
+                        yield text
+            if run.outcome != "allowed":
+                # Text already sent can't be recalled, so the message follows it.
+                yield ("\n\n" if sent else "") + self._result(run).reply
+        except (asyncio.CancelledError, GeneratorExit):
+            if run.outcome is None:
+                run.error = "cancelled"
+            raise
+        finally:
+            await finish(self._finally_stage(run))
+
+    def _open_stream(self, run: Run) -> AsyncGenerator[StreamChunk, None]:
+        context = run.context.model_copy(deep=True)
+        if isinstance(self._call, StreamingCall):
+            return self._call.stream(context)
+        return as_stream(self._call.call(context))
+
+    async def _finally_stage(self, run: Run) -> None:
+        # Only a run that reached the end is `allowed`; anything unexpected is `error`.
+        run.context.outcome = run.outcome = run.outcome or "error"
         run.context.metadata["pipeline"] = {
-            "total_ms": _elapsed_ms(run.started),
-            "model_ms": run.model_ms,
+            "total_ms": elapsed_ms(run.started),
+            "model_ms": None if run.model_ms is None else round(run.model_ms, 2),
+            "stream_complete": run.stream_complete,
             "error": run.error,
         }
         for layer in self._finally:
-            await self._run_layer(run, layer)
+            await run_layer(run, layer)
 
-    async def _run_layer(self, run: _Run, layer: Layer) -> Decision:
-        """Run one layer, apply its timeout and fail mode, and record the result."""
-        started = perf_counter()
-        before = run.context
-        failed = False
-        timer = asyncio.timeout(layer.timeout_ms / 1000)
-        try:
-            async with timer:
-                after, decision = await _process(layer, before)
-            # These fields belong to the pipeline; a layer can't rewrite them.
-            run.context = after.model_copy(
-                update={
-                    "request_id": before.request_id,
-                    "tenant_id": before.tenant_id,
-                    "trace": before.trace,
-                    "outcome": before.outcome,
-                }
-            )
-        except Exception as exc:
-            failed = True
-            reason = LAYER_TIMEOUT if timer.expired() else LAYER_ERROR
-            # The exception text may contain prompt content, so only its type is logged.
-            logger.warning("%s: %s (%s)", layer.name, reason, type(exc).__name__)
-            closed = layer.fail_mode == "closed"
-            decision = Decision.block(reason) if closed else Decision.flag(reason)
-
-        action = decision.action
-        if layer.stage == "finally" and decision.blocks:
-            # Too late to block: the request has already ended. Keep the reason as a flag.
-            action = Action.FLAG
-        run.context.trace.append(
-            LayerResult(
-                layer=layer.name,
-                stage=layer.stage,
-                action=action,
-                reasons=decision.reasons,
-                latency_ms=_elapsed_ms(started),
-                failed=failed,
-            )
-        )
-        return decision
-
-    def _result(self, run: _Run, outcome: Outcome) -> PipelineResult:
-        if run.reply is not None:
-            return PipelineResult(outcome, 200, run.reply, run.context)
+    def _result(self, run: Run) -> PipelineResult:
+        if run.outcome == "allowed" and run.reply is not None:
+            return PipelineResult("allowed", 200, run.reply, run.context)
         config = self._config
-        answer = config.on_block if outcome == "blocked" else config.on_error
+        answer = config.on_block if run.outcome == "blocked" else config.on_error
         return PipelineResult(
-            outcome, answer.status, config.message(answer), run.context, run.error
+            run.outcome or "error", answer.status, config.message(answer), run.context, run.error
         )
+
+
+class PipelineStream:
+    """One streamed reply. Use it with `async with`, which makes sure the model is stopped
+    and the `finally` stage runs, even if the client leaves early.
+
+    Send the client every text it yields; on a block or error the last one is the configured
+    message. `result` is available after the `async with` block.
+    """
+
+    def __init__(self, pipeline: Pipeline, run: Run) -> None:
+        self._pipeline = pipeline
+        self._run = run
+        self._text: AsyncGenerator[str, None] | None = None
+        self._result: PipelineResult | None = None
+
+    async def __aenter__(self) -> Self:
+        if self._text is not None:
+            raise RuntimeError("a stream can be used only once")
+        self._text = self._pipeline._stream_text(self._run)
+        return self
+
+    def __aiter__(self) -> AsyncIterator[str]:
+        if self._text is None:
+            raise RuntimeError("use `async with pipeline.stream(context) as stream:`")
+        return self._text
+
+    async def __aexit__(
+        self,
+        exc_type: type[BaseException] | None,
+        exc: BaseException | None,
+        traceback: TracebackType | None,
+    ) -> None:
+        if self._text is None:
+            return
+        try:
+            await self._text.aclose()
+            if self._run.outcome is None:
+                # The client left before reading anything, so nothing has run yet.
+                self._run.error = "cancelled"
+                await finish(self._pipeline._finally_stage(self._run))
+        finally:
+            self._result = self._pipeline._result(self._run)
+
+    @property
+    def result(self) -> PipelineResult:
+        if self._result is None:
+            raise RuntimeError("the result is available after the `async with` block")
+        return self._result
 
 
 def _pick(names: tuple[str, ...], stage: Stage, layers: dict[str, Layer]) -> tuple[Layer, ...]:
@@ -212,38 +213,3 @@ def _pick(names: tuple[str, ...], stage: Stage, layers: dict[str, Layer]) -> tup
                 f"layer {name!r} runs in {layers[name].stage!r}, not {stage!r}"
             )
     return tuple(layers[name] for name in names)
-
-
-async def _process(layer: Layer, context: Context) -> tuple[Context, Decision]:
-    # Each layer gets its own copy. If it fails halfway, or keeps running in its thread
-    # after a timeout, the request's context is untouched.
-    own = context.model_copy(deep=True)
-    result: Any
-    if inspect.iscoroutinefunction(layer.process):
-        result = layer.process(own)
-    else:
-        result = await asyncio.to_thread(layer.process, own)
-    if inspect.isawaitable(result):
-        result = await result
-    after, decision = result
-    if not isinstance(after, Context) or not isinstance(decision, Decision):
-        raise TypeError("process must return (Context, Decision)")
-    return after, decision
-
-
-async def _finish(work: Coroutine[Any, Any, None]) -> None:
-    """Run to the end even if the caller is cancelled meanwhile, then pass the cancel on."""
-    task = asyncio.create_task(work)
-    cancelled: asyncio.CancelledError | None = None
-    while not task.done():
-        try:
-            await asyncio.shield(task)
-        except asyncio.CancelledError as exc:
-            cancelled = exc
-    if cancelled is not None:
-        raise cancelled
-    task.result()
-
-
-def _elapsed_ms(started: float) -> float:
-    return round((perf_counter() - started) * 1000, 2)

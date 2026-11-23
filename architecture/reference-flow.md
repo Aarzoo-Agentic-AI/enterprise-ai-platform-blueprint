@@ -64,7 +64,7 @@ The `finally` stage writes one JSON line per request. It holds finding **types a
 
 ```json
 {"time": "2026-11-23T10:15:00.000+00:00", "request_id": "req-0001", "tenant": "acme",
- "outcome": "allowed", "error": null,
+ "outcome": "allowed", "error": null, "stream_complete": null,
  "decisions": {"finops.budget_check": "allow", "sanitization": "transform", "guardrails.input": "allow",
                "guardrails.output": "allow", "sanitization.detokenize": "transform"},
  "reasons": {"sanitization": ["pii_tokenized"], "sanitization.detokenize": ["pii_restored"]},

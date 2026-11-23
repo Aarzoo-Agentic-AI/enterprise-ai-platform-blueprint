@@ -25,7 +25,7 @@ An illustration with synthetic data: a bank puts the pipeline between its suppor
 | 2. Sanitization | The model will see `I'm <PERSON_1>, <EMAIL_1>. Why was I charged $40?` | Detected personal data isn't sent to the AI vendor | Stand-in (emails only) |
 | 3. Input guardrails | Is it an attack? No | Stops tricks like "ignore your instructions" | Stand-in (one phrase) |
 | 4. AI Gateway | Sends it to a model, or to a backup if that one is down | Not tied to one vendor | Stand-in (one mock model) |
-| 5. Output guardrails | Is the reply safe? Yes | No harmful replies | Planned |
+| 5. Output guardrails | Is the reply safe? Yes | No harmful replies | Stand-in (one word) |
 | 6. Detokenize | Puts the real values back into the reply | The customer sees a normal answer | Planned |
 | 7. Cost and audit | Records tokens, cost, and decisions, never the conversation | Evidence for auditors | Audit works; cost is planned |
 
@@ -35,7 +35,7 @@ The chatbot's own code stays small:
 
 ```python
 result = await pipeline.run(context)  # the customer's message and the tenant
-return result.reply                   # the only text the customer sees
+return result.reply  # the only text the customer sees
 ```
 
 To add a check, the bank builds or installs a layer, registers it when creating the pipeline, and adds its name to the YAML. Other apps can use the same pipeline with different layers.
@@ -46,7 +46,10 @@ For the same kind of request in technical detail, see [reference-flow.md](../arc
 
 | File | What it does |
 |---|---|
-| [runner.py](src/eap_pipeline/runner.py) | Runs one request; applies timeouts, fail modes, and blocking |
+| [runner.py](src/eap_pipeline/runner.py) | `Pipeline`: `run` returns the whole reply, `stream` sends it in pieces |
+| [layers.py](src/eap_pipeline/layers.py) | Runs one layer; applies its timeout and fail mode |
+| [streaming.py](src/eap_pipeline/streaming.py) | Passes a streamed reply through the `post` layers |
+| [state.py](src/eap_pipeline/state.py) | The state of one request, and `PipelineResult` |
 | [config.py](src/eap_pipeline/config.py) | Reads the YAML layer order; rejects unknown keys and repeated layers |
 | [call.py](src/eap_pipeline/call.py) | `DirectCall`: calls one provider; stands in for the AI Gateway layer |
 | [audit.py](src/eap_pipeline/audit.py) | `AuditLog`: one JSON line per request, with no raw content |
@@ -58,11 +61,28 @@ For the same kind of request in technical detail, see [reference-flow.md](../arc
 pipeline:
   pre: [demo.mask_email, demo.block_injection]
   call: gateway
-  post: []
+  post: [demo.check_output]
   finally: [audit]
 ```
 
 Optional keys: `call_timeout_ms` (default 30000), `on_block` and `on_error` (status and message template), and `messages` (your own templates). The pipeline refuses to start if a layer is missing, repeated, or listed in the wrong stage.
+
+## Streaming
+
+```python
+async with pipeline.stream(context) as stream:
+    async for text in stream:
+        send(text)
+result = stream.result
+```
+
+- **Send every piece to the client.** If the request is blocked or fails, the last piece is the configured message.
+- **Use `async with`.** It stops the model and runs `finally` when the client leaves early.
+- **The order of `post` layers matters.** The reply streams until the first layer that can't stream; from there it is buffered and arrives in one piece. Put such layers last.
+- **Text already sent can't be recalled,** so a layer that must stop unsafe text holds it back until it is checked.
+- **A layer that fails open** has its held-back text released, and the rest of the reply passes without it.
+
+The rules are in [ADR-0004](../adr/0004-streaming.md).
 
 ## What the runner guarantees
 
@@ -72,12 +92,13 @@ The rules are in [ADR-0002](../adr/0002-shared-interface.md).
 - **A failing layer leaves no trace in the request.** Each layer works on its own copy of the context, so a half-made change is dropped. Values in `metadata` must therefore be copyable.
 - **Layers can't rewrite** the request ID, tenant, trace, or outcome.
 - **The reply is fixed before `finally`,** so a `finally` layer can't change or block it.
-- **Return only `result.reply` to the client.** `result.context` is internal: it can hold a blocked reply or restored personal data.
+- **Send the client only `result.reply`, or the pieces of a stream.** `result.context` is internal: it can hold a blocked reply or restored personal data.
 - **Logs name the exception type only,** never its text, which may contain prompt content.
 
 ## Limits in v0.1
 
-- Replies are returned whole. Streaming is designed in [ADR-0004](../adr/0004-streaming.md) and not implemented yet.
+- A stream that ends early may be missing some token counts. The audit line then has `"stream_complete": false`.
+- Streaming layers get a copy of the context for every piece, which costs time on long conversations.
 - A plain-`def` layer that times out keeps running in its thread; the pipeline moves on without it.
 - Put `audit` last in `finally`: it records only the layers that ran before it.
 - The audit log is a local file, with no rotation or tamper protection.

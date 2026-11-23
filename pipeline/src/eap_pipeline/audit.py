@@ -46,6 +46,7 @@ def audit_record(context: Context) -> dict[str, Any]:
         "tenant": context.tenant_id,
         "outcome": context.outcome,
         "error": run.get("error"),
+        "stream_complete": run.get("stream_complete"),
         "decisions": {result.layer: result.action.value for result in trace},
         "reasons": {result.layer: list(result.reasons) for result in trace if result.reasons},
         "findings": [finding.model_dump(exclude_none=True) for finding in context.findings],

@@ -15,7 +15,14 @@ from eap_contracts.context import (
 )
 from eap_contracts.decision import Action, Decision, strongest
 from eap_contracts.layer import Layer, StreamingLayer, supports_streaming
-from eap_contracts.model import Completion, ModelCall, Provider
+from eap_contracts.model import (
+    Completion,
+    ModelCall,
+    Provider,
+    StreamChunk,
+    StreamingCall,
+    StreamingProvider,
+)
 from eap_contracts.stages import LAYER_ERROR, LAYER_TIMEOUT, FailMode, Outcome, Stage
 
 __version__ = "0.1.0"
@@ -38,7 +45,10 @@ __all__ = [
     "Provider",
     "Role",
     "Stage",
+    "StreamChunk",
+    "StreamingCall",
     "StreamingLayer",
+    "StreamingProvider",
     "Usage",
     "strongest",
     "supports_streaming",

@@ -2,7 +2,7 @@
 pipeline:
   pre: [demo.mask_email, demo.block_injection]
   call: gateway
-  post: []
+  post: [demo.check_output]
   finally: [audit]
   call_timeout_ms: 5000
   on_block: { status: 403, message_template: policy_violation }

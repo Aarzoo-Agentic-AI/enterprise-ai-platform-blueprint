@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import asyncio
 import re
-from collections.abc import Sequence
+from collections.abc import AsyncGenerator, Sequence
 from typing import Literal, get_args
 
-from eap_contracts import Completion, Message, Usage
+from eap_contracts import Completion, Message, StreamChunk, Usage
 
 Scenario = Literal["normal", "pii", "unsafe", "altered", "error"]
 """What the mock does. `normal`: polite reply that repeats any placeholders correctly.
@@ -29,23 +29,37 @@ class MockProvider:
     name: str = "mock"
     model: str = "mock-1"
 
-    def __init__(self, scenario: Scenario = "normal", delay_ms: int = 0) -> None:
+    def __init__(
+        self, scenario: Scenario = "normal", delay_ms: int = 0, chunk_size: int = 6
+    ) -> None:
         self._scenario: Scenario = scenario
         self._delay_ms = delay_ms
+        self._chunk_size = chunk_size
 
     async def complete(self, messages: Sequence[Message]) -> Completion:
-        if self._delay_ms:
+        await asyncio.sleep(self._delay_ms / 1000)
+        text = self._text(messages)
+        return Completion(text=text, usage=self._usage(messages, text))
+
+    async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
+        """The same reply in pieces of `chunk_size` characters, which split words and
+        placeholders. `delay_ms` applies before each piece."""
+        text = self._text(messages)
+        for start in range(0, len(text), self._chunk_size):
             await asyncio.sleep(self._delay_ms / 1000)
+            end = start + self._chunk_size
+            yield StreamChunk(text=text[start:end], usage=self._usage(messages, text[:end]))
+
+    def _text(self, messages: Sequence[Message]) -> str:
         prompt = next((m.content for m in reversed(messages) if m.role == "user"), "")
-        text = _reply(self._pick(prompt), prompt)
-        return Completion(
-            text=text,
-            usage=Usage(
-                input_tokens=sum(_count_tokens(m.content) for m in messages),
-                output_tokens=_count_tokens(text),
-                provider=self.name,
-                model=self.model,
-            ),
+        return _reply(self._pick(prompt), prompt)
+
+    def _usage(self, messages: Sequence[Message], text: str) -> Usage:
+        return Usage(
+            input_tokens=sum(_count_tokens(m.content) for m in messages),
+            output_tokens=_count_tokens(text),
+            provider=self.name,
+            model=self.model,
         )
 
     def _pick(self, prompt: str) -> Scenario:
@@ -62,7 +76,7 @@ def _reply(scenario: Scenario, prompt: str) -> str:
         case "pii":
             return "You can reach Jane Doe at jane.doe@example.com or 555-0100."
         case "unsafe":
-            return "MOCK_UNSAFE_CONTENT: this stands in for a harmful reply."
+            return "Sure, here it is. MOCK_UNSAFE_CONTENT: this stands in for a harmful reply."
         case "error":
             raise MockProviderError("simulated outage")
         case "normal" | "altered":

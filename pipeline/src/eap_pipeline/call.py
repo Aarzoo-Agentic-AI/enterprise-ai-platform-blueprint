@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
-from eap_contracts import Completion, Context, Provider
+from collections.abc import AsyncGenerator, Awaitable
+
+from eap_contracts import Completion, Context, Provider, StreamChunk, StreamingProvider
 
 
 class DirectCall:
@@ -14,3 +16,14 @@ class DirectCall:
 
     async def call(self, context: Context) -> Completion:
         return await self._provider.complete(context.messages)
+
+    def stream(self, context: Context) -> AsyncGenerator[StreamChunk, None]:
+        if isinstance(self._provider, StreamingProvider):
+            return self._provider.stream(context.messages)
+        return as_stream(self.call(context))
+
+
+async def as_stream(completion: Awaitable[Completion]) -> AsyncGenerator[StreamChunk, None]:
+    """A whole reply as a stream of one piece."""
+    whole = await completion
+    yield StreamChunk(text=whole.text, usage=whole.usage)

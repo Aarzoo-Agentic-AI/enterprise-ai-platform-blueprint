@@ -39,7 +39,10 @@ class StreamingLayer(Layer, Protocol):
     `process_chunk` returns the text to pass on, which may be shorter than the chunk if
     the layer holds some back (for example, half of a placeholder token). `flush` is
     called once at the end of the stream and returns whatever is still held back.
-    A `block` decision from either method stops the stream.
+    A `block` decision from either method stops the stream, and its text is not sent.
+
+    Layers are shared between requests, so keep what is held back in
+    `context.metadata[self.name]`, never on the layer itself. Change the context in place.
     """
 
     async def process_chunk(self, context: Context, chunk: str) -> tuple[str, Decision]: ...
