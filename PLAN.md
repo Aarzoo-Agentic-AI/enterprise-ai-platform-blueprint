@@ -158,7 +158,7 @@ enterprise-ai-platform-blueprint/
 │   ├── principles.md             # Design principles
 │   ├── reference-flow.md         # Request lifecycle through all layers (sequence diagram)
 │   ├── deployment-patterns.md    # Library vs. sidecar vs. gateway vs. service mesh
-│   └── diagrams/                 # Editable diagram sources (Mermaid)
+│   └── diagrams/                 # Exported images; Mermaid sources live inline in the docs
 ├── contracts/                    # Shared interfaces (package: eap_contracts): Context, Decision, Layer, streaming hooks
 ├── providers/
 │   └── mock/                     # Offline mock model provider (default for demos and tests)
@@ -259,7 +259,7 @@ Every layer implements the same small contract:
 - **Async-first.** `process` is `async`. A layer with sync code is wrapped by the pipeline (run in a thread), so layer authors can write either.
 - **How decisions combine.** Precedence is **`block` > `transform` > `flag` > `allow`**. The first `block` stops the `pre`/`post` chain. `transform` changes the context passed to the next layer. `flag` adds findings without changing anything. Every layer's findings build up in `context.findings` in order, so later layers and the audit log see all of them.
 - **Errors and timeouts.** The pipeline runner, not each layer, wraps every layer call with its `timeout_ms`. On an exception or timeout it applies that layer's `fail_mode`: `closed` → `block` with reason `layer_error`; `open` → `flag` with reason `layer_error`, and the request continues. Defaults: guardrails and sanitization are `closed`; FinOps metering and observability are `open`.
-- **Always-run stage.** A `finally` stage runs on **every** path: allowed, blocked, or error. FinOps metering and the audit step live here, because blocked requests still cost input tokens and must be recorded.
+- **Always-run stage.** A `finally` stage runs on **every** path: allowed, blocked, or error. FinOps metering and the audit step live here, because every request needs an audit record, and many blocked requests still cost money (a reply blocked in `post` was already generated; model-based checks use tokens even when they block in `pre`).
 - **Minimal audit step (v0.1).** Writes one JSON line per request (request ID, tenant, decisions, findings, token counts, latency) to a local file. It never writes raw prompts or restored PII, only tokenized text and finding types. The full Observability & Audit layer (OTel, tamper-evident log) replaces it later through the same interface.
 - **Contract versioning.** `eap-contracts` follows semver from `0.1.0`. Breaking changes need a new ADR and a minor version bump while below `1.0`.
 
