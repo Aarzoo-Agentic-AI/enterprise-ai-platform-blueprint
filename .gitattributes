@@ -1,0 +1,7 @@
+# Store text files with LF line endings, so scripts and docs behave the same
+# on Windows, macOS, and Linux.
+* text=auto eol=lf
+
+*.png binary
+*.jpg binary
+*.gif binary

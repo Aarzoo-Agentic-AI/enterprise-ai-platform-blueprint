@@ -1,5 +1,104 @@
 # Enterprise AI Platform Blueprint
 
-A reference architecture and extensible framework for production AI systems.
+**A reference architecture and extensible framework for production AI systems.**
 
-> 🚧 Work in progress. See [PLAN.md](PLAN.md) for the plan and roadmap.
+Independent layers (AI gateway, sanitization and tokenization, guardrails, FinOps, and more), each with a solution design, decision guides, interfaces, and a minimal runnable skeleton you can extend for your own use cases.
+
+> 🚧 **Work in progress, heading to v0.1.** See [PLAN.md](PLAN.md) for the plan and roadmap.
+
+<!-- Day 15: demo recording, main architecture diagram, and benchmark table go here, at the top. -->
+
+## Start here
+
+| If you are… | Start with | Then |
+|---|---|---|
+| **An enterprise or solution architect** | [architecture/](architecture/) | Each layer's `design.md` |
+| **A platform or AI engineer** | [contracts/](contracts/) and [solutions/](solutions/) | Each layer's `reference/` and `extension-points.md` |
+| **On a security or AppSec team** | [governance/](governance/) (threat model, OWASP LLM Top 10 mapping) | The Guardrails and Sanitization & Tokenization layers |
+| **On a risk, compliance, or governance team** | [governance/](governance/) (OWASP and NIST AI RMF mappings) | Each layer's `checklist.md` |
+
+## What this is, and isn't
+
+**It is:**
+- A **reference architecture** for enterprise AI platforms, organized as **independent layers**.
+- A **framework**: shared interfaces and thin reference code to fork and extend.
+- A **portfolio of independent layers**: pick the ones you need and adapt them.
+
+**It isn't:**
+- A production-ready product.
+- A finished implementation of every layer.
+- A replacement for existing tools. It shows how to combine them.
+
+About **70% design** (architecture, decision guides, trade-offs, checklists) and **30% code** (interfaces, a thin pipeline, one small working example per layer). The code is small, but it always runs.
+
+## Why this repo
+
+Strong single-purpose tools already exist, such as LiteLLM, NeMo Guardrails, Guardrails AI, Presidio, and OPA. This repo doesn't compete with them; it shows how to fit them together:
+
+- **One shared interface and a configured pipeline**, so layers can be swapped and combined.
+- **Decision guides:** when to use which approach or tool, and why.
+- **Enterprise concerns across every layer:** multi-tenancy, FinOps, governance mapping, fail-open vs. fail-closed.
+- **Reference solutions:** complete scenarios, not isolated features.
+
+Existing tools appear as **plug-in options** behind the shared interfaces.
+
+## Layers
+
+| # | Layer | Purpose | Maturity |
+|---|---|---|---|
+| 01 | AI Gateway | One API, routing, fallback, streaming, rate limits | ⚪ Planned |
+| 02 | Validation | Input/output schema checks, size and token limits | ⚪ Planned |
+| 03 | Sanitization & Tokenization | Personal data detection; masking, redaction, reversible tokenization | ⚪ Planned |
+| 04 | Guardrails | Prompt injection, jailbreaks, topic control, output safety | ⚪ Planned |
+| 05 | Policy Engine | Rules per tenant, role, and data class | ⚪ Planned |
+| 06 | Evaluation | Offline and online evals, regression checks | ⚪ Planned |
+| 07 | Observability & Audit | Tracing, metrics, audit log | ⚪ Planned |
+| 08 | FinOps | Metering, pricing, budgets, cost allocation | ⚪ Planned |
+| 09 | Semantic Cache | Reuses answers to similar prompts, per tenant | ⚪ Planned |
+| 10 | Prompt Registry | Versioned prompt templates | ⚪ Planned |
+| 11 | Identity & Access | SSO/OIDC, API keys, service accounts | ⚪ Planned |
+| 12 | Agent / Tool Gateway | Tool allowlists, argument checks, sandboxing | ⚪ Planned |
+| 13 | Red Teaming | Automated attack suites against the pipeline | ⚪ Planned |
+
+**Maturity levels:** ⚪ Planned (README and interface stub) · 🟢 Reference (design docs, runnable skeleton, at least one measured number) · 🔵 Working (extended implementation with plug-ins). Production-ready is left to adopters.
+
+Layer numbers are for navigation only; the pipeline configuration sets the order layers run in.
+
+## Repository layout
+
+| Folder | What's in it |
+|---|---|
+| [architecture/](architecture/) | How the layers fit together, principles, request flow, deployment patterns |
+| [contracts/](contracts/) | Shared interfaces every layer implements |
+| [providers/](providers/) | Model providers, including an offline mock |
+| [layers/](layers/) | One folder per layer, all with the same structure |
+| [solutions/](solutions/) | Reference solutions that combine layers end to end |
+| [benchmarks/](benchmarks/) | Measured results and the datasets behind them |
+| [governance/](governance/) | Framework mappings, threat model, disclaimer |
+| [adr/](adr/) | Architecture Decision Records |
+| [templates/](templates/) | The standard layer template |
+| [scripts/](scripts/) | Helper scripts, such as the layer generator |
+
+## Quickstart
+
+Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
+
+```
+git clone https://github.com/Aarzoo-Agentic-AI/enterprise-ai-platform-blueprint.git
+cd enterprise-ai-platform-blueprint
+uv sync --all-packages
+```
+
+A runnable offline demo (`uv run tasks.py demo`, no API key needed) arrives with the pipeline skeleton.
+
+## Contributing
+
+See [CONTRIBUTING.md](CONTRIBUTING.md). Outside contributions open when the license is added, before v0.1.
+
+## Security
+
+See [SECURITY.md](SECURITY.md) for how to report a vulnerability and the rules for data in this repo.
+
+## License
+
+Not yet licensed; a license will be added before v0.1. Until then, all rights are reserved.

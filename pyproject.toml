@@ -1,0 +1,43 @@
+[project]
+name = "enterprise-ai-platform-blueprint"
+version = "0.0.0"
+description = "Reference architecture and extensible framework for production AI systems"
+readme = "README.md"
+requires-python = ">=3.12"
+dependencies = []
+
+[dependency-groups]
+dev = [
+    "pytest>=8",
+    "ruff>=0.6",
+]
+
+[tool.uv]
+# The root is a workspace container, not an installable package.
+package = false
+
+[tool.uv.workspace]
+# Each layer's code lives in a workspace member with a valid import name (eap_*).
+# Globs pick up new members automatically once they have a pyproject.toml.
+# "contracts" is added on Day 3, when that package is created.
+members = [
+    "layers/*/reference",
+    "providers/*",
+    "solutions/*",
+]
+
+[tool.ruff]
+line-length = 100
+target-version = "py312"
+# Template files contain ${placeholders} and are not valid Python until generated.
+extend-exclude = ["templates"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
+
+[tool.ruff.lint.isort]
+known-first-party = ["eap_*"]
+
+[tool.pytest.ini_options]
+# importlib mode lets every layer use the same test file names without clashing.
+addopts = "-q --import-mode=importlib"

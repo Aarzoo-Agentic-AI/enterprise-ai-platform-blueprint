@@ -27,7 +27,7 @@
 |---|---|---|---|
 | **Enterprise / solution architects** | Primary | Layer designs, decision guides, trade-offs, and governance mapping to adapt for their organization | `architecture/`, then each layer's `design.md` |
 | **Platform and AI engineers** | Primary | Shared interfaces and runnable skeletons to fork and extend | `contracts/`, `solutions/`, each layer's `reference/` and `extension-points.md` |
-| **Security and AppSec teams** | Secondary | Threat model, guardrail and sanitization patterns, and the OWASP LLM Top 10 mapping to review or harden AI systems | `governance/` (threat model, OWASP mapping), then `layers/04-guardrails/` and `layers/03-sanitization-tokenization/` |
+| **Security and AppSec teams** | Secondary | Threat model, guardrail and sanitization patterns, and the OWASP LLM Top 10 mapping to review or harden AI systems | `governance/` (threat model, OWASP mapping), then `layers/eap_guardrails/` and `layers/eap_sanitization/` |
 | **Risk, compliance, and governance teams** | Secondary | Control mappings and checklists to see which controls exist and what's missing | `governance/` (OWASP and NIST AI RMF mappings, disclaimer), then each layer's `checklist.md` |
 
 Secondary audiences are served by content already in the plan. v0.1 adds no extra work for them beyond a **"Start here" by role** section in the README.
@@ -144,10 +144,15 @@ enterprise-ai-platform-blueprint/
 ├── CONTRIBUTING.md               # How to add a layer, pattern, or implementation
 ├── SECURITY.md                   # How to report issues; data rule: synthetic data or public datasets without real personal data only
 ├── LICENSE                       # Added on Day 15 (launch); see "Licensing" below
+├── .env.example                  # Placeholder settings only; real keys go in .env (git-ignored)
+├── .gitattributes                # LF line endings on every OS
+├── templates/
+│   └── layer/                    # The standard layer template (source for every layers/ folder)
 ├── scripts/
-│   └── new_layer.py              # Generates a layer folder from the template (used on Day 12)
+│   └── new_layer.py              # Generates a layer folder from templates/layer (Days 5–12)
 ├── tasks.py                      # Cross-platform task runner: uv run tasks.py demo / test / bench / lint
 ├── pyproject.toml                # uv workspace root
+├── uv.lock                       # Locked dependency versions (committed)
 ├── architecture/
 │   ├── overview.md               # Big picture: how the layers fit together
 │   ├── principles.md             # Design principles
@@ -158,19 +163,19 @@ enterprise-ai-platform-blueprint/
 ├── providers/
 │   └── mock/                     # Offline mock model provider (default for demos and tests)
 ├── layers/
-│   ├── 01-ai-gateway/
-│   ├── 02-validation/
-│   ├── 03-sanitization-tokenization/
-│   ├── 04-guardrails/
-│   ├── 05-policy-engine/
-│   ├── 06-evaluation/
-│   ├── 07-observability-audit/
-│   ├── 08-finops/
-│   ├── 09-semantic-cache/
-│   ├── 10-prompt-registry/
-│   ├── 11-identity-access/
-│   ├── 12-agent-tool-gateway/
-│   └── 13-red-teaming/
+│   ├── eap_cache/                  # 09 Semantic Cache
+│   ├── eap_evaluation/             # 06 Evaluation
+│   ├── eap_finops/                 # 08 FinOps
+│   ├── eap_gateway/                # 01 AI Gateway
+│   ├── eap_guardrails/             # 04 Guardrails
+│   ├── eap_identity/               # 11 Identity & Access
+│   ├── eap_observability/          # 07 Observability & Audit
+│   ├── eap_policy/                 # 05 Policy Engine
+│   ├── eap_prompts/                # 10 Prompt Registry
+│   ├── eap_redteam/                # 13 Red Teaming
+│   ├── eap_sanitization/           # 03 Sanitization & Tokenization
+│   ├── eap_tool_gateway/           # 12 Agent / Tool Gateway
+│   └── eap_validation/             # 02 Validation
 ├── solutions/                    # Reference solutions: end-to-end scenarios that combine layers
 │   └── regulated-chatbot/        # v0.1 reference solution (runs offline with the mock provider)
 ├── benchmarks/                   # Results table for all layers; synthetic datasets + public dataset samples (with sources, licenses, and a "no real personal data" check)
@@ -184,7 +189,7 @@ enterprise-ai-platform-blueprint/
 Kept small for v0.1 so it fits the time available. Files can be split out in later versions once they grow.
 
 ```
-layers/NN-layer-name/
+layers/eap_<name>/
 ├── README.md              # 1-page summary: problem, where it sits, key decisions, maturity badge, measured numbers
 ├── design.md              # Components, data flow, sequence diagram, patterns & trade-offs,
 │                          #   decision guide ("choose X when…"), tooling landscape (dated)
@@ -200,15 +205,24 @@ layers/NN-layer-name/
 
 ### Package naming (decided on Day 1)
 
-Folder names like `01-ai-gateway` are not valid Python package names. The numbered folders stay for navigation, and each layer's code lives under a valid import name:
+Each layer folder is named after its package (`layers/eap_<name>/`), so the folder, distribution, and import names always match. Layer numbers (01–13) are kept in docs for navigation only; they are not part of folder names, so GitHub lists layer folders alphabetically.
 
 | Folder | Distribution name | Import name |
 |---|---|---|
 | `contracts/` | `eap-contracts` | `eap_contracts` |
-| `layers/01-ai-gateway/reference/` | `eap-gateway` | `eap_gateway` |
-| `layers/03-sanitization-tokenization/reference/` | `eap-sanitization` | `eap_sanitization` |
-| `layers/04-guardrails/reference/` | `eap-guardrails` | `eap_guardrails` |
-| `layers/08-finops/reference/` | `eap-finops` | `eap_finops` |
+| `layers/eap_gateway/reference/` | `eap-gateway` | `eap_gateway` |
+| `layers/eap_validation/reference/` | `eap-validation` | `eap_validation` |
+| `layers/eap_sanitization/reference/` | `eap-sanitization` | `eap_sanitization` |
+| `layers/eap_guardrails/reference/` | `eap-guardrails` | `eap_guardrails` |
+| `layers/eap_policy/reference/` | `eap-policy` | `eap_policy` |
+| `layers/eap_evaluation/reference/` | `eap-evaluation` | `eap_evaluation` |
+| `layers/eap_observability/reference/` | `eap-observability` | `eap_observability` |
+| `layers/eap_finops/reference/` | `eap-finops` | `eap_finops` |
+| `layers/eap_cache/reference/` | `eap-cache` | `eap_cache` |
+| `layers/eap_prompts/reference/` | `eap-prompts` | `eap_prompts` |
+| `layers/eap_identity/reference/` | `eap-identity` | `eap_identity` |
+| `layers/eap_tool_gateway/reference/` | `eap-tool-gateway` | `eap_tool_gateway` |
+| `layers/eap_redteam/reference/` | `eap-redteam` | `eap_redteam` |
 
 ### Licensing
 
