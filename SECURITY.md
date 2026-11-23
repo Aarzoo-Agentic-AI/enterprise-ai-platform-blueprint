@@ -21,5 +21,5 @@ Examples of what to report:
 
 - Use only **synthetic data**, or **public datasets that contain no real personal data** (for example, datasets that are themselves synthetically generated).
 - Before adding a public dataset, check its documentation and a sample of rows, and record in `benchmarks/DATASETS.md` how it was generated and why it contains no real personal data. If that can't be confirmed, don't use it.
-- **Never commit secrets.** Use `.env` locally (it's ignored by git) and keep only placeholders in `.env.example`.
+- **Never commit secrets.** Use `.env` locally (it's ignored by git) and keep only placeholders in `.env.example`. Turn on pre-commit ([CONTRIBUTING.md](CONTRIBUTING.md#set-up)) to scan each commit with gitleaks; nothing scans automatically on GitHub. If a secret does get in, revoke it first, because it stays in the git history.
 - Logs and audit output must never contain raw prompts or restored personal data.

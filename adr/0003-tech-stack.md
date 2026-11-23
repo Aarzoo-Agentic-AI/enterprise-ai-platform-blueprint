@@ -22,7 +22,7 @@ The reference code must be small, run offline on Windows, macOS, and Linux with 
 | Config | **YAML** | TOML, JSON | Readable pipeline configs |
 | Task runner | **`tasks.py`** via `uv run` | Makefile, just | Works on every OS with nothing extra; `make` isn't on Windows by default |
 | Diagrams | **Mermaid**, inline in docs | draw.io, images | Renders on GitHub; one source per diagram |
-| CI | **GitHub Actions** | – | Where the repo lives; runs on Windows and Linux |
+| CI | **GitHub Actions** | – | Where the repo lives; runs on Windows and Linux. Started by hand, because the repo is a blueprint |
 
 ## Decision
 

@@ -79,6 +79,7 @@ Layer numbers are for navigation only; the pipeline configuration sets the order
 | [adr/](adr/) | Architecture Decision Records |
 | [templates/](templates/) | The standard layer template |
 | [scripts/](scripts/) | Helper scripts, such as the layer generator |
+| [.github/workflows/](.github/workflows/) | Reference CI; off by default (see [CONTRIBUTING.md](CONTRIBUTING.md#ci-off-by-default)) |
 
 ## Quickstart
 

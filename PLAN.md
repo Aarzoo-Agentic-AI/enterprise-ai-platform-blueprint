@@ -128,7 +128,7 @@ Recorded as **ADR-0003** on Day 3.
 | Config | **YAML** | Readable pipeline configuration |
 | Diagrams | **Mermaid** | Renders on GitHub, easy to change |
 | Task runner | **`tasks.py`** run with uv (`uv run tasks.py demo`, `test`, `bench`, `lint`) | One command per action; works on Windows, macOS, and Linux with nothing to install beyond uv (no `make` needed) |
-| CI | **GitHub Actions** | Lint, types, tests, link check, gitleaks |
+| CI | **GitHub Actions** (reference; started by hand) | Lint, types, tests, link check, gitleaks |
 | Docs site (optional) | **MkDocs Material** | Only if time allows; GitHub markdown is enough for v0.1 |
 
 **Not in v0.1:** databases, Kubernetes/Helm, Redis. Use in-memory or SQLite versions and document the production options instead.
@@ -149,8 +149,10 @@ enterprise-ai-platform-blueprint/
 ├── templates/
 │   └── layer/                    # The standard layer template (source for every layers/ folder)
 ├── scripts/
+│   ├── check_links.py            # Checks links between files (uv run tasks.py links)
 │   └── new_layer.py              # Generates a layer folder from templates/layer (Days 5–12)
-├── tasks.py                      # Cross-platform task runner: uv run tasks.py demo / test / bench / lint
+├── tasks.py                      # Cross-platform task runner: uv run tasks.py demo / test / bench / lint / links
+├── .pre-commit-config.yaml       # ruff and gitleaks before each commit (optional)
 ├── pyproject.toml                # uv workspace root
 ├── uv.lock                       # Locked dependency versions (committed)
 ├── architecture/
@@ -182,7 +184,7 @@ enterprise-ai-platform-blueprint/
 ├── benchmarks/                   # Results table for all layers; synthetic datasets + public dataset samples (with sources, licenses, and a "no real personal data" check)
 ├── governance/                   # OWASP LLM Top 10, NIST AI RMF mappings (+ disclaimer), platform threat model
 ├── adr/                          # Architecture Decision Records
-└── .github/workflows/            # Lint, types, tests, link check, gitleaks
+└── .github/workflows/            # Reference CI, started by hand: lint, types, tests, link check, gitleaks
 ```
 
 ### Standard layer template (same in every layer folder)
@@ -331,7 +333,7 @@ pipeline:
 | 1 | Repo foundation | Repo, folder structure, README skeleton (with audience and "why this repo"), CONTRIBUTING, SECURITY.md, layer template, **`scripts/new_layer.py` generator**, **package naming** (`eap_*`) in the `uv` workspace |
 | 2 | Architecture core | `overview.md`, `principles.md`, `reference-flow.md`, `deployment-patterns.md` (**1–2 pages each**), main architecture diagram |
 | 3 | Decisions + shared interfaces | ADR-0001 (repo structure + package naming), ADR-0002 (shared interface: **async, decision precedence, fail modes, timeouts, `finally` stage, semver**), ADR-0003 (tech stack), ADR-0004 (streaming); `contracts/` including streaming hooks |
-| 4 | Pipeline skeleton + mock provider + CI | Pipeline driven by YAML config (with **timeout/fail-mode wrapper** and **`finally` stage**), streaming mock provider, **minimal audit step** (JSON lines, in `finally`), `tasks.py` (`uv run tasks.py demo` / `test`), CI (lint + types + tests + link check), pre-commit with gitleaks |
+| 4 | Pipeline skeleton + mock provider + CI | Pipeline driven by YAML config (with **timeout/fail-mode wrapper** and **`finally` stage**), streaming mock provider, **minimal audit step** (JSON lines, in `finally`), `tasks.py` (`uv run tasks.py demo` / `test`), reference CI, started by hand (lint + types + tests + link check), pre-commit with gitleaks |
 | 5 | Sanitization & Tokenization (design + datasets) + weekly review | `README.md`, `design.md` (including the tokenization decisions in Section 6), `extension-points.md`, `checklist.md`; **threat notes** for the vault and tokenization (for the Day 14 threat model); **build the synthetic PII set and pick a public PII dataset sample** (checked for no real personal data); review week 1 |
 
 **✅ End of week 1:** foundation, shared interfaces (with streaming), and a pipeline that runs offline are in place; the first layer's design is complete.
@@ -356,7 +358,7 @@ pipeline:
 | 12 | Presidio adapter + placeholder layers | **Presidio adapter** (optional extra) behind the sanitization interface; sanitization benchmark on **public** data, **regex vs. Presidio** side by side; 1-page README + interface stub for each remaining layer, **generated with `scripts/new_layer.py`**, marked "Planned" |
 | 13 | Reference solution | `solutions/regulated-chatbot/`: architecture, sequence diagram, runnable offline demo combining the 4 core layers (including one blocked request, to show the `finally` stage); latency per layer measured and added to `benchmarks/`; **record a terminal demo (GIF or asciinema)** |
 | 14 | Governance + threat model | OWASP LLM Top 10 → layer → control matrix; short NIST AI RMF mapping; **platform threat model** (the gateway and vault as targets), assembled from the threat notes collected on Days 5, 7, and 9; disclaimer |
-| 15 | License + README polish + launch v0.1.0 | **Choose and add the license** (`LICENSE`, plus `NOTICE` if Apache-2.0, and a license line in the README footer); README with **demo, diagram, and benchmark table at the top**, a **"Start here" by role** section (architects, engineers, security, risk and compliance), plus the maturity table; diagrams and links checked; `uv run tasks.py demo` tested from a clean clone with no API key (under 5 minutes; on Windows and on Linux via CI), tag the release, publish the docs site (optional), launch post (LinkedIn/blog) |
+| 15 | License + README polish + launch v0.1.0 | **Choose and add the license** (`LICENSE`, plus `NOTICE` if Apache-2.0, and a license line in the README footer); README with **demo, diagram, and benchmark table at the top**, a **"Start here" by role** section (architects, engineers, security, risk and compliance), plus the maturity table; diagrams and links checked; `uv run tasks.py demo` tested from a clean clone with no API key (under 5 minutes; on Windows and on Linux via CI, started by hand), tag the release, publish the docs site (optional), launch post (LinkedIn/blog) |
 
 **✅ End of week 3:** a public v0.1 that you can show people.
 
@@ -431,7 +433,7 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 | Benchmarks seen as self-graded | Public dataset samples, a baseline comparison (regex vs. Presidio), and stated limitations |
 | Extensibility claimed but not shown | Custom detector plug-in (always) + Presidio adapter (target) + classifier extension point in guardrails |
 | Presidio setup is heavy (large spaCy model download) and slips the schedule | Optional extra only, scheduled late (Day 12), and on the cut list |
-| Demo or setup fails on Windows | `tasks.py` with uv instead of a Makefile; CI runs on Windows and Linux |
+| Demo or setup fails on Windows | `tasks.py` with uv instead of a Makefile; CI covers Windows and Linux and is run by hand before each release |
 | Pipeline config refers to a layer that doesn't exist yet | Minimal audit step in v0.1; v0.1 config lists only steps that exist |
 | Model alters tokens, so detokenizing silently fails | Placeholder instruction, tolerant matcher, flag unrestored tokens, mock replies that test it |
 | Imports break because folder names aren't valid packages | `eap_*` package names decided on Day 1 (ADR-0001) |

@@ -1,4 +1,4 @@
-"""Project tasks, the same on every OS: `uv run tasks.py demo | test | lint`."""
+"""Project tasks, the same on every OS: `uv run tasks.py demo | test | lint | links`."""
 
 from __future__ import annotations
 
@@ -13,6 +13,7 @@ TASKS: dict[str, list[list[str]]] = {
     "demo": [["python", "pipeline/examples/demo.py"]],
     "test": [["pytest"]],
     "lint": [["ruff", "check", "."], ["ruff", "format", "--check", "."], ["mypy", "."]],
+    "links": [["python", "scripts/check_links.py"]],
 }
 
 

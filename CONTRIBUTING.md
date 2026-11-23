@@ -20,7 +20,21 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
 uv sync --all-packages
 uv run tasks.py test
 uv run tasks.py lint
+uv run tasks.py links
 ```
+
+To catch formatting problems and secrets before each commit, turn on pre-commit once per machine:
+
+```
+uv run pre-commit install
+```
+
+## CI (off by default)
+
+[.github/workflows/ci.yml](.github/workflows/ci.yml) is a reference: it runs the checks above and the demo on Windows and Linux, and scans the repo and its history for secrets. Since this is a blueprint, **it doesn't run automatically**.
+
+- **Run it by hand:** on GitHub, **Actions → CI → Run workflow**.
+- **Run it on every push and pull request** (recommended if you build on this repo): uncomment the lines under `on:` in that file. In a fork, also turn on workflows in the **Actions** tab.
 
 ## Add a layer
 
