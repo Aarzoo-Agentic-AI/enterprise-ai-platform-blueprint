@@ -67,7 +67,7 @@ Layers never call each other. They communicate only through the **context** that
 - **Findings** (for example, "2 email addresses tokenized" or "possible injection, score 0.82") build up in the context in order, so later layers and the audit log can see everything that happened.
 - The **pipeline runner**, not the layers, applies timeouts and each layer's fail mode (`open` or `closed`).
 
-The exact rules (decision precedence, error handling, streaming) are recorded in ADR-0002 and ADR-0004 (Day 3).
+The exact rules (decision precedence, error handling, streaming) are recorded in [ADR-0002](../adr/0002-shared-interface.md) and [ADR-0004](../adr/0004-streaming.md).
 
 ## Layer map
 

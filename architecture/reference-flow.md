@@ -86,8 +86,8 @@ The pipeline runner wraps every layer call with its timeout and applies the laye
 
 | Layer | Fail mode | If it errors or times out |
 |---|---|---|
-| Sanitization, Guardrails | `closed` | The request is blocked with reason `layer_error`. Safer to refuse than to leak. |
-| FinOps meter, Audit | `open` | The request continues with a `layer_error` finding. Better to lose one record than to fail the user. |
+| Sanitization, Guardrails | `closed` | The request is blocked with reason `layer_error` or `layer_timeout`. Safer to refuse than to leak. |
+| FinOps meter, Audit | `open` | The request continues with a `flag` decision and the same reason. Better to lose one record than to fail the user. |
 
 ### The model alters a placeholder
 
@@ -101,4 +101,4 @@ When the reply is streamed, `post` layers handle it chunk by chunk:
 - **Detokenize** holds back a few characters at the end of each chunk, so a placeholder split across chunks (`<PERS` + `ON_1>`) is still restored.
 - Layers that don't support streaming (for example, an output schema check) get the whole reply: the pipeline buffers from that layer onward, so such layers go last in `post`.
 
-These rules are recorded in ADR-0004 (Day 3).
+These rules are recorded in [ADR-0004](../adr/0004-streaming.md).
