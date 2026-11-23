@@ -1,0 +1,17 @@
+[project]
+name = "eap-pipeline"
+version = "0.1.0"
+description = "Request pipeline for the Enterprise AI Platform Blueprint: runs layers around the model call"
+requires-python = ">=3.12"
+dependencies = [
+    "eap-contracts",
+    "pydantic>=2.7,<3",
+    "pyyaml>=6",
+]
+
+[build-system]
+requires = ["uv_build>=0.8,<1"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+eap-contracts = { workspace = true }

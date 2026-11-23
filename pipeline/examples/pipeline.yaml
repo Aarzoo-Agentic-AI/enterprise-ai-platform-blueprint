@@ -1,0 +1,8 @@
+# Stand-in layers from demo.py. The real layers replace them as they are built.
+pipeline:
+  pre: [demo.mask_email, demo.block_injection]
+  call: gateway
+  post: []
+  finally: [audit]
+  call_timeout_ms: 5000
+  on_block: { status: 403, message_template: policy_violation }

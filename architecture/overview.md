@@ -92,6 +92,8 @@ The name is used in two ways, and it helps to keep them apart:
 
 ## v0.1 and the target
 
+"Pipeline" here means the request pipeline, not CI/CD. The code is in [pipeline/](../pipeline/).
+
 ```yaml
 # v0.1
 pipeline:

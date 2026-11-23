@@ -160,6 +160,7 @@ enterprise-ai-platform-blueprint/
 │   ├── deployment-patterns.md    # Library vs. sidecar vs. gateway vs. service mesh
 │   └── diagrams/                 # Exported images; Mermaid sources live inline in the docs
 ├── contracts/                    # Shared interfaces (package: eap_contracts): Context, Decision, Layer, streaming hooks
+├── pipeline/                     # The request pipeline (not CI/CD): runs layers around the model call (package: eap_pipeline)
 ├── providers/
 │   └── mock/                     # Offline mock model provider (default for demos and tests)
 ├── layers/
@@ -210,6 +211,8 @@ Each layer folder is named after its package (`layers/eap_<name>/`), so the fold
 | Folder | Distribution name | Import name |
 |---|---|---|
 | `contracts/` | `eap-contracts` | `eap_contracts` |
+| `pipeline/` | `eap-pipeline` | `eap_pipeline` |
+| `providers/mock/` | `eap-provider-mock` | `eap_provider_mock` |
 | `layers/eap_gateway/reference/` | `eap-gateway` | `eap_gateway` |
 | `layers/eap_validation/reference/` | `eap-validation` | `eap_validation` |
 | `layers/eap_sanitization/reference/` | `eap-sanitization` | `eap_sanitization` |
@@ -232,7 +235,7 @@ Each layer folder is named after its package (`layers/eap_<name>/`), so the fold
 
 1. **Apache-2.0 for everything (recommended).** One license for code and docs; the simplest legal review in enterprises. Files: `LICENSE` + `NOTICE`.
 2. **Apache-2.0 for code + CC BY 4.0 for docs.**
-   - **Apache-2.0:** everything under `contracts/`, `providers/`, `layers/*/reference/`, `solutions/*/` code, `scripts/`, and `benchmarks/` code.
+   - **Apache-2.0:** everything under `contracts/`, `pipeline/`, `providers/`, `layers/*/reference/`, `solutions/*/` code, `scripts/`, and `benchmarks/` code.
    - **CC BY 4.0:** all Markdown docs and diagrams.
    - **Code snippets inside docs** are also available under Apache-2.0, so readers can copy them into their code.
 

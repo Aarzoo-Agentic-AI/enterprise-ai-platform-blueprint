@@ -70,6 +70,7 @@ Layer numbers are for navigation only; the pipeline configuration sets the order
 |---|---|
 | [architecture/](architecture/) | How the layers fit together, principles, request flow, deployment patterns |
 | [contracts/](contracts/) | Shared interfaces every layer implements |
+| [pipeline/](pipeline/) | The request pipeline (not CI/CD) that runs the layers around the model call |
 | [providers/](providers/) | Model providers, including an offline mock |
 | [layers/](layers/) | One folder per layer, all with the same structure |
 | [solutions/](solutions/) | Reference solutions that combine layers end to end |
@@ -86,10 +87,10 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
 ```
 git clone https://github.com/Aarzoo-Agentic-AI/enterprise-ai-platform-blueprint.git
 cd enterprise-ai-platform-blueprint
-uv sync --all-packages
+uv run tasks.py demo
 ```
 
-A runnable offline demo (`uv run tasks.py demo`, no API key needed) arrives with the pipeline skeleton.
+The demo runs offline with no API key. It shows one allowed and one blocked request, using stand-in layers until the real ones are built. To see how an organization would use it, read the [real-world example](pipeline/README.md#real-world-example).
 
 ## Contributing
 

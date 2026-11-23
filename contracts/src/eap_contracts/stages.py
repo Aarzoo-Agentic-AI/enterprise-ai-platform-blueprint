@@ -9,7 +9,7 @@ the AI Gateway's job, not a layer stage."""
 
 FailMode = Literal["open", "closed"]
 """What the pipeline does when a layer errors or times out. `closed`: block the request.
-`open`: record a finding and continue."""
+`open`: flag the request and continue."""
 
 Outcome = Literal["allowed", "blocked", "error"]
 """How a request ended. Set by the pipeline before the `finally` stage runs."""

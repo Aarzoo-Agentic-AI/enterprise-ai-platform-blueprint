@@ -18,9 +18,8 @@ Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
 
 ```
 uv sync --all-packages
-uv run pytest
-uv run ruff check .
-uv run ruff format --check .
+uv run tasks.py test
+uv run tasks.py lint
 ```
 
 ## Add a layer

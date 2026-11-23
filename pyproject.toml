@@ -11,6 +11,7 @@ dev = [
     "mypy>=1.10",
     "pytest>=8",
     "ruff>=0.6",
+    "types-PyYAML>=6",
 ]
 
 [tool.uv]
@@ -23,6 +24,7 @@ package = false
 members = [
     "contracts",
     "layers/*/reference",
+    "pipeline",
     "providers/*",
     "solutions/*",
 ]

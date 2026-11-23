@@ -63,10 +63,15 @@ The model never sees the real name or email address. The overall decision is the
 The `finally` stage writes one JSON line per request. It holds finding **types and counts**, never raw prompts or restored values:
 
 ```json
-{"request_id": "req-0001", "tenant": "acme", "outcome": "allowed",
+{"time": "2026-11-23T10:15:00.000+00:00", "request_id": "req-0001", "tenant": "acme",
+ "outcome": "allowed", "error": null,
  "decisions": {"finops.budget_check": "allow", "sanitization": "transform", "guardrails.input": "allow",
                "guardrails.output": "allow", "sanitization.detokenize": "transform"},
- "findings": ["pii:PERSON:1", "pii:EMAIL:1", "restored:2/2"],
+ "reasons": {"sanitization": ["pii_tokenized"], "sanitization.detokenize": ["pii_restored"]},
+ "findings": [{"layer": "sanitization", "kind": "pii", "label": "PERSON", "count": 1},
+              {"layer": "sanitization", "kind": "pii", "label": "EMAIL", "count": 1},
+              {"layer": "sanitization.detokenize", "kind": "restored", "label": "", "count": 2}],
+ "model": {"provider": "mock", "name": "mock-1"},
  "tokens": {"input": 41, "output": 18}, "latency_ms": {"total": 212, "model": 180}}
 ```
 

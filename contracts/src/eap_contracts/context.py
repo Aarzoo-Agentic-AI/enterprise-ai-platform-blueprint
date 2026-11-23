@@ -81,7 +81,8 @@ class Context(BaseModel):
     trace: list[LayerResult] = Field(default_factory=list)
     outcome: Outcome | None = None
     metadata: dict[str, Any] = Field(default_factory=dict)
-    """Free-form values for layers to share, keyed by layer name, e.g. `metadata["finops"]`."""
+    """Free-form values for layers to share, keyed by layer name, e.g. `metadata["finops"]`.
+    Values must be copyable: each layer gets its own copy. The `pipeline` key is reserved."""
 
     def add_finding(
         self,

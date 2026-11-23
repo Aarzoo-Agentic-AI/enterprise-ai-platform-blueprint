@@ -1,7 +1,7 @@
 # ADR-0001: Repository structure and package naming
 
 - **Status:** Accepted
-- **Date:** 2026-11-22
+- **Date:** 2026-11-22 (pipeline location added 2026-11-23)
 
 ## Context
 
@@ -28,6 +28,8 @@ For layer folder names:
 - **Layer folders are named after their package:** `layers/eap_<name>/`, with distribution `eap-<name>` and import `eap_<name>`. All packages use the `eap_` prefix (Enterprise AI Platform).
 - **Layer numbers (01–13) appear in docs only,** for navigation. They never set the order layers run in; the pipeline configuration does.
 - **Every layer is generated from `templates/layer/`** with `scripts/new_layer.py`, so all layers share one structure. Generated test files are named `test_eap_<name>.py` so they never clash.
+- **The request pipeline is its own package:** `pipeline/` (`eap-pipeline`, import `eap_pipeline`). It isn't a layer, every solution shares it, and keeping it out of `contracts/` keeps the contracts small. It is the request pipeline, not CI/CD.
+- **Providers** live in `providers/<name>/`, with distribution `eap-provider-<name>`.
 - **Dependency rule:** a layer depends on `eap-contracts` and on no other layer.
 
 ## Consequences

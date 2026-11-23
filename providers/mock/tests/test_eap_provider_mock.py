@@ -1,0 +1,42 @@
+import asyncio
+
+import pytest
+
+from eap_contracts import Message, Provider
+from eap_provider_mock import MockProvider, MockProviderError, Scenario
+
+
+def ask(prompt: str, scenario: Scenario = "normal") -> str:
+    messages = [Message(role="user", content=prompt)]
+    return asyncio.run(MockProvider(scenario).complete(messages)).text
+
+
+def test_follows_the_provider_interface() -> None:
+    assert isinstance(MockProvider(), Provider)
+
+
+def test_is_predictable_and_repeats_placeholders() -> None:
+    prompt = "I'm <PERSON_1>, write to <EMAIL_1>. Again: <PERSON_1>."
+    assert ask(prompt) == "Thanks, I will use <PERSON_1> and <EMAIL_1>."
+    assert ask(prompt) == ask(prompt)
+
+
+def test_altered_scenario_rewrites_placeholders() -> None:
+    assert ask("I'm <PERSON_1>", "altered") == "Thanks, I will use Person 1."
+
+
+def test_marker_in_the_prompt_chooses_the_scenario() -> None:
+    assert "jane.doe@example.com" in ask("[mock:pii] hello")
+    assert "MOCK_UNSAFE_CONTENT" in ask("[mock:unsafe] hello")
+
+
+def test_error_scenario_raises() -> None:
+    with pytest.raises(MockProviderError):
+        ask("hello", "error")
+
+
+def test_reports_usage() -> None:
+    messages = [Message(role="user", content="12345678")]
+    usage = asyncio.run(MockProvider().complete(messages)).usage
+    assert (usage.input_tokens, usage.provider, usage.model) == (2, "mock", "mock-1")
+    assert usage.output_tokens > 0

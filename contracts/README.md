@@ -9,6 +9,7 @@ The shared interfaces every layer implements: package `eap-contracts`, import `e
 | `Layer` | The interface: `name`, `stage`, `fail_mode`, `timeout_ms`, `process(context)` |
 | `StreamingLayer` | Optional, for `post` layers: `process_chunk` and `flush` |
 | `Finding` | Something a layer noticed: kind, label, count, score; never raw content |
+| `ModelCall`, `Provider`, `Completion` | The `call` step, one model provider, and a full reply with its token usage |
 | `Stage`, `FailMode`, `Outcome` | `pre` / `post` / `finally`; `open` / `closed`; `allowed` / `blocked` / `error` |
 | `strongest()` | Combines actions by precedence: block > transform > flag > allow |
 

@@ -1,0 +1,15 @@
+[project]
+name = "eap-provider-mock"
+version = "0.1.0"
+description = "Offline mock model provider for the Enterprise AI Platform Blueprint"
+requires-python = ">=3.12"
+dependencies = [
+    "eap-contracts",
+]
+
+[build-system]
+requires = ["uv_build>=0.8,<1"]
+build-backend = "uv_build"
+
+[tool.uv.sources]
+eap-contracts = { workspace = true }

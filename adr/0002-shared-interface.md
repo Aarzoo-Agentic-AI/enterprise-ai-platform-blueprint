@@ -1,7 +1,7 @@
 # ADR-0002: Shared interface and runtime rules
 
 - **Status:** Accepted
-- **Date:** 2026-11-22
+- **Date:** 2026-11-22 (model call and runner details added 2026-11-23)
 
 ## Context
 
@@ -39,9 +39,13 @@ The interface lives in `eap_contracts` ([contracts/](../contracts/)).
 - `open`: the result is `flag` with the same reason, and the request continues.
 - Defaults: guardrails and sanitization fail closed; metering and audit fail open.
 
-**The `finally` stage** runs on every path: allowed, blocked, or error. The pipeline sets `context.outcome` before it runs: `allowed`, `blocked` (a layer blocked, including by failing closed), or `error` (the model call failed with no fallback left). `finally` layers record; a `block` from them is ignored.
+**The `finally` stage** runs on every path: allowed, blocked, or error. The pipeline sets `context.outcome` before it runs: `allowed`, `blocked` (a layer blocked, including by failing closed), or `error` (the model call failed with no fallback left). A cancelled request (for example, the client disconnects) ends as `error`. `finally` layers record; a `block` from them is ignored and traced as `flag`.
 
-**The pipeline owns the trace.** It appends a `LayerResult` for every layer run. Layers add `Finding`s.
+**The pipeline owns the trace.** It appends a `LayerResult` for every layer run. Layers add `Finding`s. A layer can't change the trace, outcome, request ID, or tenant ID, and the reply is fixed before `finally` starts.
+
+**Each layer works on its own copy of the context.** The copy is adopted only if the layer succeeds, so a layer that fails or times out leaves nothing half-changed.
+
+**The model call.** A `ModelCall` gets the context and returns a `Completion`; the AI Gateway is one. A `Provider` gets only the messages. The pipeline applies a call timeout. A failed call ends the request as `error`, with `model_error`, `model_timeout`, or `no_response` (a `post` layer removed the reply).
 
 **Findings and reasons never contain raw content:** types, labels, counts, and scores only, because they go to the audit log.
 
@@ -52,4 +56,5 @@ The interface lives in `eap_contracts` ([contracts/](../contracts/)).
 - One pipeline runner (Day 4) can run any layer, and one test pattern fits every layer.
 - A plain-`def` layer that times out can't be stopped: its thread keeps running in the background, although the pipeline applies the fail mode and moves on. Long-running layers should be `async`.
 - Layers that need two stages are split into two small classes in one package.
+- Copying the context for each layer costs a little time, and values in `metadata` must be copyable.
 - Splitting `layer_error` and `layer_timeout` lets operators tell slow layers from broken ones.
