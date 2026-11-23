@@ -143,7 +143,7 @@ enterprise-ai-platform-blueprint/
 ├── PLAN.md                       # This file
 ├── CONTRIBUTING.md               # How to add a layer, pattern, or implementation
 ├── SECURITY.md                   # How to report issues; data rule: synthetic data or public datasets without real personal data only
-├── LICENSE                       # Apache-2.0 (code) + CC BY 4.0 (docs); see "Licensing" below
+├── LICENSE                       # Added on Day 15 (launch); see "Licensing" below
 ├── scripts/
 │   └── new_layer.py              # Generates a layer folder from the template (used on Day 12)
 ├── tasks.py                      # Cross-platform task runner: uv run tasks.py demo / test / bench / lint
@@ -212,10 +212,17 @@ Folder names like `01-ai-gateway` are not valid Python package names. The number
 
 ### Licensing
 
-- **Apache-2.0:** everything under `contracts/`, `providers/`, `layers/*/reference/`, `solutions/*/` code, `scripts/`, and `benchmarks/` code.
-- **CC BY 4.0:** all Markdown docs and diagrams.
-- **Code snippets inside docs** are also available under Apache-2.0, so readers can copy them into their code.
-- **Public dataset samples** keep their original licenses, listed in `benchmarks/DATASETS.md`.
+**Timing:** the license is chosen and added on **Day 15**, before launch. Until then the repo has no license, which means all rights are reserved: people can view it but not reuse it. Don't accept outside contributions before the license is in place.
+
+**Options to decide between on Day 15:**
+
+1. **Apache-2.0 for everything (recommended).** One license for code and docs; the simplest legal review in enterprises. Files: `LICENSE` + `NOTICE`.
+2. **Apache-2.0 for code + CC BY 4.0 for docs.**
+   - **Apache-2.0:** everything under `contracts/`, `providers/`, `layers/*/reference/`, `solutions/*/` code, `scripts/`, and `benchmarks/` code.
+   - **CC BY 4.0:** all Markdown docs and diagrams.
+   - **Code snippets inside docs** are also available under Apache-2.0, so readers can copy them into their code.
+
+Either way, **public dataset samples** keep their original licenses, listed in `benchmarks/DATASETS.md`, and the copyright holder (your name or the `Aarzoo-Agentic-AI` organization) is decided at the same time.
 
 ### Data rule
 
@@ -304,7 +311,7 @@ pipeline:
 
 | Day | Milestone | What you deliver |
 |---|---|---|
-| 1 | Repo foundation | Repo, folder structure, LICENSE (with path split), README skeleton (with audience and "why this repo"), CONTRIBUTING, SECURITY.md, layer template, **`scripts/new_layer.py` generator**, **package naming** (`eap_*`) in the `uv` workspace |
+| 1 | Repo foundation | Repo, folder structure, README skeleton (with audience and "why this repo"), CONTRIBUTING, SECURITY.md, layer template, **`scripts/new_layer.py` generator**, **package naming** (`eap_*`) in the `uv` workspace |
 | 2 | Architecture core | `overview.md`, `principles.md`, `reference-flow.md`, `deployment-patterns.md` (**1–2 pages each**), main architecture diagram |
 | 3 | Decisions + shared interfaces | ADR-0001 (repo structure + package naming), ADR-0002 (shared interface: **async, decision precedence, fail modes, timeouts, `finally` stage, semver**), ADR-0003 (tech stack), ADR-0004 (streaming); `contracts/` including streaming hooks |
 | 4 | Pipeline skeleton + mock provider + CI | Pipeline driven by YAML config (with **timeout/fail-mode wrapper** and **`finally` stage**), streaming mock provider, **minimal audit step** (JSON lines, in `finally`), `tasks.py` (`uv run tasks.py demo` / `test`), CI (lint + types + tests + link check), pre-commit with gitleaks |
@@ -332,7 +339,7 @@ pipeline:
 | 12 | Presidio adapter + placeholder layers | **Presidio adapter** (optional extra) behind the sanitization interface; sanitization benchmark on **public** data, **regex vs. Presidio** side by side; 1-page README + interface stub for each remaining layer, **generated with `scripts/new_layer.py`**, marked "Planned" |
 | 13 | Reference solution | `solutions/regulated-chatbot/`: architecture, sequence diagram, runnable offline demo combining the 4 core layers (including one blocked request, to show the `finally` stage); latency per layer measured and added to `benchmarks/`; **record a terminal demo (GIF or asciinema)** |
 | 14 | Governance + threat model | OWASP LLM Top 10 → layer → control matrix; short NIST AI RMF mapping; **platform threat model** (the gateway and vault as targets), assembled from the threat notes collected on Days 5, 7, and 9; disclaimer |
-| 15 | README polish + launch v0.1.0 | README with **demo, diagram, and benchmark table at the top**, a **"Start here" by role** section (architects, engineers, security, risk and compliance), plus the maturity table; diagrams and links checked; `uv run tasks.py demo` tested from a clean clone with no API key (under 5 minutes; on Windows and on Linux via CI), tag the release, publish the docs site (optional), launch post (LinkedIn/blog) |
+| 15 | License + README polish + launch v0.1.0 | **Choose and add the license** (`LICENSE`, plus `NOTICE` if Apache-2.0, and a license line in the README footer); README with **demo, diagram, and benchmark table at the top**, a **"Start here" by role** section (architects, engineers, security, risk and compliance), plus the maturity table; diagrams and links checked; `uv run tasks.py demo` tested from a clean clone with no API key (under 5 minutes; on Windows and on Linux via CI), tag the release, publish the docs site (optional), launch post (LinkedIn/blog) |
 
 **✅ End of week 3:** a public v0.1 that you can show people.
 
@@ -418,7 +425,7 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 | Many half-finished folders | Maturity badges; finish 4 layers before expanding |
 | Governance mapping read as a compliance guarantee | Clear disclaimer (see below) |
 | Inaccurate or stale vendor comparisons | Date the tooling landscape; state only public, verifiable facts; keep patterns separate from tool choices |
-| Unclear reuse terms | Apache-2.0 for code, CC BY 4.0 for docs, path split and snippet rule stated in Section 5 |
+| Unclear reuse terms | License chosen and added on Day 15, before launch (see "Licensing" in Section 5); no outside contributions accepted before then |
 | Leaked secrets or sensitive data | Synthetic data or public datasets checked for no real personal data (see "Data rule"), audit log stores no raw PII, `.env.example` only, gitleaks in pre-commit, `SECURITY.md` |
 
 ### Governance disclaimer (to include in `governance/README.md` and the root README)
@@ -442,5 +449,5 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 - [ ] `solutions/regulated-chatbot/` runs offline with `uv run tasks.py demo` in under 5 minutes, including one blocked request
 - [ ] `benchmarks/` results table (PII precision/recall, injection detection and false-positive rates, latency per layer) on synthetic + public data, with `DATASETS.md` listing sources, licenses, and why each dataset contains no real personal data
 - [ ] Governance mapping (OWASP LLM Top 10, NIST AI RMF) with disclaimer, plus platform threat model
-- [ ] Licenses (with path split), CONTRIBUTING, SECURITY.md
+- [ ] License chosen and added on Day 15 (`LICENSE`, `NOTICE` if Apache-2.0, README footer); CONTRIBUTING, SECURITY.md
 - [ ] Tagged `v0.1.0` release + launch post
