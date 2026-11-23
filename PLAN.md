@@ -308,7 +308,7 @@ pipeline:
 | 2 | Architecture core | `overview.md`, `principles.md`, `reference-flow.md`, `deployment-patterns.md` (**1–2 pages each**), main architecture diagram |
 | 3 | Decisions + shared interfaces | ADR-0001 (repo structure + package naming), ADR-0002 (shared interface: **async, decision precedence, fail modes, timeouts, `finally` stage, semver**), ADR-0003 (tech stack), ADR-0004 (streaming); `contracts/` including streaming hooks |
 | 4 | Pipeline skeleton + mock provider + CI | Pipeline driven by YAML config (with **timeout/fail-mode wrapper** and **`finally` stage**), streaming mock provider, **minimal audit step** (JSON lines, in `finally`), `tasks.py` (`uv run tasks.py demo` / `test`), CI (lint + types + tests + link check), pre-commit with gitleaks |
-| 5 | Sanitization & Tokenization (design + datasets) + weekly review | `README.md`, `design.md` (including the tokenization decisions in Section 6), `extension-points.md`, `checklist.md`; **build the synthetic PII set and pick a public PII dataset sample** (checked for no real personal data); review week 1 |
+| 5 | Sanitization & Tokenization (design + datasets) + weekly review | `README.md`, `design.md` (including the tokenization decisions in Section 6), `extension-points.md`, `checklist.md`; **threat notes** for the vault and tokenization (for the Day 14 threat model); **build the synthetic PII set and pick a public PII dataset sample** (checked for no real personal data); review week 1 |
 
 **✅ End of week 1:** foundation, shared interfaces (with streaming), and a pipeline that runs offline are in place; the first layer's design is complete.
 
@@ -317,9 +317,9 @@ pipeline:
 | Day | Milestone | What you deliver |
 |---|---|---|
 | 6 | Sanitization & Tokenization (code + benchmark) | Regex detector, mask/redact/tokenize strategies, in-memory vault, streaming-safe detokenize, **altered-token test**, a small **custom detector plug-in** as the worked extension example, tests; precision/recall per entity type on **synthetic** data, limitations noted. (Presidio and the public-data benchmark move to Day 12.) |
-| 7 | AI Gateway (design) | Design, routing and fallback patterns, streaming flow, deployment options, decision guide |
+| 7 | AI Gateway (design) | Design, routing and fallback patterns, streaming flow, deployment options, decision guide; **threat notes** for the gateway (keys, routing, abuse) |
 | 8 | AI Gateway (code + benchmark) | Minimal OpenAI-compatible endpoint, mock provider by default + 1 real adapter (optional), fallback hook, streaming, tests; latency added by the gateway |
-| 9 | Guardrails (design + datasets) | Input/output guardrail design, injection-detection patterns (rules → classifier → LLM judge), sliding-window output checks for streams, decision guide; **build the attack/safe-prompt set and pick a public prompt-injection dataset sample** |
+| 9 | Guardrails (design + datasets) | Input/output guardrail design, injection-detection patterns (rules → classifier → LLM judge), sliding-window output checks for streams, decision guide; **threat notes** for guardrail bypasses; **build the attack/safe-prompt set and pick a public prompt-injection dataset sample** |
 | 10 | Guardrails (code + benchmark) + weekly review | Rule-based injection detector, output schema check, a **classifier extension point** (interface + stub), tests; detection rate and false-positive rate on **synthetic + public** data, limitations noted; review week 2 |
 
 **✅ End of week 2:** 3 core layers complete (design + runnable reference code + measured numbers).
@@ -331,8 +331,8 @@ pipeline:
 | 11 | FinOps (design + minimal code) | Metering, pricing catalog, allocation, budgets, cost-aware routing design; **token meter (in `finally`) + budget check step**, tests. Forecasting and cost-aware routing code are **the first items to move to v0.2 if behind**; the meter and budget check stay. |
 | 12 | Presidio adapter + placeholder layers | **Presidio adapter** (optional extra) behind the sanitization interface; sanitization benchmark on **public** data, **regex vs. Presidio** side by side; 1-page README + interface stub for each remaining layer, **generated with `scripts/new_layer.py`**, marked "Planned" |
 | 13 | Reference solution | `solutions/regulated-chatbot/`: architecture, sequence diagram, runnable offline demo combining the 4 core layers (including one blocked request, to show the `finally` stage); latency per layer measured and added to `benchmarks/`; **record a terminal demo (GIF or asciinema)** |
-| 14 | Governance mapping + polish | OWASP LLM Top 10 → layer → control matrix; short NIST AI RMF mapping; **platform threat model** (the gateway and vault as targets); disclaimer; README with **demo, diagram, and benchmark table at the top**, a **"Start here" by role** section (architects, engineers, security, risk and compliance), plus the maturity table; diagrams and links checked |
-| 15 | Launch v0.1.0 | `uv run tasks.py demo` tested from a clean clone with no API key (under 5 minutes; on Windows and on Linux via CI), tag the release, publish the docs site (optional), launch post (LinkedIn/blog) |
+| 14 | Governance + threat model | OWASP LLM Top 10 → layer → control matrix; short NIST AI RMF mapping; **platform threat model** (the gateway and vault as targets), assembled from the threat notes collected on Days 5, 7, and 9; disclaimer |
+| 15 | README polish + launch v0.1.0 | README with **demo, diagram, and benchmark table at the top**, a **"Start here" by role** section (architects, engineers, security, risk and compliance), plus the maturity table; diagrams and links checked; `uv run tasks.py demo` tested from a clean clone with no API key (under 5 minutes; on Windows and on Linux via CI), tag the release, publish the docs site (optional), launch post (LinkedIn/blog) |
 
 **✅ End of week 3:** a public v0.1 that you can show people.
 
@@ -372,6 +372,7 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 - **Tiny code:** 100–300 lines per layer, one main path, a few tests.
 - **Small benchmarks:** a few dozen synthetic examples plus a sample of a few hundred from one public dataset per layer are enough for v0.1.
 - **Datasets on design days:** build and pick datasets on the design days (Days 5 and 9), so the code days only run benchmarks.
+- **Collect threats as you go:** add short threat notes on each design day (Days 5, 7, 9), so Day 14 assembles the threat model instead of starting it from scratch.
 - **Keep Day 6 lean:** core sanitization code and the synthetic benchmark only; Presidio and public data wait for Day 12.
 - **Generate, don't hand-write:** placeholder layers come from `scripts/new_layer.py`.
 - **Mermaid diagrams:** they render on GitHub and are quick to change.
