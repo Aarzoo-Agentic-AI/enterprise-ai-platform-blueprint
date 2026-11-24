@@ -280,9 +280,12 @@ Streaming affects the Gateway, output guardrails, and detokenizing, so it is par
 
 ### Tokenization design decisions (recorded in the layer's `design.md`)
 
-- **Token format and stability.** Tokens look like `<PERSON_1>` and are consistent **within a session**. Random-per-session tokens are the default (more private); deterministic per-tenant tokens (which allow joins and analytics) are an opt-in documented as a trade-off.
+- **Token format and stability.** Tokens look like `<PERSON_1>`, numbered within a scope: **one request by default, or one session** (tenant + principal + session ID). Deterministic per-tenant tokens (which allow joins and analytics) are documented as a trade-off, not built.
+- **Detectors are chosen in a config file** (`sanitization.yaml`). Only finding data is swappable; merging, tokens, vault, and restoring stay in the layer. v0.1: regex (code), Presidio (adapter), and **stubs with config examples** for AWS Comprehend, AWS Bedrock Guardrails, and Azure Language. Working AWS and Azure adapters come in v0.2. If a detector fails, the request is blocked; there is no silent fallback.
+- **Regex misses most names and addresses.** The default finds names only from a list or after cues such as "my name is"; the docs say so and the benchmark measures it.
+- **Tokens aren't restored inside URLs,** so a prompt injection can't leak a value through a link.
 - **The model may change tokens.** LLMs sometimes rewrite `<PERSON_1>` as "Person 1" or drop the brackets, which makes detokenizing silently fail. The layer adds a short "keep placeholders exactly as written" system instruction, uses a tolerant matcher when restoring, and **flags** any tokens it could not restore. The mock provider includes replies with altered tokens to test this.
-- **Scope of leak checks.** Output leak checks run on tokenized text. That covers PII from the user, but PII that enters through RAG or tool results was never tokenized; `design.md` states this limit and points to the Agent / Tool Gateway layer.
+- **Scope of leak checks.** Output leak checks run on tokenized text. Messages in the context when `pre` runs are tokenized, but PII that enters later (for example, provider-side retrieval or tool calls) is not; `design.md` states this limit and points to the Agent / Tool Gateway layer.
 - **Vault.** In-memory for v0.1, with keys scoped per tenant. Production options (Redis + KMS envelope encryption, HashiCorp Vault) are documented, not built.
 
 ### Pipeline configuration
@@ -342,7 +345,7 @@ pipeline:
 
 | Day | Milestone | What you deliver |
 |---|---|---|
-| 6 | Sanitization & Tokenization (code + benchmark) | Regex detector, mask/redact/tokenize strategies, in-memory vault, streaming-safe detokenize, **altered-token test**, a small **custom detector plug-in** as the worked extension example, tests; precision/recall per entity type on **synthetic** data, limitations noted. (Presidio and the public-data benchmark move to Day 12.) |
+| 6 | Sanitization & Tokenization (code + benchmark) | Regex detector, mask/redact/tokenize strategies, in-memory vault, streaming-safe detokenize, **altered-token test**, a small **custom detector plug-in** as the worked extension example, **detector config file, AWS and Azure stubs**, tests; precision/recall per entity type on **synthetic** data, limitations noted. (Presidio and the public-data benchmark move to Day 12.) |
 | 7 | AI Gateway (design) | Design, routing and fallback patterns, streaming flow, deployment options, decision guide; **threat notes** for the gateway (keys, routing, abuse) |
 | 8 | AI Gateway (code + benchmark) | Minimal OpenAI-compatible endpoint, mock provider by default + 1 real adapter (optional), fallback hook, streaming, tests; latency added by the gateway |
 | 9 | Guardrails (design + datasets) | Input/output guardrail design, injection-detection patterns (rules → classifier → LLM judge), sliding-window output checks for streams, decision guide; **threat notes** for guardrail bypasses; **build the attack/safe-prompt set and pick a public prompt-injection dataset sample** |
@@ -381,7 +384,7 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 
 | Week | Release | Focus |
 |---|---|---|
-| 4 | v0.2 | Evaluation + Observability & Audit in depth (replacing the minimal audit step); FinOps forecasting/routing code, Presidio adapter, or public benchmarks if they moved; guardrails classifier plug-in (e.g. a small open prompt-injection classifier) benchmarked against the rules; deep-dive blog post |
+| 4 | v0.2 | Evaluation + Observability & Audit in depth (replacing the minimal audit step); **working AWS and Azure detector adapters**; FinOps forecasting/routing code, Presidio adapter, or public benchmarks if they moved; guardrails classifier plug-in (e.g. a small open prompt-injection classifier) benchmarked against the rules; deep-dive blog post |
 | 5 | v0.3 | Policy Engine + Validation in depth; switch the reference solution to the target pipeline config |
 | 6 | v0.4 | Agent / Tool Gateway + 2nd reference solution (agentic workflow) |
 | 7+ | v0.5+ | Remaining layers, 3rd reference solution (internal RAG assistant), community contributions, blog series |

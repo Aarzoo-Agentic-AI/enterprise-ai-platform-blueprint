@@ -29,7 +29,7 @@ flowchart LR
 | Shared state | Used by | v0.1 | Production options |
 |---|---|---|---|
 | Tenant config and policies | Pipeline runner, every layer | YAML files | Config service, policy engine |
-| Token vault | Sanitization (tokenize, detokenize) | In memory, per tenant | Redis with KMS envelope encryption, HashiCorp Vault |
+| Token vault | Sanitization (tokenize, detokenize) | In memory, per tenant and request (or session) | Redis with KMS envelope encryption, HashiCorp Vault |
 | Pricing catalog and budgets | FinOps (budget check, meter) | YAML + in memory | Database, FinOps platform |
 | Audit log | Audit step | JSON lines, local file | Tamper-evident log store, SIEM |
 

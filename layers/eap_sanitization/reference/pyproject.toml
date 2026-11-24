@@ -1,0 +1,19 @@
+[project]
+name = "eap-sanitization"
+version = "0.0.1"
+description = "Sanitization & Tokenization: reference skeleton for the Enterprise AI Platform Blueprint"
+requires-python = ">=3.12"
+# A layer depends on the shared contracts and on no other layer.
+dependencies = [
+    "eap-contracts",
+]
+
+[project.optional-dependencies]
+# Optional plug-ins are installed as extras, e.g. `uv sync --extra <name>`.
+
+[tool.uv.sources]
+eap-contracts = { workspace = true }
+
+[build-system]
+requires = ["uv_build>=0.8,<1"]
+build-backend = "uv_build"
