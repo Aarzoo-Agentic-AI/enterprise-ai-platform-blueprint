@@ -15,6 +15,7 @@ sequenceDiagram
     autonumber
     participant App as Client app
     participant P as Pipeline
+    participant A as Gateway admit
     participant B as FinOps budget check
     participant S as Sanitization
     participant V as Token vault
@@ -25,6 +26,8 @@ sequenceDiagram
     participant F as finally: meter + audit
 
     App->>P: request (tenant acme)
+    P->>A: process(context)
+    A-->>P: allow (route allowed, within limit)
     P->>B: process(context)
     B-->>P: allow (within budget)
     P->>S: process(context)
@@ -49,6 +52,7 @@ sequenceDiagram
 
 | After | Messages the next step sees | Findings added | Decision |
 |---|---|---|---|
+| Gateway admit | Original text | – | `allow` |
 | Budget check | Original text | `budget: 12% used` | `allow` |
 | Sanitization | `Hi, I'm <PERSON_1>. Please send my order status to <EMAIL_1>.` | `pii: PERSON ×1, EMAIL ×1` | `transform` |
 | Guardrails input | Unchanged | `injection: score 0.03` | `allow` |
@@ -65,7 +69,7 @@ The `finally` stage writes one JSON line per request. It holds finding **types a
 ```json
 {"time": "2026-11-23T10:15:00.000+00:00", "request_id": "req-0001", "tenant": "acme",
  "outcome": "allowed", "error": null, "stream_complete": null,
- "decisions": {"finops.budget_check": "allow", "sanitization": "transform", "guardrails.input": "allow",
+ "decisions": {"gateway.admit": "allow", "finops.budget_check": "allow", "sanitization": "transform", "guardrails.input": "allow",
                "guardrails.output": "allow", "sanitization.detokenize": "transform"},
  "reasons": {"sanitization": ["pii_tokenized", "instruction_added"], "sanitization.detokenize": ["pii_restored"]},
  "findings": [{"layer": "sanitization", "kind": "pii", "label": "PERSON", "count": 1},

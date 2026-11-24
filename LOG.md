@@ -8,10 +8,11 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 |---|---|
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
-| AI Gateway, Guardrails, FinOps | Not started |
+| AI Gateway | Design complete; code not started |
+| Guardrails, FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** Day 7, the AI Gateway design.
+**Next:** Day 8, the AI Gateway code and measured latency.
 
 ## Week 1: Foundation and first layer design
 
@@ -100,3 +101,17 @@ Turns the Day 5 design into working code.
 - The demo now uses the real sanitization layers; the layer's maturity is now Reference.
 - Change from the design: request scope uses a random ID, not the request ID, so reused request IDs can't mix users' values.
 - Limits: link rules are patterns and can't know every link form; the vault is for one process; the code is about 950 lines, above the 100–300 guide.
+
+### Day 7: AI Gateway design
+
+Designs how requests reach models. Documents only; the code is a stub. See [layers/eap_gateway/](layers/eap_gateway/).
+
+- [README](layers/eap_gateway/README.md), [design](layers/eap_gateway/design.md), [extension points](layers/eap_gateway/extension-points.md), and [checklist](layers/eap_gateway/checklist.md).
+- Applications ask for a route, never for a provider or model, and hold no provider keys.
+- Fallback to the next target on outages only, never after a refusal, and never after the first streamed text.
+- All targets of a route must be in its allowed zones, so an outage can't move data to an unapproved place.
+- Model tiers (light, standard, frontier) are separate routes; the application chooses, and there is no silent drop to a weaker tier.
+- New pipeline part `gateway.admit`: checks tenant access and the request limit, first in `pre`.
+- OpenAI-compatible endpoint, deployment options, build-or-buy guide, and threat notes.
+- Planned small additions to the contracts: a provider error with a kind, and the number of attempts.
+- Found while checking sources: Envoy AI Gateway is now called Agent Router, and OWASP lists a 2026 edition of its LLM Top 10.

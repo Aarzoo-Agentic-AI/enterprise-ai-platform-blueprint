@@ -9,6 +9,7 @@ resolution-markers = [
 [manifest]
 members = [
     "eap-contracts",
+    "eap-gateway",
     "eap-pipeline",
     "eap-provider-mock",
     "eap-sanitization",
@@ -125,6 +126,17 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "pydantic", specifier = ">=2.7,<3" }]
+
+[[package]]
+name = "eap-gateway"
+version = "0.0.1"
+source = { editable = "layers/eap_gateway/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
 
 [[package]]
 name = "eap-pipeline"

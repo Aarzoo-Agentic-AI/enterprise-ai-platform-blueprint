@@ -9,7 +9,7 @@ flowchart LR
     App["Client applications<br/>chatbots, agents, internal tools"]
 
     subgraph Pipeline["Pipeline, configured per tenant"]
-        Pre["pre<br/>1. FinOps: budget check<br/>2. Sanitization: tokenize<br/>3. Guardrails: input"]
+        Pre["pre<br/>1. Gateway: admit<br/>2. FinOps: budget check<br/>3. Sanitization: tokenize<br/>4. Guardrails: input"]
         Call["call<br/>AI Gateway<br/>routing, fallback, streaming"]
         Post["post<br/>1. Guardrails: output<br/>2. Sanitization: detokenize"]
         Fin["finally, on every path<br/>1. FinOps: meter<br/>2. Audit"]
@@ -31,6 +31,7 @@ flowchart LR
 | Tenant config and policies | Pipeline runner, every layer | YAML files | Config service, policy engine |
 | Token vault | Sanitization (tokenize, detokenize) | In memory, per tenant and request (or session) | Redis with KMS envelope encryption, HashiCorp Vault |
 | Pricing catalog and budgets | FinOps (budget check, meter) | YAML + in memory | Database, FinOps platform |
+| Request limits | AI Gateway (admit) | In memory, per instance | Shared limiter such as Redis |
 | Audit log | Audit step | JSON lines, local file | Tamper-evident log store, SIEM |
 
 This is the **v0.1 pipeline**: the four core layers plus a minimal audit step. Later layers (validation, policy, observability, and others) slot into the same stages.
@@ -52,7 +53,7 @@ Every request moves through four stages. Each layer declares the stage it belong
 
 | Stage | When it runs | Typical layers | If a layer blocks |
 |---|---|---|---|
-| `pre` | Before the model is called | Budget check, sanitization, input guardrails, validation, policy | The model is never called; a policy message is returned |
+| `pre` | Before the model is called | Gateway admission, budget check, sanitization, input guardrails, validation, policy | The model is never called; a policy message is returned |
 | `call` | The model call itself | AI Gateway (routing, fallback, streaming) | – |
 | `post` | After the model replies, before the user sees it | Output guardrails, detokenize, output validation | The reply is withheld; a policy message is returned |
 | `finally` | On **every** path: allowed, blocked, or error | FinOps metering, audit, observability | – (these layers record; they don't block) |
@@ -87,7 +88,7 @@ Most layers run inside the pipeline. Two run alongside it: **Evaluation** (offli
 
 The name is used in two ways, and it helps to keep them apart:
 
-- **The AI Gateway layer** is the `call` stage: one API in front of many providers, with routing, fallback, streaming, and rate limits.
+- **The AI Gateway layer** is the `call` stage: one API in front of many providers, with routing, fallback, and streaming. Its `gateway.admit` part runs first in `pre` and checks access and rate limits. See its [design](../layers/eap_gateway/design.md).
 - **A gateway deployment** is running the whole pipeline as a central service that applications call. That's one of several options; see [deployment-patterns.md](deployment-patterns.md).
 
 ## v0.1 and the target
@@ -97,14 +98,14 @@ The name is used in two ways, and it helps to keep them apart:
 ```yaml
 # v0.1
 pipeline:
-  pre:     [finops.budget_check, sanitization, guardrails.input]
+  pre:     [gateway.admit, finops.budget_check, sanitization, guardrails.input]
   call:    gateway
   post:    [guardrails.output, sanitization.detokenize]
   finally: [finops.meter, audit]
 
 # Target, once the planned layers exist
 pipeline:
-  pre:     [validation, policy, finops.budget_check, sanitization, guardrails.input]
+  pre:     [gateway.admit, validation, policy, finops.budget_check, sanitization, guardrails.input]
   call:    gateway
   post:    [guardrails.output, sanitization.detokenize, validation.output]
   finally: [finops.meter, observability, audit]

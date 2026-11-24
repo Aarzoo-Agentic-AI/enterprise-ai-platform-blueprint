@@ -295,7 +295,7 @@ Streaming affects the Gateway, output guardrails, and detokenizing, so it is par
 
 ```yaml
 pipeline:
-  pre:     [finops.budget_check, sanitization, guardrails.input]
+  pre:     [gateway.admit, finops.budget_check, sanitization, guardrails.input]
   call:    gateway         # provider: mock (default) | openai | anthropic | …
   post:    [guardrails.output, sanitization.detokenize]
   finally: [finops.meter, audit]   # runs on every path: allowed, blocked, or error
@@ -306,7 +306,7 @@ pipeline:
 
 ```yaml
 pipeline:
-  pre:     [validation, policy, finops.budget_check, sanitization, guardrails.input]
+  pre:     [gateway.admit, validation, policy, finops.budget_check, sanitization, guardrails.input]
   call:    gateway
   post:    [guardrails.output, sanitization.detokenize, validation.output]
   finally: [finops.meter, observability, audit]
@@ -348,7 +348,7 @@ pipeline:
 |---|---|---|
 | 6 | Sanitization & Tokenization (code + benchmark) | Regex detector, mask/redact/tokenize strategies, in-memory vault, streaming-safe detokenize, **altered-token test**, a small **custom detector plug-in** as the worked extension example, **detector config file, AWS and Azure stubs**, tests; precision/recall per entity type on **synthetic** data, limitations noted. (Presidio and the public-data benchmark move to Day 12.) |
 | 7 | AI Gateway (design) | Design, routing and fallback patterns, streaming flow, deployment options, decision guide; **threat notes** for the gateway (keys, routing, abuse) |
-| 8 | AI Gateway (code + benchmark) | Minimal OpenAI-compatible endpoint, mock provider by default + 1 real adapter (optional), fallback hook, streaming, tests; latency added by the gateway |
+| 8 | AI Gateway (code + benchmark) | Routes with ordered fallback (including one route per **model tier**: light, standard, frontier), **admission check** (`gateway.admit`: tenant access and request limit), minimal OpenAI-compatible endpoint, mock provider by default + 1 real adapter (optional), router hook, streaming, tests; latency added by the gateway |
 | 9 | Guardrails (design + datasets) | Input/output guardrail design, injection-detection patterns (rules → classifier → LLM judge), sliding-window output checks for streams, decision guide; **threat notes** for guardrail bypasses; **build the attack/safe-prompt set and pick a public prompt-injection dataset sample** |
 | 10 | Guardrails (code + benchmark) + weekly review | Rule-based injection detector, output schema check, a **classifier extension point** (interface + stub), tests; detection rate and false-positive rate on **synthetic + public** data, limitations noted; review week 2 |
 
@@ -361,7 +361,7 @@ pipeline:
 | 11 | FinOps (design + minimal code) | Metering, pricing catalog, allocation, budgets, cost-aware routing design; **token meter (in `finally`) + budget check step**, tests. Forecasting and cost-aware routing code are **the first items to move to v0.2 if behind**; the meter and budget check stay. |
 | 12 | Presidio adapter + placeholder layers | **Presidio adapter** (optional extra) behind the sanitization interface; sanitization benchmark on **public** data, **regex vs. Presidio** side by side; 1-page README + interface stub for each remaining layer, **generated with `scripts/new_layer.py`**, marked "Planned" |
 | 13 | Reference solution | `solutions/regulated-chatbot/`: architecture, sequence diagram, runnable offline demo combining the 4 core layers (including one blocked request, to show the `finally` stage); latency per layer measured and added to `benchmarks/`; **record a terminal demo (GIF or asciinema)** |
-| 14 | Governance + threat model | OWASP LLM Top 10 → layer → control matrix; short NIST AI RMF mapping; **platform threat model** (the gateway and vault as targets), assembled from the threat notes collected on Days 5, 7, and 9; disclaimer |
+| 14 | Governance + threat model | OWASP LLM Top 10 → layer → control matrix (OWASP now also lists a 2026 edition: choose the edition first); short NIST AI RMF mapping; **platform threat model** (the gateway and vault as targets), assembled from the threat notes collected on Days 5, 7, and 9; disclaimer |
 | 15 | License + README polish + launch v0.1.0 | **Choose and add the license** (`LICENSE`, plus `NOTICE` if Apache-2.0, and a license line in the README footer); README with **demo, diagram, and benchmark table at the top**, a **"Start here" by role** section (architects, engineers, security, risk and compliance), plus the maturity table; diagrams and links checked; `uv run tasks.py demo` tested from a clean clone with no API key (under 5 minutes; on Windows and on Linux via CI, started by hand), tag the release, publish the docs site (optional), launch post (LinkedIn/blog) |
 
 **✅ End of week 3:** a public v0.1 that you can show people.
