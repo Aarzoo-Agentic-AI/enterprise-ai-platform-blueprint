@@ -1,6 +1,6 @@
 # Sanitization & Tokenization: Extension Points
 
-> **Design only.** These interfaces are designed and not built yet, so the examples don't run today.
+> **Detectors work today.** The vault and the pipeline layers are designed and not built yet.
 
 ## What you can replace or add
 
@@ -20,8 +20,6 @@ class Span(BaseModel):
 
 
 class Detector(Protocol):
-    name: str
-
     async def detect(self, text: str) -> list[Span]: ...
 
 
@@ -33,7 +31,7 @@ class Vault(Protocol):
 
 ## Worked example: your own employee ID
 
-General tools don't know your identifiers. This detector finds IDs such as `EMP-123456`.
+General tools don't know your identifiers. This detector finds IDs such as `EMP-123456`. The code is in [reference/examples/](reference/examples/).
 
 1. **Write the detector**
 
@@ -42,12 +40,11 @@ General tools don't know your identifiers. This detector finds IDs such as `EMP-
 
 
    class EmployeeIdDetector:
-       name = "employee_id"
-       pattern = re.compile(r"\bEMP-\d{6}\b")
+       pattern = re.compile(r"\bEMP-[0-9]{6}\b")
 
        async def detect(self, text: str) -> list[Span]:
            return [
-               Span(start=m.start(), end=m.end(), label="EMPLOYEE_ID", score=1.0)
+               Span(start=m.start(), end=m.end(), label="EMPLOYEE_ID")
                for m in self.pattern.finditer(text)
            ]
    ```
@@ -65,17 +62,18 @@ General tools don't know your identifiers. This detector finds IDs such as `EMP-
 3. **Register it in code.** Config can only name detectors that code has registered, so a config file can't load arbitrary code.
 
    ```python
-   layers = load_layers("sanitization.yaml", detectors={"employee_id": EmployeeIdDetector})
-   pipeline = Pipeline(config, layers=[*layers, ...], call=gateway)
+   config = load_config("sanitization.yaml")
+   detectors = build_detectors(config, {"employee_id": EmployeeIdDetector})
+   spans = await find("Reset access for EMP-123456", detectors, config.max_chars)
    ```
 
 4. **Test it** with text that should match, text that shouldn't, and an ID at the start and end of the text.
 
-The model then sees `<EMPLOYEE_ID_1>`.
+Extra settings in the config, such as `level: 2`, are passed to the detector when it is created. Once the pipeline layers exist, the model sees `<EMPLOYEE_ID_1>`.
 
 ## Adding a cloud detector
 
-Finish one of the stubs in `reference/adapters/`:
+Finish one of the stubs in [adapters.py](reference/src/eap_sanitization/adapters.py):
 
 1. Install the provider's SDK as an optional extra, so the core never depends on it.
 2. Sign in with a role or managed identity. Never put keys in the config.
@@ -83,7 +81,7 @@ Finish one of the stubs in `reference/adapters/`:
    - **Positions must be Python string positions.** Test with emoji before the match.
    - **No positions (Bedrock):** find every occurrence of the matched text, and raise if there is none.
 4. Split text over the service's size limit with an overlap, so a match on the boundary isn't lost.
-5. Map unknown labels to `OTHER`. Never drop them.
+5. Map the service's labels to the common ones, and unknown labels to `OTHER`. Never drop them.
 6. Set `timeout_ms` from measured latency, and let errors reach the layer, which blocks the request.
 7. Never log the request or the response: both contain raw personal data.
 

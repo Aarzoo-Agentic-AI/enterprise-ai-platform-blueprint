@@ -156,14 +156,20 @@ requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
 
 [[package]]
 name = "eap-sanitization"
-version = "0.0.1"
+version = "0.1.0"
 source = { editable = "layers/eap_sanitization/reference" }
 dependencies = [
     { name = "eap-contracts" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
+requires-dist = [
+    { name = "eap-contracts", editable = "contracts" },
+    { name = "pydantic", specifier = ">=2.7,<3" },
+    { name = "pyyaml", specifier = ">=6" },
+]
 
 [[package]]
 name = "enterprise-ai-platform-blueprint"

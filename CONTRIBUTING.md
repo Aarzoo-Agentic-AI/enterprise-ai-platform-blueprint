@@ -21,6 +21,7 @@ uv sync --all-packages
 uv run tasks.py test
 uv run tasks.py lint
 uv run tasks.py links
+uv run tasks.py bench
 ```
 
 To catch formatting problems and secrets before each commit, turn on pre-commit once per machine:

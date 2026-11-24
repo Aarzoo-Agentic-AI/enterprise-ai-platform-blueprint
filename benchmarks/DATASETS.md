@@ -48,10 +48,11 @@ Every dataset used in [the benchmarks](README.md): where it comes from, its lice
 | Names, addresses, dates | Made up. A match with a real person is a coincidence |
 
 **Limits**
-- **Self-graded.** The same author writes the data and the detector. The data was written before the detector; later changes will be listed here.
+- **Self-graded.** The same author writes the data and the detector. The data was written before the detector, and the published numbers are from the first run, with no tuning afterwards. The author knew the prompts while writing the patterns. Later changes will be listed here.
 - **Small.** With 4 values for a label, one miss moves recall by 25 points. Report counts with every percentage.
 - **Easy in places.** Test cards, sample IBANs, and `555-01xx` numbers are more uniform than real ones. Phone numbers are North American only.
 - **Strict detectors may skip the Social Security numbers,** because numbers starting with 9 are invalid. That shows as a miss here, so report it separately.
+- **`help@support.example` in `structured-05` isn't marked,** because it belongs to a team and not a person. Regex can't tell, so it counts as a false positive.
 - **`10.4.2.1` in `none-03` is a version number** that is also a valid IP address. A rule can't tell them apart.
 
 ## Gretel PII masking (English)

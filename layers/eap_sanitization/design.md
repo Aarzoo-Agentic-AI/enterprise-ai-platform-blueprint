@@ -1,6 +1,6 @@
 # Sanitization & Tokenization: Design
 
-This is the design the reference code will follow. Until the code exists, names of classes and settings may still change. All data shown is synthetic.
+**Built:** detectors, merge, and the config file. **Not built yet:** replace, vault, detokenize, and the pipeline layers, so their class names and settings may still change. All data shown is synthetic.
 
 ## Goals and non-goals
 
@@ -82,6 +82,7 @@ sanitization:
   scope: request                # request | session
   vault_ttl_seconds: 1800
   timeout_ms: 200
+  max_chars: 100000             # longer messages are refused, not skipped
   detectors:
     - type: regex
       known_names: [Jane Doe]   # for the demo; regex can't find names by itself
@@ -109,8 +110,8 @@ To use other detectors, change only the list and the timeout:
 ```
 
 - **No credentials in this file.** Cloud adapters use the SDK's own sign-in, such as an IAM role or a managed identity.
-- **Scores aren't comparable between detectors,** so `min_score` is set for each one.
-- **Unknown settings are errors,** and so is an empty detector list, so a typo can't turn protection off.
+- **Scores aren't comparable between detectors,** so `min_score` is set for each one. The default is 0: accept everything.
+- **Unknown settings are errors,** and so is an empty detector list, so a typo can't turn protection off. One gap: a misspelled label in `per_label` isn't noticed, because custom detectors can add labels; the default `strategy` then applies.
 
 ## Detectors
 
@@ -136,7 +137,7 @@ A stub reads its settings, then raises a clear "not implemented" error when the 
 | Addresses, organizations | Poor | Too many forms |
 | Indirect details ("the CFO who had surgery") | None | Needs an understanding of meaning |
 
-These are expectations. The measured numbers come with the code.
+These were the expectations before the code was written. The [measured numbers](../../benchmarks/results/sanitization.md) are broadly in line with them, on a small sample. Dates of birth are reported only after a cue such as "born on".
 
 ## Tokens and the vault
 
@@ -211,7 +212,7 @@ Collected here on the design day and assembled into `governance/threat-model.md`
 | Threat | Where it applies | Mitigation in this layer | Remaining risk |
 |---|---|---|---|
 | Personal data is missed | Detectors | Several detectors; measured recall; fail closed | **High.** Some data will be missed |
-| Evasion: `jane at example dot com`, look-alike or zero-width characters, encoding | Detectors | Remove zero-width characters before matching (planned) | Medium: creative spelling and encodings get through |
+| Evasion: `jane at example dot com`, look-alike or zero-width characters, encoding | Detectors | Invisible characters are skipped when matching, and covered by the result | Medium: creative spelling and encodings get through |
 | Vault contents stolen | Vault | Short expiry; separate scopes; encryption in production | Memory of the running process |
 | One tenant or user reads another's values | Vault lookups | The scope key comes from the pipeline and the server, never from text | A wrong principal or session ID set by the application |
 | Guessing placeholders: a user types `<EMAIL_1>` | Detokenize | Lookups only within the user's own scope | Shared accounts |
@@ -219,7 +220,7 @@ Collected here on the design day and assembled into `governance/threat-model.md`
 | Raw data sent to a cloud detector | Cloud adapters | Off by default; marked in the config | Provider retention and access |
 | Raw data in a cloud response or its logs (Bedrock returns the original value in `match`) | Cloud adapters | Never log responses | Logging turned on in the cloud account |
 | Raw data in logs or the audit trail | Whole layer | Findings hold labels and counts only; errors carry no text | Third-party libraries that log input |
-| Slow patterns or huge inputs (denial of service) | Detectors | Linear-time patterns; size limit; timeout | A timed-out `def` detector keeps its thread busy |
+| Slow patterns or huge inputs (denial of service) | Detectors | Limited repetition in patterns, tested on 100,000-character texts; size limit; timeout | The timeout can't interrupt a pattern that is running. Hostile text at the size limit took about 1.5 seconds on one developer machine, and holds up other requests meanwhile. Lower `max_chars`, or run detection in its own process |
 | Identification from context ("the CFO of…") | Design limit | None | **High** for small groups |
 
 ## Tooling landscape (as of 2026-11)

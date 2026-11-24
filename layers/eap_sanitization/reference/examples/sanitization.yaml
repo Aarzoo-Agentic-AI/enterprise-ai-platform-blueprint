@@ -1,0 +1,12 @@
+# Example settings. Every option is explained in ../../design.md.
+sanitization:
+  strategy: tokenize            # default: tokenize | mask | redact
+  per_label:
+    CREDIT_CARD: mask           # the model never needs it, and neither does the reply
+  scope: request                # request | session
+  vault_ttl_seconds: 1800
+  timeout_ms: 200
+  detectors:
+    - type: regex
+      known_names: [Jane Doe]   # for the demo; regex can't find names by itself
+    - type: employee_id         # custom: registered in code, see employee_id.py

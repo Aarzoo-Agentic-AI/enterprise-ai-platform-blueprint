@@ -1,6 +1,6 @@
 # 03 · Sanitization & Tokenization
 
-**Maturity:** ⚪ Planned (design complete; code not built yet)
+**Maturity:** ⚪ Planned (design complete; finding data works, hiding and restoring it isn't built yet)
 
 > Finds personal data in prompts, hides it from the model, and restores it in the reply.
 
@@ -46,7 +46,19 @@ The reasons and trade-offs are in [design.md](design.md).
 
 ## Measured numbers
 
-Not measured yet. Precision and recall per data type come with the code. The [datasets](../../benchmarks/DATASETS.md) and [scoring rules](../../benchmarks/README.md#how-sanitization-is-scored) are ready.
+The regex detector on 62 synthetic prompts, with no tuning after the first run. [All results](../../benchmarks/results/sanitization.md), [scoring rules](../../benchmarks/README.md#how-sanitization-is-scored), [limits](../../benchmarks/DATASETS.md#synthetic-pii-prompts).
+
+| Data | Fully hidden (recall) |
+|---|---|
+| Cards, IBANs, IP addresses, US Social Security numbers | 20 of 20 |
+| Emails | 17 of 19 |
+| Phone numbers | 10 of 11 |
+| Dates of birth | 4 of 6 |
+| **Names** | **5 of 30** |
+| **Addresses** | **0 of 7** |
+| **All** | **56 of 93 (60%)** |
+
+56 of 58 findings were right (97%). **Use regex alone only for fixed formats.** For names and addresses, add another detector.
 
 ## In this folder
 
@@ -55,11 +67,11 @@ Not measured yet. Precision and recall per data type come with the code. The [da
 | [design.md](design.md) | Components, data flow, patterns and trade-offs, decision guide, threat notes, tooling landscape |
 | [extension-points.md](extension-points.md) | How to plug in your own detector or vault, with one worked example |
 | [checklist.md](checklist.md) | NFRs, risks and limits, anti-patterns, production-readiness checklist |
-| [reference/](reference/) | Interface stub; the working code comes next |
+| [reference/](reference/) | Detection code, config, examples, tests; a stub for the rest |
 
 ## Status and roadmap
 
-- **Now:** design complete; the code is a stub and isn't connected to the pipeline.
-- **Next:** regex detector, tokens, in-memory vault, streaming-safe detokenize, config file, stubs for AWS and Azure, tests, and measured accuracy on synthetic data.
+- **Now:** regex detector, config file, custom detector example, stubs for Presidio, AWS, and Azure, and measured accuracy. Not connected to the pipeline yet.
+- **Next:** tokens, in-memory vault, streaming-safe detokenize, and the pipeline layers.
 - **Then, for v0.1:** Presidio adapter, compared with regex on a public dataset.
 - **Later (v0.2):** working AWS and Azure adapters.
