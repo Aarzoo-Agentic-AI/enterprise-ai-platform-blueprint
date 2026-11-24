@@ -181,7 +181,7 @@ enterprise-ai-platform-blueprint/
 │   └── eap_validation/             # 02 Validation
 ├── solutions/                    # Reference solutions: end-to-end scenarios that combine layers
 │   └── regulated-chatbot/        # v0.1 reference solution (runs offline with the mock provider)
-├── benchmarks/                   # Results table for all layers; synthetic datasets + public dataset samples (with sources, licenses, and a "no real personal data" check)
+├── benchmarks/                   # Results table for all layers; synthetic datasets; public datasets are listed with sources, licenses, pinned versions, and a "no real personal data" check, and downloaded when needed
 ├── governance/                   # OWASP LLM Top 10, NIST AI RMF mappings (+ disclaimer), platform threat model
 ├── adr/                          # Architecture Decision Records
 └── .github/workflows/            # Reference CI, started by hand: lint, types, tests, link check, gitleaks
@@ -241,13 +241,14 @@ Each layer folder is named after its package (`layers/eap_<name>/`), so the fold
    - **CC BY 4.0:** all Markdown docs and diagrams.
    - **Code snippets inside docs** are also available under Apache-2.0, so readers can copy them into their code.
 
-Either way, **public dataset samples** keep their original licenses, listed in `benchmarks/DATASETS.md`, and the copyright holder (your name or the `Aarzoo-Agentic-AI` organization) is decided at the same time.
+Either way, **public datasets** keep their original licenses, listed in `benchmarks/DATASETS.md`, and the copyright holder (your name or the `Aarzoo-Agentic-AI` organization) is decided at the same time.
 
 ### Data rule
 
 - Only **synthetic data** or **public datasets that contain no real personal data** (for example, datasets that are themselves synthetically generated).
 - Before adding a public dataset, check its documentation and a sample of rows, and record in `benchmarks/DATASETS.md` how it was generated and why it contains no real personal data.
 - If that can't be confirmed, don't use the dataset.
+- Public dataset rows aren't stored in the repo: record the link, exact version, checksum, and how the sample is chosen, and download it when the benchmark runs.
 
 ---
 

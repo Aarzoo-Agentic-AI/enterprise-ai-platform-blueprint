@@ -6,9 +6,24 @@ Each result states the **dataset**, a **baseline** to compare against, and its *
 
 | Layer | Metric | Dataset | Result | Baseline | Limitations |
 |---|---|---|---|---|---|
-| Sanitization & Tokenization | Precision / recall per entity type | Planned | – | Regex vs. Presidio | – |
+| Sanitization & Tokenization | Precision / recall per entity type | Synthetic PII prompts; Gretel PII masking (sample). Not run yet | – | Regex vs. Presidio | – |
 | Guardrails | Detection rate, false-positive rate | Planned | – | – | – |
 | AI Gateway | Latency added | Planned | – | Direct provider call | – |
 | All layers | Latency per layer (p50 / p95) | Planned | – | – | – |
 
-Datasets, their sources, licenses, and why each contains no real personal data are listed in `DATASETS.md` (added with the first dataset). See the data rule in [SECURITY.md](../SECURITY.md).
+Datasets, their sources, licenses, and why each contains no real personal data are listed in [DATASETS.md](DATASETS.md). See the data rule in [SECURITY.md](../SECURITY.md#data-rule).
+
+## How sanitization is scored
+
+Decided before the detector was written, so the rules can't be fitted to the result.
+
+| Measure | Meaning |
+|---|---|
+| **Recall** | Share of marked values that are **fully** covered by findings of any label. A half-hidden value is a miss, because the rest leaks |
+| **Precision** | Share of findings that overlap a marked value |
+| **Label accuracy** | Share of covered values that also got the right label |
+
+- Recall and label accuracy are reported per marked label, precision per label found, always with counts.
+- Results are also shown per kind of prompt, so `hard` and `language` aren't hidden in an average.
+- Findings on labels a detector supports but the dataset doesn't mark, such as organizations, are left out.
+- `known_names` is empty during the benchmark.

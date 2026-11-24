@@ -46,7 +46,7 @@ The reasons and trade-offs are in [design.md](design.md).
 
 ## Measured numbers
 
-Not measured yet. Precision and recall per data type come with the code.
+Not measured yet. Precision and recall per data type come with the code. The [datasets](../../benchmarks/DATASETS.md) and [scoring rules](../../benchmarks/README.md#how-sanitization-is-scored) are ready.
 
 ## In this folder
 

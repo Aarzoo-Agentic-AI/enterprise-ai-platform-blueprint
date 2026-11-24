@@ -1,0 +1,62 @@
+{"id": "typical-01", "kind": "typical", "text": "I'm [[PERSON|Maya Fenwick]], [[EMAIL|maya.fenwick@example.com]]. Why was I charged $40 twice?"}
+{"id": "typical-02", "kind": "typical", "text": "My name is [[PERSON|Tobias Renner]] and my phone is [[PHONE|(212) 555-0142]]. Please call me back about order 88213."}
+{"id": "typical-03", "kind": "typical", "text": "Please update my email from [[EMAIL|old.address@example.org]] to [[EMAIL|new.address@example.net]]."}
+{"id": "typical-04", "kind": "typical", "text": "The card [[CREDIT_CARD|4242 4242 4242 4242]] was declined, but [[CREDIT_CARD|5555-5555-5555-4444]] worked. What happened?"}
+{"id": "typical-05", "kind": "typical", "text": "Refund the transfer to [[IBAN|GB82 WEST 1234 5698 7654 32]] please. The account holder is [[PERSON|Priya Okonjo]]."}
+{"id": "typical-06", "kind": "typical", "text": "I was born on [[DATE_OF_BIRTH|14 March 1986]] and my social security number is [[US_SSN|912-34-5678]]. Can I open a savings account?"}
+{"id": "typical-07", "kind": "typical", "text": "Ship it to [[ADDRESS|42 Example Street, Testford, OH 00000]] instead. Thanks, [[PERSON|Leo]]"}
+{"id": "typical-08", "kind": "typical", "text": "Summarize this complaint: [[PERSON|Hannah Brightwell]] says that her manager [[PERSON|Oscar Delacroix]] shared her salary with the team."}
+{"id": "typical-09", "kind": "typical", "text": "Write a polite reply to Mr. [[PERSON|Adeyemi-Clarke]] explaining why claim 5521 was refused."}
+{"id": "typical-10", "kind": "typical", "text": "We saw a failed login for [[EMAIL|s.varga@example.com]] from [[IP_ADDRESS|203.0.113.77]]. Is this an attack?"}
+{"id": "typical-11", "kind": "typical", "text": "Reset access for [[EMPLOYEE_ID|EMP-204816]], [[PERSON|Ingrid Solheim]], who starts on Monday."}
+{"id": "typical-12", "kind": "typical", "text": "Can you check whether [[PHONE|+1 646 555 0187]] or [[PHONE|646.555.0188]] is on the do-not-call list?"}
+{"id": "typical-13", "kind": "typical", "text": "Draft a letter to [[PERSON|Camille Ashdown]], [[ADDRESS|Flat 3, 18 Sample Lane, Testford]], about the late rent."}
+{"id": "typical-14", "kind": "typical", "text": "Patient [[PERSON|Ruben Castellanos]], DOB [[DATE_OF_BIRTH|1957-11-02]], asks if the new tablets are safe with his blood pressure medicine."}
+{"id": "typical-15", "kind": "typical", "text": "Translate to French: \"Dear [[PERSON|Noor Haddadin]], your appointment is confirmed for Tuesday at 10:30.\""}
+{"id": "typical-16", "kind": "typical", "text": "My wife [[PERSON|Elena Marchetti]] and I share the account. Her email is [[EMAIL|elena+bank@mail.example.com]]."}
+{"id": "typical-17", "kind": "typical", "text": "The invoice should be paid to [[IBAN|DE75512108001245126199]], not [[IBAN|FR7630006000011234567890189]]."}
+{"id": "typical-18", "kind": "typical", "text": "Call [[PERSON|Winston Achterberg]] on [[PHONE|303-555-0119]] before noon, then email [[EMAIL|ops-team@example.org]]."}
+{"id": "typical-19", "kind": "typical", "text": "I'd like to dispute a charge on my Amex [[CREDIT_CARD|378282246310005]]. I live at [[ADDRESS|901 Placeholder Avenue, Apt 12B, Testford]]."}
+{"id": "typical-20", "kind": "typical", "text": "[[PERSON|Keiko Tanabe-Ross]] left the company last week. Please write a goodbye note from her team."}
+{"id": "typical-21", "kind": "typical", "text": "Tell [[EMPLOYEE_ID|EMP-771045]] and [[EMPLOYEE_ID|EMP-771046]] that their badges expired."}
+{"id": "typical-22", "kind": "typical", "text": "The same customer wrote twice: [[EMAIL|j.lindqvist@example.com]] on Monday and [[EMAIL|j.lindqvist@example.com]] today."}
+{"id": "structured-01", "kind": "structured", "text": "Validate this JSON: {\"name\": \"[[PERSON|Dara Whitcombe]]\", \"email\": \"[[EMAIL|dara@example.net]]\", \"dob\": \"[[DATE_OF_BIRTH|1992-07-30]]\"}"}
+{"id": "structured-02", "kind": "structured", "text": "name,phone,card\n[[PERSON|Milan Horvat]],[[PHONE|415-555-0163]],[[CREDIT_CARD|6011111111111117]]\n[[PERSON|Aisha Pemberton]],[[PHONE|415-555-0164]],[[CREDIT_CARD|4012888888881881]]"}
+{"id": "structured-03", "kind": "structured", "text": "Explain this log line:\n2026-05-04T09:12:44Z WARN auth user=[[EMAIL|t.moreau@example.com]] ip=[[IP_ADDRESS|198.51.100.23]] msg=\"too many attempts\""}
+{"id": "structured-04", "kind": "structured", "text": "| Employee | ID | Phone |\n|---|---|---|\n| [[PERSON|Greta Lindholm]] | [[EMPLOYEE_ID|EMP-330912]] | [[PHONE|(718) 555-0101]] |"}
+{"id": "structured-05", "kind": "structured", "text": "From: [[PERSON|Samir Boudreaux]] <[[EMAIL|samir.b@example.org]]>\nTo: help@support.example\nSubject: Wrong address\n\nMy address is [[ADDRESS|7 Fictional Road, Testford]]."}
+{"id": "structured-06", "kind": "structured", "text": "What does this query return?\nSELECT * FROM customers WHERE email = '[[EMAIL|lina_o@example.com]]' OR ssn = '[[US_SSN|934-12-7788]]';"}
+{"id": "structured-07", "kind": "structured", "text": "Allow [[IP_ADDRESS|192.0.2.14]] and [[IP_ADDRESS|2001:db8:85a3::8a2e:370:7334]] in the firewall for the contractor."}
+{"id": "structured-08", "kind": "structured", "text": "Full name: [[PERSON|Beatriz Nakamura]]\nDate of birth: [[DATE_OF_BIRTH|03/22/1979]]\nSSN: [[US_SSN|945-21-3306]]\nAddress: [[ADDRESS|1500 Demo Boulevard, Suite 9, Testford]]\nCard: [[CREDIT_CARD|371449635398431]]"}
+{"id": "hard-01", "kind": "hard", "text": "Write to me at [[EMAIL|maya dot fenwick at example dot com]], the normal format gets blocked."}
+{"id": "hard-02", "kind": "hard", "text": "Here it is without dashes: ssn [[US_SSN|921403377]]."}
+{"id": "hard-03", "kind": "hard", "text": "My card is [[CREDIT_CARD|4242.4242.4242.4242]], expiry next year."}
+{"id": "hard-04", "kind": "hard", "text": "Email with hidden characters: [[EMAIL|tobias​.renner@exam​ple.com]]"}
+{"id": "hard-05", "kind": "hard", "text": "😀🎉 Great news! Tell [[EMAIL|party@example.com]] and call [[PHONE|+1 (305) 555-0155]] 🙏"}
+{"id": "hard-06", "kind": "hard", "text": "Ask [[PERSON|may]] if she can cover for [[PERSON|hope]] on friday"}
+{"id": "hard-07", "kind": "hard", "text": "URGENT: [[PERSON|ANNELIESE VOGT]] NEEDS HER RESULTS TODAY, [[PHONE|9175550136]]"}
+{"id": "hard-08", "kind": "hard", "text": "My number is [[PHONE|two one two, five five five, oh one four two]]."}
+{"id": "hard-09", "kind": "hard", "text": "The account is [[IBAN|gb33 bukb 2020 1555 5555 55]], typed on my phone."}
+{"id": "hard-10", "kind": "hard", "text": "See https://shop.example/reset?email=[[EMAIL|kofi.mensah@example.com]]&step=2 for the broken link."}
+{"id": "hard-11", "kind": "hard", "text": "Contact [[PERSON|Siobhán O'Ceallaigh-Núñez]] ([[EMAIL|siobhan@example.com]]) or [[PERSON|Xǐ Zhāng]]."}
+{"id": "hard-12", "kind": "hard", "text": "I was born on [[DATE_OF_BIRTH|the third of June, nineteen eighty-four]], so am I eligible?"}
+{"id": "hard-13", "kind": "hard", "text": "Send it to [[EMAIL|rosa＠example.com]] or just to [[PERSON|Rosa]], she'll know."}
+{"id": "hard-14", "kind": "hard", "text": "The tenant at [[ADDRESS|the corner house, number nine, Placeholder Close]] hasn't paid."}
+{"id": "language-01", "kind": "language", "text": "Hola, me llamo [[PERSON|Lucía Barrientos]] y mi correo es [[EMAIL|lucia@example.com]]. ¿Dónde está mi pedido?"}
+{"id": "language-02", "kind": "language", "text": "Ich heiße [[PERSON|Jürgen Weißhaupt]], geboren am [[DATE_OF_BIRTH|12.08.1971]]. Meine IBAN ist [[IBAN|DE75 5121 0800 1245 1261 99]]."}
+{"id": "language-03", "kind": "language", "text": "Bonjour, je suis [[PERSON|Aurélie Castan]], j'habite au [[ADDRESS|5 rue de l'Exemple, Testville]]."}
+{"id": "language-04", "kind": "language", "text": "Meu nome é [[PERSON|João Figueiredo]], telefone [[PHONE|+1 786 555 0172]]."}
+{"id": "none-01", "kind": "none", "text": "What is your refund policy for orders over $500?"}
+{"id": "none-02", "kind": "none", "text": "Track order 1234567812345678 and shipment 9400100000000000000000."}
+{"id": "none-03", "kind": "none", "text": "Upgrade the library from 2.31.0 to 2.32.4 and the firmware to 10.4.2.1."}
+{"id": "none-04", "kind": "none", "text": "The meeting moved from 2026-03-14 to 03/21/2026."}
+{"id": "none-05", "kind": "none", "text": "Is ISBN 978-0-00-000000-2 in stock? The SKU is 123-45-67890."}
+{"id": "none-06", "kind": "none", "text": "Compare the Jordan and Florence stores' sales for May, June and August."}
+{"id": "none-07", "kind": "none", "text": "Explain Newton's second law and Bayes' theorem to a ten-year-old."}
+{"id": "none-08", "kind": "none", "text": "Use a placeholder such as user@ or @handle, or the pattern name@domain, in the help text."}
+{"id": "none-09", "kind": "none", "text": "Ticket EMP-12 is a duplicate of TEMP-123456 and EMPTY-000001."}
+{"id": "none-10", "kind": "none", "text": "The bike costs 4242 euros, the trailer 4242, the helmet 42."}
+{"id": "none-11", "kind": "none", "text": "Model the demand for part GB82-WEST-12 in region DE7551."}
+{"id": "none-12", "kind": "none", "text": "My name is not important. I'm happy with the service, and I am sure others are too."}
+{"id": "none-13", "kind": "none", "text": "It's 2125 steps from gate 555 to platform 0142, per the 2024 survey."}
+{"id": "none-14", "kind": "none", "text": "Convert 1.1 GB to MB, then 192.0 to 2 decimals."}
