@@ -1,8 +1,9 @@
-# Stand-in layers from demo.py. The real layers replace them as they are built.
+# Sanitization is the real layer. The `demo.` layers are stand-ins from demo.py, until the real
+# ones are built.
 pipeline:
-  pre: [demo.mask_email, demo.block_injection]
+  pre: [sanitization, demo.block_injection]
   call: gateway
-  post: [demo.check_output]
+  post: [demo.check_output, sanitization.detokenize]
   finally: [audit]
   call_timeout_ms: 5000
   on_block: { status: 403, message_template: policy_violation }

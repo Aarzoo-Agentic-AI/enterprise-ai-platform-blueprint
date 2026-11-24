@@ -1,0 +1,5 @@
+# Settings of the sanitization layers in the demo.
+sanitization:
+  detectors:
+    - type: regex
+      known_names: [Jane Doe]   # regex can't find most names by itself

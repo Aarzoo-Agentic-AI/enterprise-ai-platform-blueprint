@@ -48,7 +48,7 @@ Existing tools appear as **plug-in options** behind the shared interfaces.
 |---|---|---|---|
 | 01 | AI Gateway | One API, routing, fallback, streaming, rate limits | ⚪ Planned |
 | 02 | Validation | Input/output schema checks, size and token limits | ⚪ Planned |
-| 03 | Sanitization & Tokenization | Personal data detection; masking, redaction, reversible tokenization | ⚪ Planned |
+| 03 | Sanitization & Tokenization | Personal data detection; masking, redaction, reversible tokenization | 🟢 Reference |
 | 04 | Guardrails | Prompt injection, jailbreaks, topic control, output safety | ⚪ Planned |
 | 05 | Policy Engine | Rules per tenant, role, and data class | ⚪ Planned |
 | 06 | Evaluation | Offline and online evals, regression checks | ⚪ Planned |
@@ -91,7 +91,7 @@ cd enterprise-ai-platform-blueprint
 uv run tasks.py demo
 ```
 
-The demo runs offline with no API key. It shows allowed, blocked, and streamed requests, using stand-in layers until the real ones are built. To see how an organization would use it, read the [real-world example](pipeline/README.md#real-world-example).
+The demo runs offline with no API key. It shows allowed, blocked, and streamed requests, with the real sanitization layers and stand-ins for the layers that aren't built yet. To see how an organization would use it, read the [real-world example](pipeline/README.md#real-world-example).
 
 ## Contributing
 

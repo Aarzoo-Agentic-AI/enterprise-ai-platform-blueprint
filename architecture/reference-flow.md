@@ -67,7 +67,7 @@ The `finally` stage writes one JSON line per request. It holds finding **types a
  "outcome": "allowed", "error": null, "stream_complete": null,
  "decisions": {"finops.budget_check": "allow", "sanitization": "transform", "guardrails.input": "allow",
                "guardrails.output": "allow", "sanitization.detokenize": "transform"},
- "reasons": {"sanitization": ["pii_tokenized"], "sanitization.detokenize": ["pii_restored"]},
+ "reasons": {"sanitization": ["pii_tokenized", "instruction_added"], "sanitization.detokenize": ["pii_restored"]},
  "findings": [{"layer": "sanitization", "kind": "pii", "label": "PERSON", "count": 1},
               {"layer": "sanitization", "kind": "pii", "label": "EMAIL", "count": 1},
               {"layer": "sanitization.detokenize", "kind": "restored", "label": "", "count": 2}],
@@ -96,7 +96,7 @@ The pipeline runner wraps every layer call with its timeout and applies the laye
 
 ### The model alters a placeholder
 
-Models sometimes rewrite `<PERSON_1>` as "Person 1". Detokenize uses a tolerant matcher, and any placeholder it still can't restore is **flagged** (`restored: 1 of 2`) rather than silently left in the reply. The mock provider includes such replies so this path is tested.
+Models sometimes rewrite `<PERSON_1>` as "Person 1". Detokenize uses a tolerant matcher, and a well-formed placeholder it still can't restore is **flagged** (`token_not_restored`) rather than silently left in the reply. The mock provider includes such replies so this path is tested.
 
 ### Streaming
 

@@ -7,11 +7,11 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Part | State |
 |---|---|
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
-| Sanitization & Tokenization | Design and test data complete; code not started |
+| Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
 | AI Gateway, Guardrails, FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** Day 6, the sanitization code and first measured numbers.
+**Next:** Day 7, the AI Gateway design.
 
 ## Week 1: Foundation and first layer design
 
@@ -76,3 +76,27 @@ Designs how personal data is found, hidden from the model, and restored in the r
 **Week 1 review**
 - Complete, with these changes to the plan: CI is started by hand, AWS and Azure stubs were added to Day 6, and public dataset rows aren't stored in the repo.
 - Day 6 is the heaviest day of week 2. Suggested split: 6A for the detector, config file, stubs, and benchmark; 6B for the vault, tokens, and restoring values.
+
+## Week 2: Core layers
+
+### Day 6: Sanitization code
+
+Turns the Day 5 design into working code.
+
+**6A: Find personal data** ([layers/eap_sanitization/reference/](layers/eap_sanitization/reference/))
+- [Regex detector](layers/eap_sanitization/reference/src/eap_sanitization/patterns.py): emails, phone numbers, cards, IBANs, US Social Security numbers, IP addresses, dates of birth, and some names. Cards and IBANs are checked with checksums.
+- [Merging](layers/eap_sanitization/reference/src/eap_sanitization/spans.py): overlapping findings from several detectors become one. If one detector fails, the whole search fails.
+- [Config file](layers/eap_sanitization/reference/examples/sanitization.yaml): chooses the detectors; misspelled settings are errors.
+- [Custom detector example](layers/eap_sanitization/reference/examples/employee_id.py) for employee IDs.
+- [Stubs](layers/eap_sanitization/reference/src/eap_sanitization/adapters.py) for Presidio, AWS, and Azure: they check their settings, then refuse to run.
+- First measured numbers (`uv run tasks.py bench`), on the 62 synthetic prompts, with no tuning after the first run: recall 56 of 93 (60%), precision 56 of 58 (97%). Names (5 of 30) and addresses (0 of 7) are the weak spots. See [results](benchmarks/results/sanitization.md).
+- Limits: the numbers are self-graded, and hostile text at the size limit can take more than a second.
+
+**6B: Hide and restore it**
+- [Two pipeline layers](layers/eap_sanitization/reference/src/eap_sanitization/layer.py): one hides personal data before the model call, the other restores it in the reply. Each data type can be tokenized, masked, or redacted.
+- [In-memory vault](layers/eap_sanitization/reference/src/eap_sanitization/vault.py): separate per tenant and request or session, with expiry. A request's values are deleted once its reply is restored.
+- [Restoring](layers/eap_sanitization/reference/src/eap_sanitization/restore.py) works in whole and streamed replies, also when the model rewrites a token.
+- [Link rule](layers/eap_sanitization/reference/src/eap_sanitization/links.py): tokens inside links aren't restored, so a link can't be used to steal a value.
+- The demo now uses the real sanitization layers; the layer's maturity is now Reference.
+- Change from the design: request scope uses a random ID, not the request ID, so reused request IDs can't mix users' values.
+- Limits: link rules are patterns and can't know every link form; the vault is for one process; the code is about 950 lines, above the 100–300 guide.

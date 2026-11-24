@@ -1,13 +1,13 @@
 # Sanitization & Tokenization: Extension Points
 
-> **Detectors work today.** The vault and the pipeline layers are designed and not built yet.
+> The regex detector, the in-memory vault, and the worked example run today. The cloud and Presidio detectors are stubs.
 
 ## What you can replace or add
 
 | Extension point | Interface | Default in this repo | Examples of what to plug in |
 |---|---|---|---|
 | **Detector** | `Detector.detect(text)` returns spans | `regex` | Presidio, AWS Comprehend, AWS Bedrock Guardrails, Azure Language, your own model |
-| **Vault** | `Vault.put`, `get`, `delete` | In memory | Redis with KMS, HashiCorp Vault, a database |
+| **Vault** | `Vault.put`, `load`, `delete` | In memory | Redis with KMS, HashiCorp Vault, a database |
 | **Strategy per label** | Config: `per_label` | `tokenize` | `mask` for card numbers, `redact` for health details |
 | **Label mapping** | One dictionary per adapter | Common labels | Your own labels, such as `EMPLOYEE_ID` |
 
@@ -25,7 +25,7 @@ class Detector(Protocol):
 
 class Vault(Protocol):
     async def put(self, scope: Scope, label: str, value: str) -> str: ...  # returns the token
-    async def get(self, scope: Scope, token: str) -> str | None: ...
+    async def load(self, scope: Scope) -> Mapping[str, str]: ...  # token to value
     async def delete(self, scope: Scope) -> None: ...
 ```
 
@@ -62,14 +62,13 @@ General tools don't know your identifiers. This detector finds IDs such as `EMP-
 3. **Register it in code.** Config can only name detectors that code has registered, so a config file can't load arbitrary code.
 
    ```python
-   config = load_config("sanitization.yaml")
-   detectors = build_detectors(config, {"employee_id": EmployeeIdDetector})
-   spans = await find("Reset access for EMP-123456", detectors, config.max_chars)
+   custom = {"employee_id": EmployeeIdDetector}
+   sanitize, detokenize = load_layers("sanitization.yaml", detectors=custom)
    ```
 
 4. **Test it** with text that should match, text that shouldn't, and an ID at the start and end of the text.
 
-Extra settings in the config, such as `level: 2`, are passed to the detector when it is created. Once the pipeline layers exist, the model sees `<EMPLOYEE_ID_1>`.
+Extra settings in the config, such as `level: 2`, are passed to the detector when it is created. The model sees `<EMPLOYEE_ID_1>`.
 
 ## Adding a cloud detector
 
@@ -84,6 +83,16 @@ Finish one of the stubs in [adapters.py](reference/src/eap_sanitization/adapters
 5. Map the service's labels to the common ones, and unknown labels to `OTHER`. Never drop them.
 6. Set `timeout_ms` from measured latency, and let errors reach the layer, which blocks the request.
 7. Never log the request or the response: both contain raw personal data.
+
+## Adding a vault
+
+Pass your own to `load_layers(..., vault=...)`.
+
+1. Use the **whole** scope as the key, and check it on every call.
+2. Return the same token for the same value, also when two requests of a session store values at the same time.
+3. Encrypt the values, and expire each scope.
+4. `load` runs once per reply, or once per piece of a streamed reply, so make it fast or cache it inside the vault.
+5. Raise when the store is unavailable. The layer then blocks the request.
 
 ## Rules for plug-ins
 

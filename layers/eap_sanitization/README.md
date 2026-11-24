@@ -1,6 +1,6 @@
 # 03 · Sanitization & Tokenization
 
-**Maturity:** ⚪ Planned (design complete; finding data works, hiding and restoring it isn't built yet)
+**Maturity:** 🟢 Reference
 
 > Finds personal data in prompts, hides it from the model, and restores it in the reply.
 
@@ -37,6 +37,7 @@ The package provides two layers that share one vault:
 | What replaces it | Reversible tokens such as `<PERSON_1>` | The reply stays useful | Mask, redact |
 | How long a token lasts | One request by default; one session as an option | Least data kept | Per tenant |
 | A detector fails | Block the request | No silent drop to weaker protection | Continue with the rest |
+| Tokens inside links | Not restored | A link could send the value to an attacker | Restore everywhere |
 
 The reasons and trade-offs are in [design.md](design.md).
 
@@ -60,6 +61,17 @@ The regex detector on 62 synthetic prompts, with no tuning after the first run. 
 
 56 of 58 findings were right (97%). **Use regex alone only for fixed formats.** For names and addresses, add another detector.
 
+## Use it
+
+```python
+from eap_sanitization import load_layers
+
+sanitize, detokenize = load_layers("sanitization.yaml")
+pipeline = Pipeline(config, layers=[sanitize, ..., detokenize], call=gateway)
+```
+
+See it run with `uv run tasks.py demo`. The example settings are in [reference/examples/](reference/examples/).
+
 ## In this folder
 
 | File | What's in it |
@@ -67,11 +79,10 @@ The regex detector on 62 synthetic prompts, with no tuning after the first run. 
 | [design.md](design.md) | Components, data flow, patterns and trade-offs, decision guide, threat notes, tooling landscape |
 | [extension-points.md](extension-points.md) | How to plug in your own detector or vault, with one worked example |
 | [checklist.md](checklist.md) | NFRs, risks and limits, anti-patterns, production-readiness checklist |
-| [reference/](reference/) | Detection code, config, examples, tests; a stub for the rest |
+| [reference/](reference/) | Code, config, examples, and tests. Presidio, AWS, and Azure are stubs |
 
 ## Status and roadmap
 
-- **Now:** regex detector, config file, custom detector example, stubs for Presidio, AWS, and Azure, and measured accuracy. Not connected to the pipeline yet.
-- **Next:** tokens, in-memory vault, streaming-safe detokenize, and the pipeline layers.
-- **Then, for v0.1:** Presidio adapter, compared with regex on a public dataset.
+- **Now:** both layers work in the pipeline, with the regex detector, tokens, mask and redact, an in-memory vault, and restoring in whole and streamed replies. Presidio, AWS, and Azure are stubs.
+- **Next, for v0.1:** Presidio adapter, compared with regex on a public dataset.
 - **Later (v0.2):** working AWS and Azure adapters.

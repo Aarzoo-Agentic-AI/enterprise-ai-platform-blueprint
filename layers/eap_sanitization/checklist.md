@@ -10,7 +10,7 @@ Targets to start from, not measurements. Replace them with your own numbers.
 | Throughput | Same as the pipeline | Cloud rate limits can be the bottleneck |
 | Availability | Same as the pipeline | Fails closed: if a detector or the vault is down, requests are blocked |
 | Security | Vault encrypted at rest and in transit; access logged | The in-memory vault has neither; it is for demos |
-| Multi-tenancy | Vault scopes per tenant; per-tenant config and keys | Tenant and request ID come from the pipeline, never from text |
+| Multi-tenancy | Vault scopes per tenant; per-tenant config and keys | The tenant comes from the pipeline and the session ID from the server, never from text |
 | Retention | Vault entries expire; erasure by scope | Match your retention policy |
 
 ## Risks and limits
@@ -21,7 +21,8 @@ Targets to start from, not measurements. Replace them with your own numbers.
 | Regex misses most names and addresses | Same | Add Presidio or a cloud detector |
 | False positives | Replies lose meaning | `min_score`; allow lists; per-label strategy |
 | Mostly English in v0.1 | Other languages are missed more often | Choose detectors for your languages, and measure |
-| The model alters a placeholder | The user sees a token | Tolerant matching; the request is flagged |
+| The model alters a placeholder | The user sees a token | Tolerant matching; tokens that are still well formed are flagged, others stay unnoticed |
+| A phrase such as "Person 1" is restored by accident | Odd text for the user | Only for tokens that exist in the scope |
 | Content added after `pre` | It isn't scanned | Sanitize at the source, or in the Agent / Tool Gateway layer |
 | Images, audio, and files | They aren't scanned | Convert to text first, or block them |
 | Context identifies a person | Tokens don't help | Limit what is sent; use a private model |
