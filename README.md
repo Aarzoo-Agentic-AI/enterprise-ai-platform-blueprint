@@ -91,7 +91,7 @@ cd enterprise-ai-platform-blueprint
 uv run tasks.py demo
 ```
 
-The demo runs offline with no API key. It shows allowed, blocked, and streamed requests, with the real sanitization layers and stand-ins for the layers that aren't built yet. To see how an organization would use it, read the [real-world example](pipeline/README.md#real-world-example).
+The demo runs offline with no API key. It shows allowed, blocked, and streamed requests, and a model outage, with the real gateway and sanitization layers and stand-ins for the layers that aren't built yet. To see how an organization would use it, read the [real-world example](pipeline/README.md#real-world-example).
 
 ## Contributing
 

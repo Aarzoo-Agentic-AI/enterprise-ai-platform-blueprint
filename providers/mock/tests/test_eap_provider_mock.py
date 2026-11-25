@@ -31,8 +31,12 @@ def test_marker_in_the_prompt_chooses_the_scenario() -> None:
 
 
 def test_error_scenario_raises() -> None:
-    with pytest.raises(MockProviderError):
+    with pytest.raises(MockProviderError) as error:
         ask("hello", "error")
+    assert error.value.kind == "unavailable"
+    with pytest.raises(MockProviderError) as error:
+        ask("[mock:refused] hello")
+    assert error.value.kind == "refused"
 
 
 def test_reports_usage() -> None:
@@ -40,3 +44,4 @@ def test_reports_usage() -> None:
     usage = asyncio.run(MockProvider().complete(messages)).usage
     assert (usage.input_tokens, usage.provider, usage.model) == (2, "mock", "mock-1")
     assert usage.output_tokens > 0
+    assert asyncio.run(MockProvider(name="backup").complete(messages)).usage.provider == "backup"

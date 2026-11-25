@@ -7,31 +7,36 @@ import re
 from collections.abc import AsyncGenerator, Sequence
 from typing import Literal, get_args
 
-from eap_contracts import Completion, Message, StreamChunk, Usage
+from eap_contracts import Completion, Message, ProviderError, StreamChunk, Usage
 
-Scenario = Literal["normal", "pii", "unsafe", "altered", "error"]
+Scenario = Literal["normal", "pii", "unsafe", "altered", "error", "refused"]
 """What the mock does. `normal`: polite reply that repeats any placeholders correctly.
 `pii`: reply with fake personal data. `unsafe`: reply with a marker for output guardrails.
 `altered`: placeholders rewritten the way real models do (`<PERSON_1>` as `Person 1`).
-`error`: raises, as an unavailable provider would."""
+`error`: raises, as an unavailable provider would. `refused`: raises, as a provider that
+refuses for safety reasons would."""
 
 _MARKER = re.compile(r"\[mock:([a-z]+)\]")
 _PLACEHOLDER = re.compile(r"<([A-Z]+(?:_[A-Z]+)*)_(\d+)>")
 
 
-class MockProviderError(RuntimeError):
-    """The simulated provider outage."""
+class MockProviderError(ProviderError):
+    """The simulated failure."""
 
 
 class MockProvider:
     """Choose a scenario here, or per request with a marker such as `[mock:pii]`."""
 
-    name: str = "mock"
     model: str = "mock-1"
 
     def __init__(
-        self, scenario: Scenario = "normal", delay_ms: int = 0, chunk_size: int = 6
+        self,
+        scenario: Scenario = "normal",
+        delay_ms: int = 0,
+        chunk_size: int = 6,
+        name: str = "mock",
     ) -> None:
+        self.name: str = name
         self._scenario: Scenario = scenario
         self._delay_ms = delay_ms
         self._chunk_size = chunk_size
@@ -78,7 +83,9 @@ def _reply(scenario: Scenario, prompt: str) -> str:
         case "unsafe":
             return "Sure, here it is. MOCK_UNSAFE_CONTENT: this stands in for a harmful reply."
         case "error":
-            raise MockProviderError("simulated outage")
+            raise MockProviderError("unavailable")
+        case "refused":
+            raise MockProviderError("refused")
         case "normal" | "altered":
             placeholders = list(dict.fromkeys(m.group(0) for m in _PLACEHOLDER.finditer(prompt)))
             if not placeholders:

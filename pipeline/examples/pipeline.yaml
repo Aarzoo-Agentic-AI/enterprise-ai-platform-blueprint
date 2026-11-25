@@ -1,7 +1,7 @@
-# Sanitization is the real layer. The `demo.` layers are stand-ins from demo.py, until the real
+# The gateway and sanitization are the real layers. The `demo.` layers are stand-ins from demo.py, until the real
 # ones are built.
 pipeline:
-  pre: [sanitization, demo.block_injection]
+  pre: [gateway.admit, sanitization, demo.block_injection]
   call: gateway
   post: [demo.check_output, sanitization.detokenize]
   finally: [audit]

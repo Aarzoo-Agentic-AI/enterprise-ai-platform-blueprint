@@ -8,7 +8,7 @@ from eap_contracts import Completion, Context, Provider, StreamChunk, StreamingP
 
 
 class DirectCall:
-    """Stands in for the AI Gateway layer until it exists."""
+    """Calls one provider. Use the AI Gateway layer for routing and fallback."""
 
     def __init__(self, provider: Provider, name: str = "gateway") -> None:
         self.name: str = name

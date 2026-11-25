@@ -1,0 +1,23 @@
+# Example settings with one route per model tier. Every option is explained in ../../design.md.
+gateway:
+  default_route: chat-standard
+  requests_per_minute: 60         # per tenant and caller
+  targets:                        # registered in code by the same name
+    light-a:    { zone: internal, timeout_ms: 5000 }
+    light-b:    { zone: internal, timeout_ms: 5000 }
+    standard-a: { zone: vendor-a-contract, timeout_ms: 15000 }
+    standard-b: { zone: internal, timeout_ms: 15000 }
+    frontier-a: { zone: vendor-a-contract, timeout_ms: 60000 }
+  routes:                         # what applications ask for; targets are tried in order
+    chat-light:
+      targets: [light-a, light-b]
+      zones: [internal]
+      tenants: ["*"]
+    chat-standard:
+      targets: [standard-a, standard-b]
+      zones: [vendor-a-contract, internal]
+      tenants: ["*"]
+    chat-frontier:
+      targets: [frontier-a]
+      zones: [vendor-a-contract]
+      tenants: [acme]

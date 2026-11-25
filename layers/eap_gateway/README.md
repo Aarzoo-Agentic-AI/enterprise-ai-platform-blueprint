@@ -1,6 +1,6 @@
 # 01 · AI Gateway
 
-**Maturity:** ⚪ Planned (design complete; code not built yet)
+**Maturity:** ⚪ Planned (routing, fallback, and admission work; the HTTP service and measured latency come next)
 
 > Sends each request to an approved model, with fallback, limits, and one API.
 
@@ -55,6 +55,17 @@ The reasons and trade-offs are in [design.md](design.md).
 
 Not measured yet. The latency the gateway adds, compared with a direct call, comes with the code.
 
+## Use it
+
+```python
+from eap_gateway import load_gateway
+
+admit, gateway = load_gateway("gateway.yaml", {"primary": ..., "backup": ...})
+pipeline = Pipeline(config, layers=[admit, ...], call=gateway)
+```
+
+See it run with `uv run tasks.py demo`. An example with three model tiers is in [reference/examples/](reference/examples/).
+
 ## In this folder
 
 | File | What's in it |
@@ -62,10 +73,10 @@ Not measured yet. The latency the gateway adds, compared with a direct call, com
 | [design.md](design.md) | Components, data flow, model tiers, fallback and streaming rules, HTTP API, patterns and trade-offs, deployment options, decision guide, threat notes, tooling landscape |
 | [extension-points.md](extension-points.md) | How to plug in your own provider, router, or rate limiter, with one worked example |
 | [checklist.md](checklist.md) | NFRs, risks and limits, anti-patterns, production-readiness checklist |
-| [reference/](reference/) | Interface stubs only; the code comes next |
+| [reference/](reference/) | Code, config, examples, and tests. The HTTP service comes next |
 
 ## Status and roadmap
 
-- **Now:** design complete; the code is a stub.
-- **Next, for v0.1:** routes and ordered fallback, streaming, admission check with an in-memory limit, the HTTP service, tests, and measured latency. A real provider adapter is optional.
+- **Now:** routes and ordered fallback, whole and streamed replies, the admission check with an in-memory limit, and the router plug-in work in the pipeline.
+- **Next, for v0.1:** the HTTP service and measured latency. A real provider adapter is optional.
 - **Later:** circuit breaker, weighted and cost-aware routing (with FinOps), shared limits across instances.

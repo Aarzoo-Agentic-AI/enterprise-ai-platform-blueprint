@@ -50,7 +50,11 @@ def audit_record(context: Context) -> dict[str, Any]:
         "decisions": {result.layer: result.action.value for result in trace},
         "reasons": {result.layer: list(result.reasons) for result in trace if result.reasons},
         "findings": [finding.model_dump(exclude_none=True) for finding in context.findings],
-        "model": {"provider": usage.provider, "name": usage.model},
+        "model": {
+            "provider": usage.provider,
+            "name": usage.model,
+            "attempts": usage.attempts,
+        },
         "tokens": {"input": usage.input_tokens, "output": usage.output_tokens},
         "latency_ms": {"total": run.get("total_ms"), "model": run.get("model_ms")},
     }

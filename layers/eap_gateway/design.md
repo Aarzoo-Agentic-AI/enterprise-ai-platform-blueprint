@@ -1,6 +1,6 @@
 # AI Gateway: Design
 
-This is the design the reference code will follow. Until the code exists, names of classes and settings may still change. All data shown is synthetic.
+**Built:** routes, admission, limiter, router, fallback, and streaming. **Not built yet:** the HTTP service, so its details may still change. All data shown is synthetic.
 
 ## Goals and non-goals
 
@@ -92,7 +92,7 @@ gateway:
 
 - **Targets are registered in code** by the same name, so a config file can't point the gateway at an unknown address: `Gateway(config, providers={"primary": ..., "backup": ...})`.
 - **No keys in this file.** Each provider reads its key from the environment or a secrets manager.
-- **Startup checks.** Unknown settings, a route without targets, a target without a provider, and a target outside the route's zones are errors.
+- **Startup checks.** Unknown settings, a route without targets, a target without a provider, a provider that isn't in the config, and a target outside the route's zones are errors.
 - **No tenant means no access.** `tenants` is required, so nothing is open by accident.
 
 ## Model tiers
@@ -159,12 +159,13 @@ Layers can use the light tier, too: a guardrail that asks a model "is this an at
 - **Every target must be good enough.** A fallback model serves real users, so it needs the same approval, evaluation, and guardrails as the first. Otherwise an attacker can cause an outage to reach a weaker model.
 - **Watch the fallback rate.** A backup that quietly takes all the traffic is an outage waiting to happen, and may cost more.
 
-Providers report these as a `ProviderError` with a kind, so the gateway doesn't need to know each vendor's errors; the gateway measures timeouts itself. `ProviderError` and `Usage.attempts` are small planned additions to the contracts.
+Providers report these as a `ProviderError` with a kind, so the gateway doesn't need to know each vendor's errors; the gateway measures timeouts itself. `Usage.attempts` counts the targets tried. Both are in the contracts.
 
 ## Streaming
 
 - **Until the first text:** the same fallback rules. A target's `timeout_ms` is the time to its first text.
 - **After the first text:** no fallback. If the stream breaks, the request ends as `error` and the user sees the configured message after the text so far.
+- **Each target gets its own copy of the messages,** so one that failed can't have changed them.
 - **The target is closed** when the pipeline stops reading, for example on a block or when the client leaves, so it doesn't keep generating.
 - **Usage** is passed on as the provider sends it. A stream that stops early may have none (see [ADR-0004](../../adr/0004-streaming.md)).
 
@@ -252,8 +253,9 @@ The patterns are compared in [deployment-patterns.md](../../architecture/deploym
 
 | Case | Result |
 |---|---|
+| Over the limit | Block (`rate_limited`). Checked first, so guessing route names is limited, too |
 | Route unknown, or not allowed for the tenant | Block (`model_not_allowed`) |
-| Over the limit | Block (`rate_limited`) |
+| The router fails, or chooses a target outside the route | `error`: `model_error` |
 | The limiter fails | Block by default (`layer_error`). With a shared limiter, failing open is a reasonable choice for availability, but access checks must stay closed |
 | Every target fails | `error`: `model_error`, or `model_timeout` if the pipeline's limit ends first |
 | A stream breaks after its first text | `error`; the text already sent stays |

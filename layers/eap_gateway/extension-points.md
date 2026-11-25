@@ -1,6 +1,6 @@
 # AI Gateway: Extension Points
 
-> **Design only.** These interfaces are designed and not built yet, so the examples don't run today.
+> Providers, routers, and limiters work today, and the worked example runs. The key store is part of the HTTP service, which isn't built yet.
 
 ## What you can replace or add
 
@@ -32,6 +32,8 @@ class KeyStore(Protocol):
 
 ## Worked example: long prompts to a larger model
 
+The code is in [reference/examples/](reference/examples/).
+
 1. **Write the router**
 
    ```python
@@ -52,7 +54,8 @@ class KeyStore(Protocol):
 2. **Register it in code**
 
    ```python
-   gateway = Gateway(config, providers, router=LongPromptRouter("large", over_chars=40_000))
+   router = LongPromptRouter("large", over_chars=40_000)
+   admit, gateway = load_gateway("gateway.yaml", providers, router=router)
    pipeline = Pipeline(pipeline_config, layers=[admit, ...], call=gateway)
    ```
 

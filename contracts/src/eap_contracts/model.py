@@ -3,11 +3,24 @@
 from __future__ import annotations
 
 from collections.abc import AsyncGenerator, Sequence
-from typing import Protocol, runtime_checkable
+from typing import Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from eap_contracts.context import Context, Message, Usage
+
+ProviderErrorKind = Literal["unavailable", "rate_limited", "auth", "invalid", "refused"]
+"""`unavailable`: can't connect, server error, overloaded. `rate_limited`: too many requests.
+`auth`: our key was rejected. `invalid`: a bad request, or too long for the model.
+`refused`: refused for safety reasons."""
+
+
+class ProviderError(Exception):
+    """A provider's failure, by kind only: its own error text can repeat the prompt."""
+
+    def __init__(self, kind: ProviderErrorKind) -> None:
+        super().__init__(kind)
+        self.kind: ProviderErrorKind = kind
 
 
 class Completion(BaseModel):

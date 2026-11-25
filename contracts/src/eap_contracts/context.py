@@ -47,6 +47,8 @@ class Usage(BaseModel):
     output_tokens: int = Field(default=0, ge=0)
     provider: str | None = None
     model: str | None = None
+    attempts: int = Field(default=0, ge=0)
+    """How many providers the AI Gateway tried. 0 if it wasn't used."""
 
 
 class LayerResult(BaseModel):

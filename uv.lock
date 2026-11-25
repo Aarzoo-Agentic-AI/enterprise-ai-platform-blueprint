@@ -129,14 +129,20 @@ requires-dist = [{ name = "pydantic", specifier = ">=2.7,<3" }]
 
 [[package]]
 name = "eap-gateway"
-version = "0.0.1"
+version = "0.1.0"
 source = { editable = "layers/eap_gateway/reference" }
 dependencies = [
     { name = "eap-contracts" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
+requires-dist = [
+    { name = "eap-contracts", editable = "contracts" },
+    { name = "pydantic", specifier = ">=2.7,<3" },
+    { name = "pyyaml", specifier = ">=6" },
+]
 
 [[package]]
 name = "eap-pipeline"

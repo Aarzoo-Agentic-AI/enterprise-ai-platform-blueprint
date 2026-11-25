@@ -8,11 +8,11 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 |---|---|
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
-| AI Gateway | Design complete; code not started |
+| AI Gateway | Routing, fallback, and admission work in the pipeline; the HTTP service and measured latency aren't built yet |
 | Guardrails, FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** Day 8, the AI Gateway code and measured latency.
+**Next:** Day 8B, the HTTP service and the latency benchmark.
 
 ## Week 1: Foundation and first layer design
 
@@ -115,3 +115,17 @@ Designs how requests reach models. Documents only; the code is a stub. See [laye
 - OpenAI-compatible endpoint, deployment options, build-or-buy guide, and threat notes.
 - Planned small additions to the contracts: a provider error with a kind, and the number of attempts.
 - Found while checking sources: Envoy AI Gateway is now called Agent Router, and OWASP lists a 2026 edition of its LLM Top 10.
+
+### Day 8: AI Gateway code
+
+Turns the Day 7 design into working code.
+
+**8A: Routing, fallback, and admission** ([layers/eap_gateway/reference/](layers/eap_gateway/reference/))
+- [Gateway](layers/eap_gateway/reference/src/eap_gateway/gateway.py): tries the targets of a route in order, for whole and streamed replies, and moves on only after an outage.
+- [Admission check](layers/eap_gateway/reference/src/eap_gateway/layer.py) with an in-memory [limiter](layers/eap_gateway/reference/src/eap_gateway/limiter.py), per tenant and caller.
+- [Config file](layers/eap_gateway/reference/examples/gateway.yaml) with one route per model tier; a target outside its route's zones is a startup error.
+- [Router example](layers/eap_gateway/reference/examples/long_prompt_router.py): long prompts go to a larger model. A router can't leave its route.
+- Contracts: `ProviderError` with a kind, and `Usage.attempts`, which is also in the audit log.
+- The demo uses the real gateway, and shows an outage and a forbidden model.
+- Test files of the sanitization layer renamed to the pattern in ADR-0001.
+- Limits: limits are counted per instance; no real provider yet; no circuit breaker.

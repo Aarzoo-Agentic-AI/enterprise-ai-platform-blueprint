@@ -24,7 +24,7 @@ An illustration with synthetic data: a bank puts the pipeline between its suppor
 | 1. Budget check | Is the support team within its AI budget? Yes | No surprise bills | Planned |
 | 2. Sanitization | The model will see `I'm <PERSON_1>, <EMAIL_1>. Why was I charged $40?` | Detected personal data isn't sent to the AI vendor | **Built** (regex: fixed formats and listed names) |
 | 3. Input guardrails | Is it an attack? No | Stops tricks like "ignore your instructions" | Stand-in (one phrase) |
-| 4. AI Gateway | Sends it to a model, or to a backup if that one is down | Not tied to one vendor | Stand-in (one mock model) |
+| 4. AI Gateway | Sends it to a model, or to a backup if that one is down | Not tied to one vendor | **Built** (with mock models; the HTTP service is planned) |
 | 5. Output guardrails | Is the reply safe? Yes | No harmful replies | Stand-in (one word) |
 | 6. Detokenize | Puts the real values back into the reply | The customer sees a normal answer | **Built** |
 | 7. Cost and audit | Records tokens, cost, and decisions, never the conversation | Evidence for auditors | Audit works; cost is planned |
@@ -51,15 +51,15 @@ For the same kind of request in technical detail, see [reference-flow.md](../arc
 | [streaming.py](src/eap_pipeline/streaming.py) | Passes a streamed reply through the `post` layers |
 | [state.py](src/eap_pipeline/state.py) | The state of one request, and `PipelineResult` |
 | [config.py](src/eap_pipeline/config.py) | Reads the YAML layer order; rejects unknown keys and repeated layers |
-| [call.py](src/eap_pipeline/call.py) | `DirectCall`: calls one provider; stands in for the AI Gateway layer |
+| [call.py](src/eap_pipeline/call.py) | `DirectCall`: calls one provider, without routing or fallback. For tests and the simplest setups |
 | [audit.py](src/eap_pipeline/audit.py) | `AuditLog`: one JSON line per request, with no raw content |
-| [examples/](examples/) | The demo and its configuration: the real sanitization layers, and stand-ins for the rest |
+| [examples/](examples/) | The demo and its configuration: the real gateway and sanitization layers, and stand-ins for the rest |
 
 ## Configuration
 
 ```yaml
 pipeline:
-  pre: [sanitization, demo.block_injection]
+  pre: [gateway.admit, sanitization, demo.block_injection]
   call: gateway
   post: [demo.check_output, sanitization.detokenize]
   finally: [audit]
