@@ -164,7 +164,8 @@ enterprise-ai-platform-blueprint/
 ├── contracts/                    # Shared interfaces (package: eap_contracts): Context, Decision, Layer, streaming hooks
 ├── pipeline/                     # The request pipeline (not CI/CD): runs layers around the model call (package: eap_pipeline)
 ├── providers/
-│   └── mock/                     # Offline mock model provider (default for demos and tests)
+│   ├── mock/                     # Offline mock model provider (default for demos and tests)
+│   └── hosted/                   # Optional hosted providers: OpenAI, Groq, Anthropic, Gemini (Day 8C-8D)
 ├── layers/
 │   ├── eap_cache/                  # 09 Semantic Cache
 │   ├── eap_evaluation/             # 06 Evaluation
@@ -215,6 +216,7 @@ Each layer folder is named after its package (`layers/eap_<name>/`), so the fold
 | `contracts/` | `eap-contracts` | `eap_contracts` |
 | `pipeline/` | `eap-pipeline` | `eap_pipeline` |
 | `providers/mock/` | `eap-provider-mock` | `eap_provider_mock` |
+| `providers/hosted/` | `eap-provider-hosted` | `eap_provider_hosted` |
 | `layers/eap_gateway/reference/` | `eap-gateway` | `eap_gateway` |
 | `layers/eap_validation/reference/` | `eap-validation` | `eap_validation` |
 | `layers/eap_sanitization/reference/` | `eap-sanitization` | `eap_sanitization` |
@@ -296,7 +298,7 @@ Streaming affects the Gateway, output guardrails, and detokenizing, so it is par
 ```yaml
 pipeline:
   pre:     [gateway.admit, finops.budget_check, sanitization, guardrails.input]
-  call:    gateway         # provider: mock (default) | openai | anthropic | …
+  call:    gateway         # providers: mock (default) | openai | groq | anthropic | gemini
   post:    [guardrails.output, sanitization.detokenize]
   finally: [finops.meter, audit]   # runs on every path: allowed, blocked, or error
   on_block: { status: 403, message_template: "policy_violation" }
@@ -316,7 +318,78 @@ pipeline:
 ### Runs without an API key
 
 - A **mock provider** (`providers/mock/`) is the default for demos and tests. It returns predictable replies, including ones that contain fake PII, unsafe content, and altered tokens, so every layer has something to act on. It also supports streaming, so streaming paths are tested offline.
-- Real providers are optional and turned on with an environment variable (`.env.example` only; no real keys in the repo).
+- Hosted providers are optional and need a key in the environment (see `.env.example`; no real keys in the repo). See "Model providers" below.
+
+### Model providers
+
+Five providers: the mock, and four hosted ones in one package, `providers/hosted/`. The hosted package uses `httpx` only (ADR-0003), without vendor SDKs, so there are no hidden retries. Facts about vendors were checked on 2026-11-24 and are checked again when the adapters are built.
+
+| Provider | API | Why |
+|---|---|---|
+| **Mock** | Existing `providers/mock/` | Offline, no key. Never a fallback for a real model: it would give users fake replies |
+| **OpenAI** | Chat Completions, with `store: false` | Responses is recommended for new projects, but stores data by default; Chat Completions is still supported |
+| **Groq** | Chat Completions, same adapter as OpenAI | Compatible, apart from a few fields it rejects |
+| **Anthropic** | Messages | Anthropic doesn't consider its OpenAI-compatible API production-ready for most uses, and it leaves the refusal field empty |
+| **Gemini** | `generateContent` | Stateless and still supported. The OpenAI-compatible API is in beta, and Interactions stores requests by default |
+
+**Package layout:**
+
+```
+providers/hosted/src/eap_provider_hosted/
+├── http.py           # Shared: errors to kinds, streaming, no redirects, no retries
+├── openai_chat.py    # OpenAI and Groq
+├── anthropic.py
+├── gemini.py
+└── config.py         # load_providers()
+```
+
+**Configuration is in three places:**
+
+1. **Keys** in the environment, such as a local `.env`. Never in YAML.
+2. **Models** in `providers.yaml`:
+
+   ```yaml
+   providers:
+     groq-light:         { kind: groq,      model: openai/gpt-oss-20b, max_output_tokens: 1024 }
+     gemini-light:       { kind: gemini,    model: <model id>,         max_output_tokens: 1024 }
+     openai-standard:    { kind: openai,    model: <model id>,         max_output_tokens: 2048 }
+     anthropic-standard: { kind: anthropic, model: claude-sonnet-5-5,  max_output_tokens: 2048 }
+     anthropic-frontier: { kind: anthropic, model: claude-opus-5-5,    max_output_tokens: 4096 }
+   ```
+
+3. **Routes, zones, and tenants** in `gateway.yaml`, in the same format as today. The same names link the two files, and the gateway checks them at startup:
+
+   ```yaml
+   gateway:
+     default_route: chat-light
+     targets:
+       groq-light:   { zone: vendor-groq,   timeout_ms: 5000 }
+       gemini-light: { zone: vendor-gemini, timeout_ms: 8000 }
+     routes:
+       chat-light: { targets: [groq-light, gemini-light], zones: [vendor-groq, vendor-gemini], tenants: ["*"] }
+   ```
+
+**Rules:**
+
+- **`kind` fixes the address and the name of the key in code,** so a config change can't send keys or prompts to another address. A missing or empty key is a startup error.
+- **The mock is passed in by code,** so the hosted package doesn't depend on it. Other providers can be added the same way.
+- **Model IDs are only in config.** The code has no default model.
+- **Errors:** can't connect, 5xx, 529, 404 (such as a retired model), and Groq's 498 → `unavailable`; 429 → `rate_limited`; 401 and 403 → `auth`; other 4xx → `invalid`.
+- **Refusals aren't always errors.** Anthropic sends them as HTTP 200, and Gemini as a block reason, so adapters look inside the reply. A refusal never falls back, although Anthropic suggests retrying on another model.
+- **A refusal partway through a stream** ends the request as an error. The user may already have seen some text.
+- **One zone per vendor agreement.** Targets of one route must be acceptable for the same data.
+- **Text only in v0.1:** no tools or images.
+
+**What vendors may keep** (defaults; contracts can change them):
+
+| Vendor | Default | Note |
+|---|---|---|
+| OpenAI | Abuse monitoring logs, up to 30 days | Zero retention needs approval |
+| Groq | Nothing, except reliability and abuse logs, up to 30 days | Every customer can turn on zero retention |
+| Anthropic | No conversation content, except for models that require 30 days, such as Fable 5.2 | Check the model before adding it |
+| Gemini | Depends on the tier | **Paid tier only.** On the free tier, Google may use prompts to improve its products, and people may review them |
+
+**Tests** run offline against fake servers. A separate, optional `uv run --env-file .env tasks.py live` sends one synthetic prompt to each provider that has a key.
 
 ---
 
@@ -348,9 +421,18 @@ pipeline:
 |---|---|---|
 | 6 | Sanitization & Tokenization (code + benchmark) | Regex detector, mask/redact/tokenize strategies, in-memory vault, streaming-safe detokenize, **altered-token test**, a small **custom detector plug-in** as the worked extension example, **detector config file, AWS and Azure stubs**, tests; precision/recall per entity type on **synthetic** data, limitations noted. (Presidio and the public-data benchmark move to Day 12.) |
 | 7 | AI Gateway (design) | Design, routing and fallback patterns, streaming flow, deployment options, decision guide; **threat notes** for the gateway (keys, routing, abuse) |
-| 8 | AI Gateway (code + benchmark) | Routes with ordered fallback (including one route per **model tier**: light, standard, frontier), **admission check** (`gateway.admit`: tenant access and request limit), minimal OpenAI-compatible endpoint, mock provider by default + 1 real adapter (optional), router hook, streaming, tests; latency added by the gateway |
+| 8 | AI Gateway (code + benchmark) | Routes with ordered fallback (including one route per **model tier**: light, standard, frontier), **admission check** (`gateway.admit`: tenant access and request limit), minimal OpenAI-compatible endpoint, router hook, streaming, tests; latency added by the gateway; **optional hosted providers** (see "Model providers" in Section 6). Parts below |
 | 9 | Guardrails (design + datasets) | Input/output guardrail design, injection-detection patterns (rules → classifier → LLM judge), sliding-window output checks for streams, decision guide; **threat notes** for guardrail bypasses; **build the attack/safe-prompt set and pick a public prompt-injection dataset sample** |
 | 10 | Guardrails (code + benchmark) + weekly review | Rule-based injection detector, output schema check, a **classifier extension point** (interface + stub), tests; detection rate and false-positive rate on **synthetic + public** data, limitations noted; review week 2 |
+
+**Day 8 in parts.** 8C and 8D replace the one optional adapter of the first plan and add about a day, so they use the weekend buffer.
+
+| Part | What you deliver |
+|---|---|
+| 8A | Routes, fallback, admission check, router hook, model tiers |
+| 8B | HTTP endpoint with hashed API keys, latency benchmark, and a `finish_reason` in the contracts, so cut-off replies are visible |
+| 8C | Shared HTTP code, OpenAI and Groq adapters, `load_providers` |
+| 8D | Anthropic and Gemini adapters, live check, data-handling table in the docs |
 
 **✅ End of week 2:** 3 core layers complete (design + runnable reference code + measured numbers).
 
@@ -372,7 +454,7 @@ Cut in this order, so the launch date holds:
 1. Docs site (keep GitHub-rendered markdown only).
 2. NIST AI RMF mapping (keep OWASP LLM Top 10).
 3. FinOps forecasting and cost-aware routing code (keep the design, the meter, and the budget check).
-4. The real provider adapter (keep the mock provider).
+4. The hosted providers: Gemini first, then the others (keep the mock provider).
 5. The Presidio adapter and the regex vs. Presidio comparison (keep the custom detector plug-in; say in the README that Presidio comes in v0.2).
 6. The public-dataset benchmarks (keep the synthetic ones, and say in the README that public results come in v0.2).
 7. Placeholder layers reduced to a single table in the root README.
@@ -385,7 +467,7 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 
 | Week | Release | Focus |
 |---|---|---|
-| 4 | v0.2 | Evaluation + Observability & Audit in depth (replacing the minimal audit step); **working AWS and Azure detector adapters**; FinOps forecasting/routing code, Presidio adapter, or public benchmarks if they moved; guardrails classifier plug-in (e.g. a small open prompt-injection classifier) benchmarked against the rules; deep-dive blog post |
+| 4 | v0.2 | Evaluation + Observability & Audit in depth (replacing the minimal audit step); **working AWS and Azure detector adapters**; FinOps forecasting/routing code, hosted providers, Presidio adapter, or public benchmarks if they moved; guardrails classifier plug-in (e.g. a small open prompt-injection classifier) benchmarked against the rules; deep-dive blog post |
 | 5 | v0.3 | Policy Engine + Validation in depth; switch the reference solution to the target pipeline config |
 | 6 | v0.4 | Agent / Tool Gateway + 2nd reference solution (agentic workflow) |
 | 7+ | v0.5+ | Remaining layers, 3rd reference solution (internal RAG assistant), community contributions, blog series |
@@ -431,7 +513,9 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 | Looks like a generic "awesome list" | Opinionated decision guides, your own diagrams, trade-off tables, measured numbers |
 | Seen as "yet another tool" competing with LiteLLM, NeMo, Presidio | "Why this repo" section; existing tools shown as plug-in options |
 | Too abstract to use | Runnable `reference/` skeleton per layer + one runnable reference solution |
-| Demo fails without an API key | Mock provider as default; real providers optional |
+| Demo fails without an API key | Mock provider as default; hosted providers optional |
+| Vendor APIs, model IDs, or data terms change | Model IDs only in config; adapters tested against fake servers; vendor facts dated and checked again before release |
+| Prompts reach a vendor without a suitable agreement | One zone per vendor agreement, checked at startup; paid Gemini only; synthetic prompts in the live check |
 | Contracts rework when adding streaming | Streaming decided on Day 3 (ADR-0004) |
 | Contracts rework from unclear runtime rules | Async, decision precedence, fail modes, timeouts, and the `finally` stage decided on Day 3 (ADR-0002) |
 | Benchmarks seen as self-graded | Public dataset samples, a baseline comparison (regex vs. Presidio), and stated limitations |
@@ -465,6 +549,7 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 - [ ] `contracts/` (async, semver `0.1.0`) with streaming hooks + pipeline (timeouts, fail modes, `finally` stage) + streaming mock provider + minimal audit step (JSON lines, no raw PII) + CI passing on Windows and Linux
 - [ ] `tasks.py` task runner (`uv run tasks.py demo` / `test` / `bench` / `lint`); no Makefile
 - [ ] 4 core layers with the template (design + minimal reference code + tests + at least one measured number); FinOps forecasting/routing code may move to v0.2, meter and budget check stay
+- [ ] Hosted providers (OpenAI, Groq, Anthropic, Gemini) tested offline, with the mock still the default (may move to v0.2)
 - [ ] Custom detector plug-in working as the worked extension example
 - [ ] Presidio adapter working as an optional extra, benchmarked against the regex detector (may move to v0.2)
 - [ ] Altered-token test passing for detokenizing
