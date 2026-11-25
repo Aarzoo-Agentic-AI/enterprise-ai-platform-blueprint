@@ -1,6 +1,6 @@
 # AI Gateway: Design
 
-**Built:** routes, admission, limiter, router, fallback, and streaming. **Not built yet:** the HTTP service, so its details may still change. All data shown is synthetic.
+Everything described here is built, unless it says otherwise. All data shown is synthetic.
 
 ## Goals and non-goals
 
@@ -179,9 +179,9 @@ A small FastAPI service that looks like the OpenAI Chat Completions API, so exis
 | `GET /v1/models` | The routes this caller may use |
 | `GET /health` | `ok`, with no details |
 
-**Who is calling.** `Authorization: Bearer <key>`. A key maps to one tenant and one caller; only its SHA-256 hash is stored. That is enough for long random keys, not for passwords. Tenant and caller never come from the request body or other headers.
+**Who is calling.** `Authorization: Bearer <key>`. A key maps to one tenant and one caller; only its SHA-256 hash is stored, for example in a [keys file](reference/examples/keys.yaml). That is enough for long random keys, not for passwords. Tenant and caller never come from the request body or other headers.
 
-**What is accepted.** `model`, `messages` (text only), `stream`, and `stream_options.include_usage`. Anything else is refused with 400 and the name of the parameter. Roles `user` and `assistant` only: `system` and `developer` messages aren't scanned by Sanitization, so a key must be allowed to send them. `tool` messages and images come later.
+**What is accepted.** `model`, `messages` (text only), `stream`, and `stream_options.include_usage`. Anything else is refused with 400 and the name of the parameter. Roles `user` and `assistant` only: `system` and `developer` messages aren't scanned by Sanitization, so a key must be allowed to send them. `tool` messages and images come later. The key is checked before the body is read, and the body has a size limit (1 MB) and a time limit (10 seconds).
 
 | Result | Status | Error code |
 |---|---|---|
@@ -189,16 +189,22 @@ A small FastAPI service that looks like the OpenAI Chat Completions API, so exis
 | Wrong or missing key | 401 | `invalid_api_key` |
 | Unknown parameter, bad body | 400 | `invalid_request` |
 | Body too large | 413 | `request_too_large` |
+| Body too slow | 408 | `request_timeout` |
 | Blocked: route not allowed | 404 | `model_not_found` |
 | Blocked: over the limit | 429 | `rate_limited` |
-| Blocked by another layer | 403 | `blocked` |
-| No target answered | 502 | `model_unavailable` |
+| Blocked by another layer | 403 (`on_block`) | `blocked` |
+| No target answered | 502 (`on_error`) | `model_unavailable` |
+| A failure in the service itself, such as the key store | 500 | `internal_error` |
 
-Errors use the OpenAI shape, `{"error": {"message", "type", "param", "code"}}`, with the configured message and nothing from the provider.
+Errors use the OpenAI shape, `{"error": {"message", "type", "param", "code"}}`, with the configured message and nothing from the provider. They carry `x-should-retry: false`, which OpenAI's SDKs obey, so a client doesn't add retries of its own. Every reply has an `x-request-id` that matches the audit log; a client can't choose it.
 
-**When streaming,** the service waits for the first piece before it answers. If the request has been blocked or has failed by then, the client gets the status above. Later, the status is already sent: the configured message follows as text, and the last chunk has `finish_reason: "content_filter"` for a block or an error event for a failure. Every complete stream ends with `data: [DONE]`.
+**When the client leaves,** the run is cancelled and the model is stopped, for whole and streamed replies. The audit log still gets its line.
 
-**Not covered in v0.1:** `temperature` and other model settings (set per target in code), and `finish_reason: "length"`, so a reply cut off by the model's limit looks complete.
+**`finish_reason`** is `stop`, `length` if the model's limit cut the reply off, or `content_filter` if a layer stopped a stream.
+
+**When streaming,** the service waits for the first piece before it answers. If the request has been blocked or has failed by then, the client gets the status above. Later, the status is already sent. After a block, the configured message follows as text, and the last chunk has `finish_reason: "content_filter"`. After a failure, the stream ends with an error event and without `data: [DONE]`, which ends every other stream.
+
+**Not covered in v0.1:** `temperature` and other model settings (set per target in code), a limit on wrong keys, and `GET /v1/models` doesn't count against the request limit. Put a load balancer's limits in front.
 
 ## Patterns and trade-offs
 
@@ -270,6 +276,7 @@ Collected here on the design day and assembled into `governance/threat-model.md`
 | Provider keys stolen from the gateway | Service, providers | Keys from the environment or a secrets manager, never in config or logs | **High value target.** A process that is taken over has the keys. Use short-lived credentials where the provider offers them |
 | An application bypasses the gateway | Network | Provider keys only in the gateway | Anyone can buy their own key: block providers at the network |
 | A caller's API key is stolen | Service | Only hashes stored; one key per application, so one can be revoked | A stolen key works until then; add expiry and Identity & Access |
+| Guessing keys | Service | Keys have 256 random bits | Failed attempts aren't limited: add a limit at the load balancer |
 | A caller claims another tenant | Service | Tenant and caller come from the key only | A key given to two applications |
 | A caller chooses an expensive or unapproved model | Routes | Route names only, allowed per tenant; same answer for unknown and forbidden | Wrong config |
 | A user steers a rule or a judge to a weaker or more expensive tier | Router | The application chooses the tier by default; a router can use the route's own targets only | Rules and judges that read the prompt |
@@ -281,7 +288,7 @@ Collected here on the design day and assembled into `governance/threat-model.md`
 | Personal data in `system` messages, which Sanitization skips | Service | Refused unless the key is allowed to send them | Keys that are allowed |
 | Prompts in logs, traces, or errors | Service, providers | Error kinds only; access log has no bodies; provider error text is never passed on | HTTP libraries with debug logging; the provider's own logs and retention |
 | A harmful or manipulated reply from a provider | Providers | Replies are untrusted text, and go through `post` layers | What the guardrails miss |
-| A compromised SDK or gateway package | Dependencies | Few dependencies, pinned in the lockfile; no SDK in the core | Supply chain of what is used |
+| A compromised SDK or gateway package | Dependencies | Few dependencies, pinned in the lockfile; no SDK in the core; the web framework is an extra that only the service needs | Supply chain of what is used |
 | Someone changes routes or limits | Config | File under version control and review | Access to the deployment |
 | Traffic is read on the way | Service | Binds to the local machine by default; TLS is left to a proxy | Deployments that skip the proxy |
 

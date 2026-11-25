@@ -25,7 +25,8 @@ Targets to start from, not measurements. Replace them with your own numbers.
 | Limits are counted per instance | Real limits are higher | Shared limiter |
 | A timed-out call is still charged | Cost isn't fully recorded | Compare with the provider's bill |
 | Model settings such as `temperature` aren't passed on | Some clients need changes | Set them per target; extend the contract if needed |
-| A reply cut off by the model's limit looks complete | Users act on half an answer | Generous limits per target; planned contract addition |
+| A reply cut off by the model's limit | Users act on half an answer, and a cut placeholder can't be restored | `finish_reason: "length"` says so, if the provider reports it: show it to the user; generous limits per target |
+| A client that reads slowly keeps a model call open | Connections and model capacity run out | Connection and time limits at the proxy |
 | A stream that breaks can't fall back | The user sees a partial reply | Clients should offer "try again" |
 
 ## Anti-patterns
@@ -49,6 +50,7 @@ For teams taking this layer beyond the reference skeleton.
 - [ ] Provider keys only in the gateway, from a secrets manager, with rotation
 - [ ] Direct access to providers blocked at the network
 - [ ] One key or identity per application, with expiry and revocation
+- [ ] Failed sign-ins limited at the load balancer
 - [ ] Routes allowed per tenant and reviewed
 - [ ] `system` messages allowed only for keys that need them
 

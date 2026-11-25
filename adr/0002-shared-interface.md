@@ -45,7 +45,7 @@ The interface lives in `eap_contracts` ([contracts/](../contracts/)).
 
 **Each layer works on its own copy of the context.** The copy is adopted only if the layer succeeds, so a layer that fails or times out leaves nothing half-changed.
 
-**The model call.** A `ModelCall` gets the context and returns a `Completion`; the AI Gateway is one. A `Provider` gets only the messages, and reports a failure as a `ProviderError` with a kind, never its own error text. The pipeline applies a call timeout. A failed call ends the request as `error`, with `model_error`, `model_timeout`, or `no_response` (a `post` layer removed the reply).
+**The model call.** A `ModelCall` gets the context and returns a `Completion`; the AI Gateway is one. A `Provider` gets only the messages, and reports a failure as a `ProviderError` with a kind, never its own error text. A reply says why it ended (`finish_reason`), so one that was cut off is visible in the context and the audit log. The pipeline applies a call timeout. A failed call ends the request as `error`, with `model_error`, `model_timeout`, or `no_response` (a `post` layer removed the reply).
 
 **Findings and reasons never contain raw content:** types, labels, counts, and scores only, because they go to the audit log.
 

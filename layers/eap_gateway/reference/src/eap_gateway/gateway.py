@@ -161,7 +161,7 @@ async def _as_stream(
     provider: Provider, messages: list[Message]
 ) -> AsyncGenerator[StreamChunk, None]:
     whole = await provider.complete(messages)
-    yield StreamChunk(text=whole.text, usage=whole.usage)
+    yield StreamChunk(text=whole.text, usage=whole.usage, finish_reason=whole.finish_reason)
 
 
 async def _until_text(source: AsyncGenerator[StreamChunk, None]) -> list[StreamChunk]:

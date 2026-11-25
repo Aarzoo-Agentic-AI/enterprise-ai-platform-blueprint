@@ -24,7 +24,7 @@ An illustration with synthetic data: a bank puts the pipeline between its suppor
 | 1. Budget check | Is the support team within its AI budget? Yes | No surprise bills | Planned |
 | 2. Sanitization | The model will see `I'm <PERSON_1>, <EMAIL_1>. Why was I charged $40?` | Detected personal data isn't sent to the AI vendor | **Built** (regex: fixed formats and listed names) |
 | 3. Input guardrails | Is it an attack? No | Stops tricks like "ignore your instructions" | Stand-in (one phrase) |
-| 4. AI Gateway | Sends it to a model, or to a backup if that one is down | Not tied to one vendor | **Built** (with mock models; the HTTP service is planned) |
+| 4. AI Gateway | Sends it to a model, or to a backup if that one is down | Not tied to one vendor | **Built** (with mock models) |
 | 5. Output guardrails | Is the reply safe? Yes | No harmful replies | Stand-in (one word) |
 | 6. Detokenize | Puts the real values back into the reply | The customer sees a normal answer | **Built** |
 | 7. Cost and audit | Records tokens, cost, and decisions, never the conversation | Evidence for auditors | Audit works; cost is planned |
@@ -53,7 +53,7 @@ For the same kind of request in technical detail, see [reference-flow.md](../arc
 | [config.py](src/eap_pipeline/config.py) | Reads the YAML layer order; rejects unknown keys and repeated layers |
 | [call.py](src/eap_pipeline/call.py) | `DirectCall`: calls one provider, without routing or fallback. For tests and the simplest setups |
 | [audit.py](src/eap_pipeline/audit.py) | `AuditLog`: one JSON line per request, with no raw content |
-| [examples/](examples/) | The demo and its configuration: the real gateway and sanitization layers, and stand-ins for the rest |
+| [examples/](examples/) | The demo, its configuration, and the demo behind the gateway's HTTP service: the real gateway and sanitization layers, and stand-ins for the rest |
 
 ## Configuration
 
@@ -67,6 +67,15 @@ pipeline:
 
 Optional keys: `call_timeout_ms` (default 30000), `on_block` and `on_error` (status and message template), and `messages` (your own templates). The pipeline refuses to start if a layer is missing, repeated, or listed in the wrong stage.
 
+## Try it over HTTP
+
+```
+uv run tasks.py serve      # prints an address and a key
+uv run tasks.py ask        # in a second terminal: asks for the key and a question
+```
+
+The service looks like the OpenAI API, so OpenAI's SDKs work with the printed address and key. It listens on your machine only, runs the demo pipeline with mock models, and makes a new key on every start. The rules are in the [gateway's design](../layers/eap_gateway/design.md#the-http-service).
+
 ## Streaming
 
 ```python
@@ -76,7 +85,7 @@ async with pipeline.stream(context) as stream:
 result = stream.result
 ```
 
-- **Send every piece to the client.** If the request is blocked or fails, the last piece is the configured message.
+- **Send every piece to the client.** If the request is blocked or fails, the last piece is the configured message. `stream.outcome` is None until then, so you can tell the two apart.
 - **Use `async with`.** It stops the model and runs `finally` when the client leaves early.
 - **The order of `post` layers matters.** The reply streams until the first layer that can't stream; from there it is buffered and arrives in one piece. Put such layers last.
 - **Text already sent can't be recalled,** so a layer that must stop unsafe text holds it back until it is checked.

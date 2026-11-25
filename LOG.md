@@ -8,11 +8,11 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 |---|---|
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
-| AI Gateway | Routing, fallback, and admission work in the pipeline; the HTTP service and measured latency aren't built yet |
+| AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. Hosted providers are planned |
 | Guardrails, FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** Day 8B, the HTTP service and the latency benchmark.
+**Next:** Day 8C, the OpenAI and Groq adapters.
 
 ## Week 1: Foundation and first layer design
 
@@ -129,3 +129,14 @@ Turns the Day 7 design into working code.
 - The demo uses the real gateway, and shows an outage and a forbidden model.
 - Test files of the sanitization layer renamed to the pattern in ADR-0001.
 - Limits: limits are counted per instance; no real provider yet; no circuit breaker.
+
+**8B: HTTP service and measured time**
+- [HTTP service](layers/eap_gateway/reference/src/eap_gateway/service.py): looks like the OpenAI API, for whole and streamed replies. Checked by hand with OpenAI's Python SDK (3.59).
+- [API keys](layers/eap_gateway/reference/src/eap_gateway/keys.py): only hashes are stored, and a key decides the tenant and caller. `system` messages need a key that allows them.
+- Anything the service doesn't support is refused by name, and errors never repeat a prompt, a provider's text, or a layer's reason.
+- When the client leaves, the model is stopped, and the audit log still gets its line.
+- Contracts: `finish_reason`, so a cut-off reply is visible to clients and in the audit log. Pipeline: `stream.outcome`, so the service can answer with the right status.
+- `uv run tasks.py serve` and `ask`: try it on your own machine.
+- [Measured](benchmarks/results/gateway.md): the gateway adds 0.09 ms (p50) to a direct call, and the HTTP service 1.30 ms to a round trip (6.72 ms with it). The layer's maturity is now Reference.
+- Changes from the design: a failure partway through a stream is an error event only, without the message as text; and `x-should-retry: false` tells OpenAI's SDKs not to retry.
+- Limits: one computer and one request at a time in the benchmark; wrong keys aren't limited; about 880 lines, above the 100-300 guide.

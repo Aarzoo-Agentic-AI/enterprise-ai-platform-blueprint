@@ -47,6 +47,7 @@ class Run:
                     "response": None,
                     "stream": stream,
                     "usage": Usage(),
+                    "finish_reason": None,
                     "findings": [],
                     "trace": [],
                     "outcome": None,

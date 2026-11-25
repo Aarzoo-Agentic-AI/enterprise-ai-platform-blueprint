@@ -52,4 +52,4 @@ def test_scoring_rules(
 
 def test_the_published_results_match_the_code(bench: dict[str, Any]) -> None:
     published = (BENCHMARKS / "results" / "sanitization.md").read_text(encoding="utf-8")
-    assert published == bench["report"](), "run: uv run tasks.py bench --write"
+    assert published == bench["report"](), "run: uv run tasks.py bench sanitization --write"

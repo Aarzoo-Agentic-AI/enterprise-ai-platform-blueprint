@@ -69,7 +69,12 @@ def test_an_outage_is_invisible_to_the_user_and_visible_in_the_audit_log(tmp_pat
     pipe = pipeline(tmp_path, "error")
     result = run(pipe)
     assert (result.outcome, result.reply) == ("allowed", "Thanks, I received your message.")
-    expected = {"provider": "backup", "name": "mock-1", "attempts": 2}
+    expected = {
+        "provider": "backup",
+        "name": "mock-1",
+        "attempts": 2,
+        "finish_reason": "stop",
+    }
     assert audit(tmp_path)["model"] == expected
     text, streamed = stream(pipe)
     assert (text, streamed.outcome) == (result.reply, "allowed")

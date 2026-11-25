@@ -1,4 +1,4 @@
-"""Project tasks, the same on every OS: `uv run tasks.py demo | test | bench | lint | links`."""
+"""Project tasks, the same on every OS: `uv run tasks.py <task>`. Without one, it lists them."""
 
 from __future__ import annotations
 
@@ -11,8 +11,10 @@ ROOT = Path(__file__).resolve().parent
 
 TASKS: dict[str, list[list[str]]] = {
     "demo": [["python", "pipeline/examples/demo.py"]],
+    "serve": [["python", "pipeline/examples/serve.py"]],
+    "ask": [["python", "pipeline/examples/ask.py"]],
     "test": [["pytest"]],
-    "bench": [["python", "benchmarks/sanitization.py"]],
+    "bench": [["python", "benchmarks/run.py"]],
     "lint": [["ruff", "check", "."], ["ruff", "format", "--check", "."], ["mypy", "."]],
     "links": [["python", "scripts/check_links.py"]],
 }

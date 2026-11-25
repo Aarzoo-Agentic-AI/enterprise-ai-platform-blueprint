@@ -11,6 +11,9 @@ from eap_contracts.stages import Outcome, Stage
 
 Role = Literal["system", "user", "assistant", "tool"]
 
+FinishReason = Literal["stop", "length"]
+"""Why a reply ended. `stop`: the model was done. `length`: it was cut off by a limit."""
+
 
 class Message(BaseModel):
     role: Role
@@ -79,6 +82,8 @@ class Context(BaseModel):
     response: Message | None = None
     stream: bool = False
     usage: Usage = Field(default_factory=Usage)
+    finish_reason: FinishReason | None = None
+    """Why the model's reply ended. None until it has."""
     findings: list[Finding] = Field(default_factory=list)
     trace: list[LayerResult] = Field(default_factory=list)
     outcome: Outcome | None = None

@@ -1,0 +1,10 @@
+# Example callers of the HTTP service. Only hashes are stored: make a key and its hash with
+# `uv run --all-packages python -m eap_gateway.keys`. The hashes below belong to no key.
+keys:
+  - hash: "0000000000000000000000000000000000000000000000000000000000000001"
+    tenant_id: acme
+    principal_id: support-app
+  - hash: "0000000000000000000000000000000000000000000000000000000000000002"
+    tenant_id: research
+    principal_id: notebook
+    may_send_system: true       # system messages aren't scanned by Sanitization

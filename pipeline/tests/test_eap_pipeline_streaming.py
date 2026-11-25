@@ -462,3 +462,78 @@ def test_misuse_is_reported() -> None:
                 pass
 
     asyncio.run(scenario())
+
+
+# --- What a caller can see while it streams
+
+
+class ChunkCall:
+    name: str = "gateway"
+
+    def __init__(self, *chunks: StreamChunk) -> None:
+        self.chunks = chunks
+
+    async def call(self, context: Context) -> Completion:
+        return Completion(text="whole", finish_reason="length")
+
+    async def stream(self, context: Context) -> AsyncGenerator[StreamChunk, None]:
+        for chunk in self.chunks:
+            yield chunk
+
+
+class CutOffCall:
+    name: str = "gateway"
+
+    async def call(self, context: Context) -> Completion:
+        return Completion(text="whole", finish_reason="length")
+
+
+def outcomes(call: ModelCall, *post: Layer) -> tuple[list[tuple[str, str | None]], PipelineResult]:
+    """Each text with the outcome at that moment, and the result."""
+    config = PipelineConfig.model_validate(
+        {"call": "gateway", "post": [layer.name for layer in post]}
+    )
+    context = Context(
+        request_id="r", tenant_id="t", messages=[Message(role="user", content="Hello")]
+    )
+
+    async def go() -> tuple[list[tuple[str, str | None]], PipelineResult]:
+        async with Pipeline(config, post, call).stream(context) as stream:
+            seen: list[tuple[str, str | None]] = []
+            async for text in stream:
+                seen.append((text, stream.outcome))
+        return seen, stream.result
+
+    return asyncio.run(go())
+
+
+def test_the_outcome_tells_the_configured_message_from_the_reply() -> None:
+    seen, _ = outcomes(ScriptedCall("a", "b"))
+    assert [outcome for _, outcome in seen] == [None, None]
+    seen, _ = outcomes(ScriptedCall("a", "BAD"), StreamLayer(block_on="BAD"))
+    assert [outcome for _, outcome in seen] == [None, "blocked"]
+    seen, _ = outcomes(ScriptedCall("a", RuntimeError()))
+    assert [outcome for _, outcome in seen] == [None, "error"]
+    seen, _ = outcomes(
+        ScriptedCall("a"), FakeLayer("late", behaviour=lambda c: Decision.block("x"))
+    )
+    assert seen == [(BLOCK_MESSAGE, "blocked")]
+
+
+@pytest.mark.parametrize(
+    ("call", "reason"),
+    [
+        (ChunkCall(StreamChunk(text="a"), StreamChunk(finish_reason="length")), "length"),
+        (ChunkCall(StreamChunk(text="a", finish_reason="length"), StreamChunk()), "length"),
+        (ChunkCall(StreamChunk(text="a", finish_reason="stop")), "stop"),
+        (ChunkCall(StreamChunk(text="a")), "stop"),
+        (ChunkCall(), "stop"),
+        (CutOffCall(), "length"),
+    ],
+)
+def test_the_finish_reason_of_a_stream(call: ModelCall, reason: str) -> None:
+    assert outcomes(call)[1].context.finish_reason == reason
+
+
+def test_a_stream_that_breaks_has_no_finish_reason() -> None:
+    assert outcomes(ScriptedCall("a", RuntimeError()))[1].context.finish_reason is None

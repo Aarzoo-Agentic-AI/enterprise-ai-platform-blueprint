@@ -15,6 +15,7 @@ from eap_contracts import (
     Layer,
     Message,
     ModelCall,
+    Outcome,
     Stage,
     StreamChunk,
     StreamingCall,
@@ -98,6 +99,7 @@ class Pipeline:
             run.model_ms = elapsed_ms(started)
         run.context.response = Message(role="assistant", content=completion.text)
         run.context.usage = completion.usage
+        run.context.finish_reason = completion.finish_reason
         return True
 
     async def _stream_text(self, run: Run) -> AsyncGenerator[str, None]:
@@ -196,6 +198,12 @@ class PipelineStream:
                 await finish(self._pipeline._finally_stage(self._run))
         finally:
             self._result = self._pipeline._result(self._run)
+
+    @property
+    def outcome(self) -> Outcome | None:
+        """How the request ended, or None while it is running. It is set before the configured
+        message is sent, so a caller can tell that text from the model's."""
+        return self._run.outcome
 
     @property
     def result(self) -> PipelineResult:

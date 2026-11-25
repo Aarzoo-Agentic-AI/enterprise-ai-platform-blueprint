@@ -1,4 +1,4 @@
-"""Measure the regex detector on the synthetic PII prompts. `uv run tasks.py bench`.
+"""Measure the regex detector on the synthetic PII prompts. `uv run tasks.py bench sanitization`.
 
 The scoring rules are in README.md. The results are in results/sanitization.md; a test checks
 that the file matches the code.
@@ -80,8 +80,9 @@ def report() -> str:
     lines = [
         "# Sanitization: regex detector on synthetic prompts",
         "",
-        "Written by `uv run tasks.py bench --write`. Don't edit it by hand. What the columns mean,",
-        "and the limits of these numbers: [README.md](../README.md#how-sanitization-is-scored)",
+        "Written by `uv run tasks.py bench sanitization --write`. Don't edit it by hand.",
+        "What the columns mean, and the limits of these numbers:",
+        "[README.md](../README.md#how-sanitization-is-scored)",
         "and [DATASETS.md](../DATASETS.md#synthetic-pii-prompts).",
         "",
         head[0].format("Label"),

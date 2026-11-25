@@ -26,4 +26,4 @@ class DirectCall:
 async def as_stream(completion: Awaitable[Completion]) -> AsyncGenerator[StreamChunk, None]:
     """A whole reply as a stream of one piece."""
     whole = await completion
-    yield StreamChunk(text=whole.text, usage=whole.usage)
+    yield StreamChunk(text=whole.text, usage=whole.usage, finish_reason=whole.finish_reason)

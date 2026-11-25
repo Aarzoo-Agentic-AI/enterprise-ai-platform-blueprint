@@ -8,6 +8,8 @@ dependencies = []
 
 [dependency-groups]
 dev = [
+    "eap-gateway[service]",
+    "httpx>=0.27",
     "mypy>=1.10",
     "pre-commit>=4",
     "pytest>=8",
@@ -18,6 +20,9 @@ dev = [
 [tool.uv]
 # The root is a workspace container, not an installable package.
 package = false
+
+[tool.uv.sources]
+eap-gateway = { workspace = true }
 
 [tool.uv.workspace]
 # Each layer's code lives in a workspace member with a valid import name (eap_*).

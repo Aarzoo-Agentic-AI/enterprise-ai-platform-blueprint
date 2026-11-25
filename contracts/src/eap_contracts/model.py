@@ -7,7 +7,7 @@ from typing import Literal, Protocol, runtime_checkable
 
 from pydantic import BaseModel, ConfigDict, Field
 
-from eap_contracts.context import Context, Message, Usage
+from eap_contracts.context import Context, FinishReason, Message, Usage
 
 ProviderErrorKind = Literal["unavailable", "rate_limited", "auth", "invalid", "refused"]
 """`unavailable`: can't connect, server error, overloaded. `rate_limited`: too many requests.
@@ -30,6 +30,7 @@ class Completion(BaseModel):
 
     text: str
     usage: Usage = Field(default_factory=Usage)
+    finish_reason: FinishReason = "stop"
 
 
 class StreamChunk(BaseModel):
@@ -37,12 +38,14 @@ class StreamChunk(BaseModel):
 
     `usage` is the total so far, and the last one sent counts. Send it as early as the
     provider allows: if the stream is stopped early, a later one is never read.
+    `finish_reason` comes with the last chunk; a stream without one counts as `stop`.
     """
 
     model_config = ConfigDict(frozen=True)
 
     text: str = ""
     usage: Usage | None = None
+    finish_reason: FinishReason | None = None
 
 
 @runtime_checkable

@@ -367,3 +367,16 @@ def test_setup_errors() -> None:
         build([FakeLayer("a", timeout_ms=0)])
     with pytest.raises(PipelineSetupError, match="config calls"):
         build([], call="other")
+
+
+# --- Why the reply ended
+
+
+@pytest.mark.parametrize(("text", "reason"), [("Hello", "stop"), ("[mock:length]", "length")])
+def test_the_finish_reason_is_recorded(text: str, reason: str) -> None:
+    assert run(text=text).context.finish_reason == reason
+
+
+def test_without_a_reply_there_is_no_finish_reason() -> None:
+    used = make_context("[mock:error]").model_copy(update={"finish_reason": "stop"})
+    assert asyncio.run(make_pipeline().run(used)).context.finish_reason is None

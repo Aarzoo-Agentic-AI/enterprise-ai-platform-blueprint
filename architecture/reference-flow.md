@@ -75,7 +75,7 @@ The `finally` stage writes one JSON line per request. It holds finding **types a
  "findings": [{"layer": "sanitization", "kind": "pii", "label": "PERSON", "count": 1},
               {"layer": "sanitization", "kind": "pii", "label": "EMAIL", "count": 1},
               {"layer": "sanitization.detokenize", "kind": "restored", "label": "", "count": 2}],
- "model": {"provider": "mock", "name": "mock-1", "attempts": 1},
+ "model": {"provider": "mock", "name": "mock-1", "attempts": 1, "finish_reason": "stop"},
  "tokens": {"input": 41, "output": 18}, "latency_ms": {"total": 212, "model": 180}}
 ```
 

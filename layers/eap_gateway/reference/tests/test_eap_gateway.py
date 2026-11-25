@@ -72,7 +72,7 @@ class WholeOnly:
     name = "whole"
 
     async def complete(self, messages: Sequence[Message]) -> Completion:
-        return Completion(text="whole reply", usage=Usage(output_tokens=5))
+        return Completion(text="whole reply", usage=Usage(output_tokens=5), finish_reason="length")
 
 
 def config(count: int = 2, timeout_ms: int = 5000) -> GatewayConfig:
@@ -326,6 +326,14 @@ def test_a_provider_that_cannot_stream_sends_one_piece() -> None:
     chunks = stream(gateway(WholeOnly()))
     assert [chunk.text for chunk in chunks] == ["whole reply"]
     assert chunks[0].usage == Usage(output_tokens=5, attempts=1)
+    assert chunks[0].finish_reason == "length"
+
+
+def test_the_finish_reason_is_passed_on() -> None:
+    assert call(gateway(WholeOnly())).finish_reason == "length"
+    chunks = [StreamChunk(text="a"), StreamChunk(finish_reason="length")]
+    streamed = stream(gateway(Fake("first", chunks=chunks)))
+    assert [chunk.finish_reason for chunk in streamed] == [None, "length", None]
 
 
 def test_a_target_that_cannot_be_closed_does_not_stop_the_fallback() -> None:

@@ -9,12 +9,12 @@ Each result states the **dataset**, a **baseline** to compare against, and its *
 | Sanitization & Tokenization | Precision / recall per entity type | [Synthetic PII prompts](DATASETS.md#synthetic-pii-prompts) (62 prompts, 93 values) | Regex: recall 56/93 (60%), precision 56/58 (97%). Names 5/30, addresses 0/7, other data 51/56. [Details](results/sanitization.md) | Presidio: planned | Small and self-graded: the same author wrote the data and the detector. [More](DATASETS.md#synthetic-pii-prompts) |
 | | | [Gretel PII masking](DATASETS.md#gretel-pii-masking-english) (sample) | Not run yet | Regex vs. Presidio: planned | – |
 | Guardrails | Detection rate, false-positive rate | Planned | – | – | – |
-| AI Gateway | Latency added | Planned | – | Direct provider call | – |
+| AI Gateway | Time added (p50 / p95) | None: a mock model that answers at once | In the library: p50 0.09 ms, p95 0.17 ms. With admission, in the pipeline: p50 0.19 ms, p95 0.36 ms. HTTP service: p50 1.30 ms, p95 1.81 ms, plus the round trip: p50 6.72 ms, p95 9.19 ms in all. [Details](results/gateway.md) | Direct call; a pipeline without it; an HTTP round trip without any work | One computer, one request at a time, no network. [More](#how-the-gateway-is-measured) |
 | All layers | Latency per layer (p50 / p95) | Planned | – | – | – |
 
 Datasets, their sources, licenses, and why each contains no real personal data are listed in [DATASETS.md](DATASETS.md). See the data rule in [SECURITY.md](../SECURITY.md#data-rule).
 
-Run them with `uv run tasks.py bench`. After a change to the detector, run `uv run tasks.py bench --write`; a test fails if the published numbers don't match the code.
+Run them with `uv run tasks.py bench`, or one of them with its name, such as `uv run tasks.py bench gateway`. Add `--write` to replace the published results. After a change to the detector, run `uv run tasks.py bench sanitization --write`; a test fails if the published numbers don't match the code. Timings can't be tested that way: they differ on every run and computer.
 
 ## How sanitization is scored
 
@@ -31,3 +31,14 @@ Decided before the detector was written, so the rules can't be fitted to the res
 - Findings on labels a detector supports but the dataset doesn't mark, such as organizations, are left out.
 - `known_names` is empty during the benchmark.
 - The custom employee ID detector is measured on its own, so it doesn't raise the total.
+
+## How the gateway is measured
+
+The question is how much time the gateway adds to a model call, so the model is a mock that answers at once.
+
+- **Steps take turns.** Each round runs every step once, so a busy moment on the computer hits them all. The first rounds (warm-up) aren't counted.
+- **Added** is the difference between two percentiles: p50 against p50, and p95 against p95. It isn't the percentile of the differences.
+- **Over HTTP,** the client and the server share one Python process and talk over the local network interface. Most of the time they take is that round trip itself, which `/health` measures. The results have both: compared with that round trip, and compared with the pipeline without HTTP.
+- **The fallback step** has a first model that fails at once. A real outage is often a timeout, and then users wait for the target's `timeout_ms`.
+
+**Limits:** one computer, one request at a time, short messages, no network, no TLS, no other layers. It says nothing about many requests at once, which a load test of your own deployment must show. Runs differ: compare the order of magnitude only.

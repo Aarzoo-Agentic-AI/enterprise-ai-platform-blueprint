@@ -54,6 +54,7 @@ def audit_record(context: Context) -> dict[str, Any]:
             "provider": usage.provider,
             "name": usage.model,
             "attempts": usage.attempts,
+            "finish_reason": context.finish_reason,
         },
         "tokens": {"input": usage.input_tokens, "output": usage.output_tokens},
         "latency_ms": {"total": run.get("total_ms"), "model": run.get("model_ms")},

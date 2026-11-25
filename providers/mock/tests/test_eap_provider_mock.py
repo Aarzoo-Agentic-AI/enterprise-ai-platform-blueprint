@@ -2,7 +2,7 @@ import asyncio
 
 import pytest
 
-from eap_contracts import Message, Provider
+from eap_contracts import Message, Provider, StreamChunk
 from eap_provider_mock import MockProvider, MockProviderError, Scenario
 
 
@@ -45,3 +45,21 @@ def test_reports_usage() -> None:
     assert (usage.input_tokens, usage.provider, usage.model) == (2, "mock", "mock-1")
     assert usage.output_tokens > 0
     assert asyncio.run(MockProvider(name="backup").complete(messages)).usage.provider == "backup"
+
+
+def test_length_scenario_is_cut_off_and_says_so() -> None:
+    messages = [Message(role="user", content="[mock:length] hello")]
+    whole = asyncio.run(MockProvider().complete(messages))
+    assert (whole.text, whole.finish_reason) == ("Thanks, I receiv", "length")
+
+    async def stream() -> list[StreamChunk]:
+        return [chunk async for chunk in MockProvider().stream(messages)]
+
+    chunks = asyncio.run(stream())
+    assert "".join(chunk.text for chunk in chunks) == whole.text
+    assert chunks[-1].finish_reason == "length"
+
+
+def test_other_replies_end_with_stop() -> None:
+    messages = [Message(role="user", content="hello")]
+    assert asyncio.run(MockProvider().complete(messages)).finish_reason == "stop"

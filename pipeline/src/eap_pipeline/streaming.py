@@ -139,8 +139,12 @@ class _ModelReader:
             run.model_ms = waited + elapsed_ms(started)
         if chunk is None:
             run.stream_complete = True
-        elif chunk.usage is not None:
+            run.context.finish_reason = run.context.finish_reason or "stop"
+            return None
+        if chunk.usage is not None:
             run.context.usage = chunk.usage
+        if chunk.finish_reason is not None:
+            run.context.finish_reason = chunk.finish_reason
         return chunk
 
     async def close(self) -> None:

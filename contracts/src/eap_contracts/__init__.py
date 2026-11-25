@@ -7,6 +7,7 @@ breaking changes need an ADR (see adr/0002).
 from eap_contracts.context import (
     Context,
     Finding,
+    FinishReason,
     LayerResult,
     Message,
     Principal,
@@ -38,6 +39,7 @@ __all__ = [
     "Decision",
     "FailMode",
     "Finding",
+    "FinishReason",
     "Layer",
     "LayerResult",
     "Message",

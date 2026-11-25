@@ -1,6 +1,6 @@
 # 01 · AI Gateway
 
-**Maturity:** ⚪ Planned (routing, fallback, and admission work; the HTTP service and measured latency come next)
+**Maturity:** 🟢 Reference
 
 > Sends each request to an approved model, with fallback, limits, and one API.
 
@@ -53,7 +53,16 @@ The reasons and trade-offs are in [design.md](design.md).
 
 ## Measured numbers
 
-Not measured yet. The latency the gateway adds, compared with a direct call, comes with the code.
+Time added, with a mock model that answers at once ([details](../../benchmarks/results/gateway.md)):
+
+| Where | Compared with | p50 | p95 |
+|---|---|---|---|
+| Gateway in the library | A direct call | 0.09 ms | 0.17 ms |
+| Admission and gateway in the pipeline | A pipeline without them | 0.19 ms | 0.36 ms |
+| HTTP service, whole reply | An HTTP round trip without any work | 1.30 ms | 1.81 ms |
+| The same, with the round trip | The pipeline without HTTP | 6.72 ms | 9.19 ms |
+
+One computer, one request at a time, no network, so this shows the order of magnitude, not what a deployment will see. In an outage, waiting for the first model costs far more than the gateway: up to the target's `timeout_ms`.
 
 ## Use it
 
@@ -66,17 +75,29 @@ pipeline = Pipeline(config, layers=[admit, ...], call=gateway)
 
 See it run with `uv run tasks.py demo`. An example with three model tiers is in [reference/examples/](reference/examples/).
 
+**As a service,** with the `service` extra:
+
+```python
+from eap_gateway import load_config
+from eap_gateway.keys import load_keys
+from eap_gateway.service import create_app
+
+app = create_app(pipeline, load_config("gateway.yaml"), load_keys("keys.yaml"))
+```
+
+Run `app` with any ASGI server, behind a TLS proxy. Make a key with `python -m eap_gateway.keys`. To try it on your machine, run `uv run tasks.py serve`, then `uv run tasks.py ask` in a second terminal.
+
 ## In this folder
 
 | File | What's in it |
 |---|---|
 | [design.md](design.md) | Components, data flow, model tiers, fallback and streaming rules, HTTP API, patterns and trade-offs, deployment options, decision guide, threat notes, tooling landscape |
-| [extension-points.md](extension-points.md) | How to plug in your own provider, router, or rate limiter, with one worked example |
+| [extension-points.md](extension-points.md) | How to plug in your own provider, router, rate limiter, or key store, with one worked example |
 | [checklist.md](checklist.md) | NFRs, risks and limits, anti-patterns, production-readiness checklist |
-| [reference/](reference/) | Code, config, examples, and tests. The HTTP service comes next |
+| [reference/](reference/) | Code, config, examples, and tests |
 
 ## Status and roadmap
 
-- **Now:** routes and ordered fallback, whole and streamed replies, the admission check with an in-memory limit, and the router plug-in work in the pipeline.
-- **Next, for v0.1:** the HTTP service and measured latency. A real provider adapter is optional.
+- **Now:** routes and ordered fallback, whole and streamed replies, the admission check with an in-memory limit, and the router plug-in work in the pipeline. The HTTP service works with API keys, and the added time is measured.
+- **Next, for v0.1:** optional hosted providers (OpenAI, Groq, Anthropic, Gemini).
 - **Later:** circuit breaker, weighted and cost-aware routing (with FinOps), shared limits across instances.

@@ -1,6 +1,6 @@
 # AI Gateway: Extension Points
 
-> Providers, routers, and limiters work today, and the worked example runs. The key store is part of the HTTP service, which isn't built yet.
+> All four work today, and the worked example runs.
 
 ## What you can replace or add
 
@@ -89,13 +89,15 @@ The code is in [reference/examples/](reference/examples/).
    A timeout is measured by the gateway.
 
    When a 400 can mean either "invalid" or "refused", both end the request, so use `invalid`.
-5. When streaming, send usage as early as the service allows, and close the connection when the generator is closed.
-6. Don't follow redirects to other hosts.
-7. Test it offline against a fake server: each kind of error, a stream that breaks, a stream that is closed early.
+5. Set `finish_reason` to `length` when the model's limit cut the reply off. A stream that ends without the service's end marker is an `unavailable` error, not a complete reply.
+6. When streaming, send usage as early as the service allows, and close the connection when the generator is closed.
+7. Don't follow redirects to other hosts.
+8. Test it offline against a fake server: each kind of error, a stream that breaks, a stream that is closed early.
 
 ## Rules for plug-ins
 
 - Depend only on `eap_contracts` and this package, never on another layer's package.
 - Never log prompts, replies, keys, or a provider's error text.
-- A limiter that can't decide raises; the layer then blocks the request.
+- A limiter that can't decide raises; the layer then blocks the request. A key store that can't decide raises; the service then answers 500.
+- A key store gets the hash of a key, never the key.
 - Be safe for concurrent use: one instance serves many requests.

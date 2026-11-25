@@ -37,6 +37,10 @@ Users expect replies to stream. But `post` layers (output guardrails, detokenize
 
 **The `finally` stage runs after the stream ends,** including when the client disconnects. Token usage is the last total the provider sent. Providers send it as early as they can, because a stream that is stopped early never reaches its final event; the run is then marked `stream_complete: false`.
 
+**The outcome is visible while streaming.** It is set before the configured message is sent, so a caller such as an HTTP service can still choose its status, or mark the stream.
+
+**The last chunk says why the reply ended** (`finish_reason`). A stream without it that ends normally counts as `stop`.
+
 **The model's time limit covers waiting for the model only,** not the time the layers or the client take.
 
 ## Consequences

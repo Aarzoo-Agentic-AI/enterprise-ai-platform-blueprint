@@ -7,12 +7,20 @@ import re
 from collections.abc import AsyncGenerator, Sequence
 from typing import Literal, get_args
 
-from eap_contracts import Completion, Message, ProviderError, StreamChunk, Usage
+from eap_contracts import (
+    Completion,
+    FinishReason,
+    Message,
+    ProviderError,
+    StreamChunk,
+    Usage,
+)
 
-Scenario = Literal["normal", "pii", "unsafe", "altered", "error", "refused"]
+Scenario = Literal["normal", "pii", "unsafe", "altered", "length", "error", "refused"]
 """What the mock does. `normal`: polite reply that repeats any placeholders correctly.
 `pii`: reply with fake personal data. `unsafe`: reply with a marker for output guardrails.
 `altered`: placeholders rewritten the way real models do (`<PERSON_1>` as `Person 1`).
+`length`: the normal reply, cut off after half of it.
 `error`: raises, as an unavailable provider would. `refused`: raises, as a provider that
 refuses for safety reasons would."""
 
@@ -43,21 +51,25 @@ class MockProvider:
 
     async def complete(self, messages: Sequence[Message]) -> Completion:
         await asyncio.sleep(self._delay_ms / 1000)
-        text = self._text(messages)
-        return Completion(text=text, usage=self._usage(messages, text))
+        text, finish_reason = self._answer(messages)
+        usage = self._usage(messages, text)
+        return Completion(text=text, usage=usage, finish_reason=finish_reason)
 
     async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
         """The same reply in pieces of `chunk_size` characters, which split words and
         placeholders. `delay_ms` applies before each piece."""
-        text = self._text(messages)
+        text, finish_reason = self._answer(messages)
         for start in range(0, len(text), self._chunk_size):
             await asyncio.sleep(self._delay_ms / 1000)
             end = start + self._chunk_size
             yield StreamChunk(text=text[start:end], usage=self._usage(messages, text[:end]))
+        yield StreamChunk(finish_reason=finish_reason)
 
-    def _text(self, messages: Sequence[Message]) -> str:
+    def _answer(self, messages: Sequence[Message]) -> tuple[str, FinishReason]:
         prompt = next((m.content for m in reversed(messages) if m.role == "user"), "")
-        return _reply(self._pick(prompt), prompt)
+        scenario = self._pick(prompt)
+        text = _reply(scenario, prompt)
+        return (text[: len(text) // 2], "length") if scenario == "length" else (text, "stop")
 
     def _usage(self, messages: Sequence[Message], text: str) -> Usage:
         return Usage(
@@ -86,7 +98,7 @@ def _reply(scenario: Scenario, prompt: str) -> str:
             raise MockProviderError("unavailable")
         case "refused":
             raise MockProviderError("refused")
-        case "normal" | "altered":
+        case "normal" | "altered" | "length":
             placeholders = list(dict.fromkeys(m.group(0) for m in _PLACEHOLDER.finditer(prompt)))
             if not placeholders:
                 return "Thanks, I received your message."
