@@ -45,7 +45,7 @@ The package provides two pipeline parts and an optional service:
 | Where a target may be | All targets of a route are in its allowed zones | Fallback must not move data to a place it wasn't approved for | Checked per request |
 | Unsupported API parameters | Refuse with 400 | Ignoring `max_tokens` or `tools` silently changes cost or meaning | Ignore |
 
-The reasons and trade-offs are in [design.md](design.md).
+The reasons and trade-offs are in [design.md](design.md). How this compares with the gateways of AWS and Azure: [Compared with cloud gateways](design.md#compared-with-cloud-gateways).
 
 ## What it can't do
 
@@ -91,7 +91,7 @@ Run `app` with any ASGI server, behind a TLS proxy. Make a key with `python -m e
 
 | File | What's in it |
 |---|---|
-| [design.md](design.md) | Components, data flow, model tiers, fallback and streaming rules, HTTP API, patterns and trade-offs, deployment options, decision guide, threat notes, tooling landscape |
+| [design.md](design.md) | Components, data flow, model tiers, fallback and streaming rules, HTTP API, patterns and trade-offs, deployment options, decision guide, comparison with cloud gateways, threat notes, tooling landscape |
 | [extension-points.md](extension-points.md) | How to plug in your own provider, router, rate limiter, or key store, with one worked example |
 | [checklist.md](checklist.md) | NFRs, risks and limits, anti-patterns, production-readiness checklist |
 | [reference/](reference/) | Code, config, examples, and tests |

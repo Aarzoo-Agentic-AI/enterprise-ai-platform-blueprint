@@ -138,5 +138,6 @@ Turns the Day 7 design into working code.
 - Contracts: `finish_reason`, so a cut-off reply is visible to clients and in the audit log. Pipeline: `stream.outcome`, so the service can answer with the right status.
 - `uv run tasks.py serve` and `ask`: try it on your own machine.
 - [Measured](benchmarks/results/gateway.md): the gateway adds 0.09 ms (p50) to a direct call, and the HTTP service 1.30 ms to a round trip (6.72 ms with it). The layer's maturity is now Reference.
+- Documents: a [comparison](layers/eap_gateway/design.md#compared-with-cloud-gateways) with the gateways of AWS and Azure, added after 8B.
 - Changes from the design: a failure partway through a stream is an error event only, without the message as text; and `x-should-retry: false` tells OpenAI's SDKs not to retry.
 - Limits: one computer and one request at a time in the benchmark; wrong keys aren't limited; about 880 lines, above the 100-300 guide.

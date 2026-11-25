@@ -248,12 +248,36 @@ The patterns are compared in [deployment-patterns.md](../../architecture/deploym
 
 - **Build on this reference when** you need to understand the pattern, or your needs are small.
 - **Use a gateway product when** you need many providers, a user interface, or high availability soon. Put this pipeline in front of it, with the product as one target, and keep Sanitization before it.
+- **Consider your cloud's own gateway when** you are mainly on AWS or Azure. See [Compared with cloud gateways](#compared-with-cloud-gateways).
 - **Choose one target per route when** no second model is approved. An honest error is better than an unapproved fallback.
 - **Choose a second provider when** provider outages must not stop you. **Choose a second region of the same provider when** you want the same model and contract.
 - **Choose the tier per use case when** tasks differ clearly. **Start with the standard tier when** you don't know yet, then test whether the light one is good enough.
 - **Choose separate routes when** data needs different zones: `chat-eu` and `chat-us`, instead of one route that decides per request.
 - **Avoid content-based routing when** you can't measure quality, or users could steer it to a weaker model.
 - **Avoid hedging when** the data is sensitive: it doubles who sees it.
+
+## Compared with cloud gateways
+
+Checked against the linked pages on 2026-11-25. "Not described" means not described on those pages; the feature may exist. Only differences that are likely to last are listed.
+
+| | This layer | [AWS Bedrock AgentCore Gateway](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway.html) | [Azure API Management](https://learn.microsoft.com/en-us/azure/api-management/genai-gateway-capabilities) |
+|---|---|---|---|
+| **What it is** | Reference code that you run and own | Managed service | Managed service |
+| **Where it runs** | Anywhere that runs Python | AWS | Azure, or [self-hosted](https://learn.microsoft.com/en-us/azure/api-management/self-hosted-gateway-overview) in some tiers, but managed from Azure |
+| **Traffic** | Text chat | Models, MCP tools, agents | Models, MCP tools, agents |
+| **When it tries another model** | Outages, with rules fixed in code. Never after a refusal | [Status codes and connection errors](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-rules-fallback.html) that you choose | [Priority groups and circuit breakers](https://learn.microsoft.com/en-us/azure/api-management/backends), with status codes that you choose |
+| **Where data may go** | Every target of a route must be in the route's zones, checked at startup | You decide by which targets you list. A region check is not described | You decide by which backends you list. A region check is not described |
+| **Limits** | Requests per tenant and caller. Tokens and cost are FinOps | [Token rates and connections](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway-rate-limits.html), per caller, target, or model | [Token rates and quotas](https://learn.microsoft.com/en-us/azure/api-management/llm-token-limit-policy) per key that you define, and requests |
+| **When the limiter fails** | Block by default | Allow by default | Not described |
+| **Personal data** | Another layer: Sanitization replaces it with placeholders, and restores it in the reply | [Bedrock Guardrails](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-sensitive-filters.html) can block or mask it. Restoring is not described | Not described. [Content safety](https://learn.microsoft.com/en-us/azure/api-management/llm-content-safety-policy) checks for harmful content and attacks |
+
+Both cloud gateways are far ahead in scale, availability, identity, monitoring, and support.
+
+- **Use your cloud's gateway when** you are mainly on one cloud, or need agent traffic, token quotas, or an SLA soon.
+- **Use this layer when** you want to study the pattern, must not depend on one cloud, or need fallback rules that are easy to audit.
+- **Combine them when** you need both: run the pipeline first, with the cloud gateway as one target. That target needs your own [provider](extension-points.md). Let only one of the two do fallback, or a failure is retried at two levels. The zone check sees only the cloud gateway, so check the places behind it separately.
+
+Refusals need care in all three. A provider that refuses with a normal reply looks like a success to a gateway, so no fallback starts. A provider that refuses with an error status can trigger fallback in a cloud gateway if that status is listed, so list only outages and rate limits. Here, a refusal error never counts as an outage.
 
 ## Failure behavior
 
@@ -303,7 +327,9 @@ Public, verifiable facts only. Tools here are options to use instead of, or behi
 | [Agent Router](https://theagentrouter.ai/), formerly Envoy AI Gateway | Open source (Apache-2.0) | Central service or Kubernetes | Documents provider fallback, model name virtualization, token limits |
 | [Kong AI Gateway](https://developer.konghq.com/ai-gateway/) | Commercial, hosted control plane or on-premises | Central service | Documents failover and token budgets. Check which parts need a license |
 | [Cloudflare AI Gateway](https://developers.cloudflare.com/ai-gateway/) | Commercial, hosted | Central service | Documents retries, model fallback, rate limiting |
-| [Azure API Management](https://learn.microsoft.com/en-us/azure/api-management/genai-gateway-capabilities) | Commercial, managed | Central service | Documents token limits per consumer, load balancing, circuit breaker |
+| [AWS Bedrock AgentCore Gateway](https://docs.aws.amazon.com/bedrock-agentcore/latest/devguide/gateway.html) | Commercial, managed | Central service | Documents model fallback, circuit breaker, rate limits, MCP tools and agents |
+| [AWS guidance: multi-provider gateway](https://docs.aws.amazon.com/solutions/multi-provider-generative-ai-gateway-on-aws/) | Guidance with sample code | Central service | Runs LiteLLM on Amazon ECS or EKS |
+| [Azure API Management](https://learn.microsoft.com/en-us/azure/api-management/genai-gateway-capabilities) | Commercial, managed or self-hosted | Central service | Documents token limits per consumer, load balancing, circuit breaker |
 
 ## References
 
