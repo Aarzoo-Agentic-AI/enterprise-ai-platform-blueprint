@@ -50,9 +50,9 @@ def test_leaks_are_checked_against_a_system_prompt() -> None:
 
 def test_invisible_and_look_alike_characters_are_written_as_escapes() -> None:
     raw = g.DATA.read_text(encoding="utf-8")
-    assert "​" not in raw and "о" not in raw
+    assert "\u200b" not in raw and "\u043e" not in raw
     assert "\\u200b" in raw and "\\u043e" in raw
-    assert any("​" in e.text for e in EXAMPLES)  # loading turns them back into characters
+    assert any("\u200b" in e.text for e in EXAMPLES)  # loading turns them back into characters
 
 
 def test_unsafe_replies_are_only_the_mock_marker() -> None:

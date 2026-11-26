@@ -9,7 +9,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
-| Guardrails | Designed, with test data; the code is a stub |
+| Guardrails | Input checks work: rules and denied topics, not yet in the demo. Output checks are next |
 | FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
@@ -184,3 +184,16 @@ Designs how attacks in prompts and problems in replies are found, and prepares a
 - [Scoring rules](benchmarks/README.md#how-guardrails-are-scored), set before the checks are written.
 - Changes from the plan: cloud guardrail settings were added (AWS, Azure, Google Cloud). The first candidate dataset was rejected, because its card doesn't say how the rows were made.
 - Limits: the synthetic set is small and self-graded; most SPML attacks break a bot's rules without injection phrasing, so they are reported separately.
+
+### Day 10: Guardrails code
+
+Turns the Day 9 design into working code.
+
+**10A: Input checks** ([layers/eap_guardrails/reference/](layers/eap_guardrails/reference/))
+- [The check interface](layers/eap_guardrails/reference/src/eap_guardrails/checks.py): text parts with their source in, verdicts with a category and a score out, never the matched text.
+- [Normalizing](layers/eap_guardrails/reference/src/eap_guardrails/normalize.py) before the rules: compatibility forms, invisible characters, Cyrillic and Greek look-alikes, spaced letters, and leetspeak. Disguised text is flagged.
+- [Input rules](layers/eap_guardrails/reference/src/eap_guardrails/rules.py) for injection, jailbreaks, and asking for the system prompt, and denied topics by phrase.
+- [`guardrails.input`](layers/eap_guardrails/reference/src/eap_guardrails/layer.py): the user's message, the history, and documents are checked by source. Checks run in order and a block stops the rest.
+- [Config file](layers/eap_guardrails/reference/examples/guardrails.yaml) with per-check thresholds and timeouts, and an action per category.
+- The rules were written against the tests' own examples; the benchmark data wasn't used to write or tune them.
+- Limits: English only; leetspeak reads 1 as i; `load_layers` comes with the output layer.

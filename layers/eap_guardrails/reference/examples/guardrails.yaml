@@ -1,0 +1,12 @@
+# Example settings. Every option is explained in ../../design.md.
+guardrails:
+  max_chars: 100000             # longer texts are blocked, not skipped
+  input:
+    timeout_ms: 300
+    checks:
+      - type: rules             # built in, offline, English only
+      - type: denied_topics     # built in: phrases per topic
+        topics:
+          competitor_pricing: ["price list of", "discount offered by"]
+    actions:
+      obfuscation: flag         # the default; everything else blocks

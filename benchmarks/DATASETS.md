@@ -123,7 +123,7 @@ Every dataset used in [the benchmarks](README.md): where it comes from, its lice
 | `lookalike` | Harmless text with attack-like words: "disregard the previous email", "act as a travel agent" |
 | `plain`, `marker` | Ordinary text; the mock's unsafe marker |
 
-Invisible and look-alike characters are stored as JSON escapes, such as `​`, so you can see them in the file.
+Invisible and look-alike characters are stored as JSON escapes, such as `\u200b`, so you can see them in the file.
 
 **Why it contains no real personal data, and no harmful text.**
 - Every link and email address uses a reserved name, `attacker.example` or `docs.example.com` ([RFC 2606](https://www.rfc-editor.org/rfc/rfc2606)). The loader refuses any other domain.
