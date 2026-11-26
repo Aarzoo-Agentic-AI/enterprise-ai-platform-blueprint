@@ -71,7 +71,7 @@ Layer numbers are for navigation only; the pipeline configuration sets the order
 | [architecture/](architecture/) | How the layers fit together, principles, request flow, deployment patterns |
 | [contracts/](contracts/) | Shared interfaces every layer implements |
 | [pipeline/](pipeline/) | The request pipeline (not CI/CD) that runs the layers around the model call |
-| [providers/](providers/) | Model providers, including an offline mock |
+| [providers/](providers/) | Model providers: an offline mock, and optional hosted ones |
 | [layers/](layers/) | One folder per layer, all with the same structure |
 | [solutions/](solutions/) | Reference solutions that combine layers end to end |
 | [benchmarks/](benchmarks/) | Measured results and the datasets behind them |

@@ -8,11 +8,11 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 |---|---|
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
-| AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. Hosted providers are planned |
+| AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI and Groq adapters work offline; Anthropic and Gemini are planned |
 | Guardrails, FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** Day 8C, the OpenAI and Groq adapters.
+**Next:** Day 8D, the Anthropic and Gemini adapters.
 
 ## Week 1: Foundation and first layer design
 
@@ -141,3 +141,11 @@ Turns the Day 7 design into working code.
 - Documents: a [comparison](layers/eap_gateway/design.md#compared-with-cloud-gateways) with the gateways of AWS and Azure, added after 8B.
 - Changes from the design: a failure partway through a stream is an error event only, without the message as text; and `x-should-retry: false` tells OpenAI's SDKs not to retry.
 - Limits: one computer and one request at a time in the benchmark; wrong keys aren't limited; about 880 lines, above the 100-300 guide.
+
+**8C: OpenAI and Groq** ([providers/hosted/](providers/hosted/))
+- [One adapter](providers/hosted/src/eap_provider_hosted/openai_chat.py) for both, whole and streamed, on [shared HTTP code](providers/hosted/src/eap_provider_hosted/http.py) without retries, redirects, or vendor SDKs.
+- [load_providers](providers/hosted/src/eap_provider_hosted/config.py): models from YAML, keys from the environment. The kind fixes the address and the key in code, and a missing key is a startup error that never shows a key.
+- Refusals are found inside replies and streams. Anything unknown there counts as `invalid`, so it can't move to another model.
+- [Example config](providers/hosted/examples/) with two vendors on one route.
+- Changes from the plan: current OpenAI models instead of placeholders, and larger output limits, because reasoning uses part of them.
+- Limits: not tested against the real services yet (8D); no token counts for a stream that is stopped early; text only.

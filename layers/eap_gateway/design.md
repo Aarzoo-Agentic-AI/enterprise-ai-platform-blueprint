@@ -306,7 +306,7 @@ Collected here on the design day and assembled into `governance/threat-model.md`
 | A user steers a rule or a judge to a weaker or more expensive tier | Router | The application chooses the tier by default; a router can use the route's own targets only | Rules and judges that read the prompt |
 | A caller makes the gateway call another address (SSRF) | Targets | Addresses come from code, never from the request or the config | A provider adapter that follows redirects |
 | Forced downgrade: an attacker overloads the first target to reach a weaker one | Fallback | Every target must meet the same bar; rate limits; fallback rate is recorded | Someone else's traffic can overload the provider |
-| Refusal shopping | Fallback | A refusal never moves to the next target | Providers that refuse with a normal reply: the output guardrails see it, the gateway doesn't |
+| Refusal shopping | Fallback | A refusal never moves to the next target | Providers that refuse with a normal text: the output guardrails see it, the gateway doesn't. The hosted providers report marked refusals, and treat unknown endings as no reason to fall back |
 | Data moves to an unapproved place during an outage | Fallback | Zones are checked at startup | Zones are only labels: they must match the contracts |
 | Cost and denial of service: loops, huge bodies, slow clients | Service, admit | Request limit, body limit, timeouts; FinOps budgets | Many callers together; add limits at the load balancer |
 | Personal data in `system` messages, which Sanitization skips | Service | Refused unless the key is allowed to send them | Keys that are allowed |

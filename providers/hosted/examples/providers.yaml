@@ -1,0 +1,9 @@
+# Hosted models. Keys come from the environment (see .env.example), never from this file.
+# Checked on 2026-11-25: models get retired, so look at the vendor's list before you use these.
+#
+# max_output_tokens includes the tokens a reasoning model uses before it answers. If it is too
+# low, the reply is cut off or empty (finish_reason: length).
+providers:
+  groq-light:      { kind: groq,   model: openai/gpt-oss-20b, max_output_tokens: 2048 }
+  openai-light:    { kind: openai, model: gpt-6-luna,         max_output_tokens: 2048 }
+  openai-standard: { kind: openai, model: gpt-6.2-sol,        max_output_tokens: 4096 }

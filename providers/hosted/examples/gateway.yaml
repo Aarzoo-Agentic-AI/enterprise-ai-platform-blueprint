@@ -1,0 +1,17 @@
+# Routes for the models in providers.yaml: the names link the two files.
+# A zone is one vendor agreement. Both zones of chat-light must be acceptable for the same data.
+gateway:
+  default_route: chat-light
+  targets:
+    groq-light:      { zone: vendor-groq,   timeout_ms: 8000 }
+    openai-light:    { zone: vendor-openai, timeout_ms: 10000 }
+    openai-standard: { zone: vendor-openai, timeout_ms: 20000 }
+  routes:
+    chat-light:
+      targets: [groq-light, openai-light]
+      zones: [vendor-groq, vendor-openai]
+      tenants: [acme]
+    chat-standard:
+      targets: [openai-standard]
+      zones: [vendor-openai]
+      tenants: [acme]

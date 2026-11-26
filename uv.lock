@@ -11,6 +11,7 @@ members = [
     "eap-contracts",
     "eap-gateway",
     "eap-pipeline",
+    "eap-provider-hosted",
     "eap-provider-mock",
     "eap-sanitization",
     "enterprise-ai-platform-blueprint",
@@ -206,6 +207,25 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "eap-contracts", editable = "contracts" },
+    { name = "pydantic", specifier = ">=2.7,<3" },
+    { name = "pyyaml", specifier = ">=6" },
+]
+
+[[package]]
+name = "eap-provider-hosted"
+version = "0.1.0"
+source = { editable = "providers/hosted" }
+dependencies = [
+    { name = "eap-contracts" },
+    { name = "httpx" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "eap-contracts", editable = "contracts" },
+    { name = "httpx", specifier = ">=0.27" },
     { name = "pydantic", specifier = ">=2.7,<3" },
     { name = "pyyaml", specifier = ">=6" },
 ]
