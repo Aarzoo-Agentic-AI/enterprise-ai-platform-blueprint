@@ -20,6 +20,8 @@ htmlcov/
 
 # Local runtime output (audit logs, benchmark scratch files)
 .eap/
+# Public datasets, downloaded when needed and never committed (see benchmarks/DATASETS.md)
+benchmarks/.cache/
 *.log
 
 # Editors and OS
