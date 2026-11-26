@@ -52,7 +52,7 @@ Not measured yet. The detection rate and the false-positive rate, on synthetic a
 
 ## How it will be used
 
-> Planned: the code comes next, and names may still change. Until then, the demo uses a stand-in.
+> The code is built and the demo uses it. This section becomes **Use it**, with measured numbers, once the benchmark has run.
 
 ```python
 from eap_guardrails import load_layers

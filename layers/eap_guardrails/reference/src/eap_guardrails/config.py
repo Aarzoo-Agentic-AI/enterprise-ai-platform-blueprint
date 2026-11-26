@@ -9,6 +9,12 @@ from typing import Annotated, Any, Literal, NamedTuple, Self
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
+from eap_guardrails.adapters import (
+    AwsBedrockGuardrails,
+    AzurePromptShields,
+    Classifier,
+    GcpModelArmor,
+)
 from eap_guardrails.checks import Category, Check
 from eap_guardrails.rules import DeniedTopics, InputRules, OutputRules
 from eap_guardrails.schema import check_schema
@@ -18,10 +24,35 @@ Action = Literal["block", "flag"]
 CheckFactory = Callable[..., Check]
 CategoryName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$")]
 
+
+def _facing(factory: CheckFactory, direction: Direction) -> CheckFactory:
+    """A factory for one direction. The layer sets it; a config can't."""
+
+    def make(**settings: Any) -> Check:
+        if "direction" in settings:
+            raise TypeError("direction is set by the layer")
+        return factory(direction=direction, **settings)
+
+    return make
+
+
 BUILT_IN: dict[Direction, dict[str, CheckFactory]] = {
-    "input": {"rules": InputRules, "denied_topics": DeniedTopics},
-    "output": {"rules": OutputRules},
+    "input": {
+        "rules": InputRules,
+        "denied_topics": DeniedTopics,
+        "classifier": Classifier,
+        "aws_bedrock_guardrails": _facing(AwsBedrockGuardrails, "input"),
+        "azure_prompt_shields": AzurePromptShields,
+        "gcp_model_armor": _facing(GcpModelArmor, "input"),
+    },
+    "output": {
+        "rules": OutputRules,
+        "classifier": Classifier,
+        "aws_bedrock_guardrails": _facing(AwsBedrockGuardrails, "output"),
+        "gcp_model_armor": _facing(GcpModelArmor, "output"),
+    },
 }
+"""The check types a config can name. The classifier and the cloud services are stubs."""
 
 # Disguised text alone is no attack, and the rules find it in harmless text too. A decline
 # is the model working as meant; the flag makes it visible in the audit log.
@@ -133,7 +164,7 @@ def build_checks(
             raise ValueError(f"unknown {direction} check: {item.type} (known: {known})")
         try:
             check = registered[item.type](**(item.model_extra or {}))
-        except TypeError as error:
+        except (TypeError, ValueError) as error:
             raise ValueError(f"wrong settings for check {item.type}: {error}") from error
         selected.append(Selected(check, item.threshold, item.timeout_ms, item.type))
     return selected

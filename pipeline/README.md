@@ -23,9 +23,9 @@ An illustration with synthetic data: a bank puts the pipeline between its suppor
 |---|---|---|---|
 | 1. Budget check | Is the support team within its AI budget? Yes | No surprise bills | Planned |
 | 2. Sanitization | The model will see `I'm <PERSON_1>, <EMAIL_1>. Why was I charged $40?` | Detected personal data isn't sent to the AI vendor | **Built** (regex: fixed formats and listed names) |
-| 3. Input guardrails | Is it an attack? No | Stops tricks like "ignore your instructions" | Stand-in (one phrase). [Designed](../layers/eap_guardrails/design.md); code next |
+| 3. Input guardrails | Is it an attack? No | Stops tricks like "ignore all previous instructions" | **Built** (English rules, offline; [cloud checks](../layers/eap_guardrails/design.md#cloud-checks) are stubs) |
 | 4. AI Gateway | Sends it to a model, or to a backup if that one is down | Not tied to one vendor | **Built** (with mock models, or four optional hosted vendors) |
-| 5. Output guardrails | Is the reply safe? Yes | No harmful replies | Stand-in (one word). [Designed](../layers/eap_guardrails/design.md); code next |
+| 5. Output guardrails | Is the reply safe? Yes | No harmful replies, leaked instructions, or untrusted links | **Built** (rules for the mock's marker, leaks, links, and declines; checked before release in streams) |
 | 6. Detokenize | Puts the real values back into the reply | The customer sees a normal answer | **Built** |
 | 7. Cost and audit | Records tokens, cost, and decisions, never the conversation | Evidence for auditors | Audit works; cost is planned |
 
@@ -53,15 +53,15 @@ For the same kind of request in technical detail, see [reference-flow.md](../arc
 | [config.py](src/eap_pipeline/config.py) | Reads the YAML layer order; rejects unknown keys and repeated layers |
 | [call.py](src/eap_pipeline/call.py) | `DirectCall`: calls one provider, without routing or fallback. For tests and the simplest setups |
 | [audit.py](src/eap_pipeline/audit.py) | `AuditLog`: one JSON line per request, with no raw content |
-| [examples/](examples/) | The demo, its configuration, and the demo behind the gateway's HTTP service: the real gateway and sanitization layers, and stand-ins for the rest |
+| [examples/](examples/) | The demo, its configuration, and the demo behind the gateway's HTTP service: the real gateway, sanitization, and guardrails layers |
 
 ## Configuration
 
 ```yaml
 pipeline:
-  pre: [gateway.admit, sanitization, demo.block_injection]
+  pre: [gateway.admit, sanitization, guardrails.input]
   call: gateway
-  post: [demo.check_output, sanitization.detokenize]
+  post: [guardrails.output, sanitization.detokenize]
   finally: [audit]
 ```
 

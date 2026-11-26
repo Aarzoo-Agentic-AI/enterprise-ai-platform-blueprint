@@ -1,0 +1,8 @@
+# The worked example's settings: the built-in rules, then a check of your own.
+guardrails:
+  output:
+    checks:
+      - type: rules
+        categories: [unsafe_content, untrusted_link]
+      - type: code_names        # registered in code_names.py
+        names: [Project Bluebird, Project Kestrel]

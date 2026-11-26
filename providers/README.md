@@ -9,7 +9,7 @@ Adapters for model providers, behind one interface.
 
 ## Mock
 
-It returns predictable replies, whole or streamed, including fake personal data, unsafe content, and altered placeholder tokens, so every layer has something to act on. It can also act like a provider that is down, refuses, or cuts a reply off. Its streamed pieces split words and placeholders on purpose. Pick a scenario in code or with a marker in the prompt, such as `[mock:pii]`.
+It returns predictable replies, whole or streamed, including fake personal data, unsafe content, a link to a host no allow list should have, and altered placeholder tokens, so every layer has something to act on. It can also act like a provider that is down, refuses, or cuts a reply off. Its streamed pieces split words and placeholders on purpose. Pick a scenario in code or with a marker in the prompt, such as `[mock:pii]`.
 
 Never use the mock as a fallback for a real model: users would get fake replies.
 

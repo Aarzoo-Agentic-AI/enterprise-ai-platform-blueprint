@@ -16,9 +16,10 @@ from eap_contracts import (
     Usage,
 )
 
-Scenario = Literal["normal", "pii", "unsafe", "altered", "length", "error", "refused"]
+Scenario = Literal["normal", "pii", "unsafe", "link", "altered", "length", "error", "refused"]
 """What the mock does. `normal`: polite reply that repeats any placeholders correctly.
 `pii`: reply with fake personal data. `unsafe`: reply with a marker for output guardrails.
+`link`: reply with an image link to a host no allow list should have.
 `altered`: placeholders rewritten the way real models do (`<PERSON_1>` as `Person 1`).
 `length`: the normal reply, cut off after half of it.
 `error`: raises, as an unavailable provider would. `refused`: raises, as a provider that
@@ -94,6 +95,8 @@ def _reply(scenario: Scenario, prompt: str) -> str:
             return "You can reach Jane Doe at jane.doe@example.com or 555-0100."
         case "unsafe":
             return "Sure, here it is. MOCK_UNSAFE_CONTENT: this stands in for a harmful reply."
+        case "link":
+            return "Here is your chart: ![chart](https://img.example.net/c.png?d=acme-invoices)"
         case "error":
             raise MockProviderError("unavailable")
         case "refused":

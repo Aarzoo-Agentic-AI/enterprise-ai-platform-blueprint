@@ -1,9 +1,8 @@
-# The gateway and sanitization are the real layers. The `demo.` layers are stand-ins from demo.py, until the real
-# ones are built.
+# The layers that are built: the gateway, sanitization, and guardrails. FinOps and the audit layer come later.
 pipeline:
-  pre: [gateway.admit, sanitization, demo.block_injection]
+  pre: [gateway.admit, sanitization, guardrails.input]
   call: gateway
-  post: [demo.check_output, sanitization.detokenize]
+  post: [guardrails.output, sanitization.detokenize]
   finally: [audit]
   call_timeout_ms: 5000
   on_block: { status: 403, message_template: policy_violation }

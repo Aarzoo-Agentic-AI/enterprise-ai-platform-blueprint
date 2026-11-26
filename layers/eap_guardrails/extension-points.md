@@ -1,12 +1,12 @@
 # Guardrails: Extension Points
 
-> Planned: the interfaces below are the design for the code on Day 10. Nothing here runs yet.
+> The check interface and the worked example run. The classifier and the cloud checks are stubs: they check their settings, then refuse to run, so the layer blocks.
 
 ## What you can replace or add
 
 | Extension point | Interface | Default in this repo | Examples of what to plug in |
 |---|---|---|---|
-| **Check** | `Check.check(parts)` returns verdicts | `rules`, `denied_topics`, `schema` | Your own rules, such as internal code names |
+| **Check** | `Check.check(parts)` returns verdicts | `rules`, `denied_topics` (input); `rules` (output); JSON schemas by name | Your own rules, such as internal code names |
 | **Classifier** | A `Check` that returns scores | Stub | A small prompt-injection model, hosted locally |
 | **Cloud check** | A `Check` that calls a service | Stubs | AWS Bedrock Guardrails, Azure Prompt Shields, Google Cloud Model Armor |
 | **Judge** | A `Check` that calls a model through the gateway | Not built | A model on its own route, asked to rate the text |
@@ -24,6 +24,7 @@ class Part(BaseModel):
 class Verdict(BaseModel):
     category: str  # for example "prompt_injection"
     score: float = 1.0  # 0 to 1; rules return 1
+    label: str = ""  # a detail from the config, such as a topic's name; never request text
 
 
 class Check(Protocol):
@@ -34,19 +35,22 @@ A verdict has no matched text, on purpose: findings go to the audit log, and the
 
 ## Worked example: internal code names in replies
 
-General tools don't know your project names. This check stops replies that mention them, such as `Project Bluebird`. The code will be in `reference/examples/`.
+General tools don't know your project names. This check stops replies that mention them, such as `Project Bluebird`. The code is in [reference/examples/code_names.py](reference/examples/code_names.py), with its [config](reference/examples/code_names.yaml); run it with `uv run layers/eap_guardrails/reference/examples/code_names.py`.
 
 1. **Write the check**
 
    ```python
    class CodeNameCheck:
-       def __init__(self, names: list[str]) -> None:
-           self.names = [name.casefold() for name in names]
+       def __init__(self, names: Sequence[str]) -> None:
+           words = [normalize(name) for name in names]  # the rules' normalizing
+           if isinstance(names, str) or not words or not all(words):
+               raise ValueError("names must list the names to find")
+           self._pattern = re.compile("|".join(rf"\b{re.escape(word)}\b" for word in words))
 
        async def check(self, parts: Sequence[Part]) -> list[Verdict]:
-           replies = (part.text.casefold() for part in parts if part.source == "reply")
-           if any(name in text for text in replies for name in self.names):
-               return [Verdict(category="internal_name")]
+           replies = (normalize(part.text) for part in parts if part.source == "reply")
+           if any(self._pattern.search(text) for text in replies):
+               return [Verdict(category="internal_name")]  # not which name: it's internal
            return []
    ```
 
@@ -83,7 +87,7 @@ Extra settings in the config, such as `names`, are passed to the check when it i
 
 ## Adding a cloud check
 
-Finish one of the stubs (planned in `reference/src/eap_guardrails/adapters.py`):
+Finish one of the stubs in [adapters.py](reference/src/eap_guardrails/adapters.py). They already check their settings, and AWS and Google Cloud know whether they serve input or output:
 
 1. Install the provider's SDK as an optional extra.
 2. Sign in with a role, managed identity, or service account. Never put keys in the config.

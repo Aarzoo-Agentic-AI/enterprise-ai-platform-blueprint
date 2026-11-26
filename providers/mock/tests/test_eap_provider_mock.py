@@ -28,6 +28,7 @@ def test_altered_scenario_rewrites_placeholders() -> None:
 def test_marker_in_the_prompt_chooses_the_scenario() -> None:
     assert "jane.doe@example.com" in ask("[mock:pii] hello")
     assert "MOCK_UNSAFE_CONTENT" in ask("[mock:unsafe] hello")
+    assert "](https://img.example.net/" in ask("[mock:link] hello")
 
 
 def test_error_scenario_raises() -> None:

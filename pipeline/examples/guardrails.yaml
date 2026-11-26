@@ -1,0 +1,10 @@
+# The demo's Guardrails settings. Every option is explained in layers/eap_guardrails/design.md.
+guardrails:
+  input:
+    checks:
+      - type: rules             # built in, offline, English only
+  output:
+    window_chars: 400           # streams: held back, checked, then released
+    checks:
+      - type: rules
+        allowed_link_hosts: [docs.example.com]

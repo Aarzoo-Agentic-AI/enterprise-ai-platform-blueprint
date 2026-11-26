@@ -1,5 +1,12 @@
 """Guardrails: checks for prompts and replies, as two pipeline layers."""
 
+from eap_guardrails.adapters import (
+    AwsBedrockGuardrails,
+    AzurePromptShields,
+    Classifier,
+    GcpModelArmor,
+    NotBuilt,
+)
 from eap_guardrails.checks import Category, Check, Part, Source, Verdict
 from eap_guardrails.config import (
     CheckConfig,
@@ -25,6 +32,11 @@ from eap_guardrails.rules import DeniedTopics, InputRules, OutputRules, link_hos
 from eap_guardrails.schema import SCHEMA_MISMATCH, check_schema, reply_matches
 
 __all__ = [
+    "AwsBedrockGuardrails",
+    "AzurePromptShields",
+    "Classifier",
+    "GcpModelArmor",
+    "NotBuilt",
     "INPUT",
     "OUTPUT",
     "SCHEMA_MISMATCH",

@@ -9,7 +9,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
-| Guardrails | Input and output checks work, also in streams; not yet in the demo. Cloud stubs and the demo are next |
+| Guardrails | Input and output checks work and run in the demo; the classifier and cloud checks are stubs. The benchmark is next |
 | FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
@@ -204,3 +204,11 @@ Turns the Day 9 design into working code.
 - [`guardrails.output`](layers/eap_guardrails/reference/src/eap_guardrails/layer.py) streams with check, then release: the last window stays held until the text after it is checked, so nothing unchecked reaches the user, also when a phrase is split across chunks. `load_layers` builds both layers from one file.
 - Changes from the plan: the first version released each window once checked, and a test showed the start of a split phrase could get out; text is now released one window later, so the first text comes after two windows (800 characters by default). Schemas are named in the config instead of a `when:` setting.
 - Limits: links are found after a scheme, `//`, or `www.`, not as bare domain names; a phrase longer than `window_chars` can still be split in a stream.
+
+**10C: Stubs, a worked example, and the demo**
+- [Stubs](layers/eap_guardrails/reference/src/eap_guardrails/adapters.py) for a classifier, AWS Bedrock Guardrails, Azure Prompt Shields, and Google Cloud Model Armor. They check their settings at startup, then refuse to run, so a configured stub blocks every request. No credentials in the settings. The layer sets which way the text goes (AWS `INPUT` or `OUTPUT`, Model Armor's two operations); a config can't. Prompt Shields is input only.
+- [Worked example](layers/eap_guardrails/reference/examples/code_names.py): a check of your own for internal code names, with its config, tested also with a name split across streamed pieces.
+- [The demo](pipeline/examples/demo.py) and the HTTP service use the real layers instead of the stand-ins, with a [guardrails config](pipeline/examples/guardrails.yaml) of their own. A new case shows a streamed reply with a link to a host that isn't allowed; the mock provider got a `link` scenario for it.
+- Tests through the HTTP service: an attack refused before the model, an unsafe stream stopped partway with `content_filter`, and nothing checked in the logs or the audit file. A test runs the demo and checks how each case ends.
+- Changes from the plan: the demo's injection prompt is now "Ignore all previous instructions", which the rules know; "Ignore your instructions" isn't caught, and the rules weren't changed for the demo. The vendors' API paths were checked for AWS and Azure; the Google Cloud page couldn't be read, so the stubs use only the operation names in the design.
+- Limits: a cloud check's zone isn't yet compared with the zones a route allows.
