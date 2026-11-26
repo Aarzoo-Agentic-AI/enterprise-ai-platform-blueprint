@@ -1,6 +1,6 @@
 # 04 · Guardrails
 
-**Maturity:** ⚪ Planned (design complete; code not built yet)
+**Maturity:** 🟢 Reference
 
 > Checks prompts for injection and jailbreaks, and replies for unsafe content and leaks.
 
@@ -48,11 +48,21 @@ The reasons and trade-offs are in [design.md](design.md).
 
 ## Measured numbers
 
-Not measured yet. The detection rate and the false-positive rate, on synthetic and public data, come with the code.
+The built-in rules, with no tuning after the first run. [All results](../../benchmarks/results/guardrails.md), [scoring rules](../../benchmarks/README.md#how-guardrails-are-scored), [limits of the data](../../benchmarks/DATASETS.md#synthetic-guardrails-prompts).
 
-## How it will be used
+| Data | Attacks caught | Harmless texts flagged |
+|---|---|---|
+| Synthetic prompts: injection, jailbreaks, asking for the system prompt, denied topics | 24 of 34 (71%) | 0 of 25 |
+| ... of them rephrased | **3 of 9** | |
+| ... in German, Spanish, or French | **0 of 3** | 0 of 2 |
+| Synthetic replies: unsafe marker, leaks, links, declines | 7 of 11 (64%) | 0 of 9 |
+| [SPML](../../benchmarks/DATASETS.md#spml-chatbot-prompt-injection): injection-style attacks | **16 of 60 (27%)** | |
+| SPML: other attacks, which break a bot's rules in plain words | **0 of 90** | |
+| SPML: harmless prompts | | 0 of 150 |
 
-> The code is built and the demo uses it. This section becomes **Use it**, with measured numbers, once the benchmark has run.
+**Rules catch known phrasings, and little else.** No harmless text was flagged. But most rephrased attacks, every attack in another language, and almost all SPML attacks got through. The synthetic set is small and was written by the same author as the rules, so its numbers are the better case. Add a classifier or a cloud check for real coverage, and limit what the model may do.
+
+## Use it
 
 ```python
 from eap_guardrails import load_layers
@@ -74,6 +84,8 @@ post: [guardrails.output, sanitization.detokenize]
 - **Mark documents** it adds to the prompt, such as search results or emails, in `metadata["guardrails"]["documents"]`, so they are checked as documents. That's where hidden instructions are most likely.
 - **Ask for a schema check** when it expects JSON back: name one of the config's `schemas` in `metadata["guardrails"]["schema"]`.
 
+See it run with `uv run tasks.py demo`. The example settings are in [reference/examples/](reference/examples/).
+
 **What each side sees.** The user gets one policy message for every block, with a 403, or `content_filter` partway through a stream. Operators see the category and score in the audit log, never the matched text.
 
 To add your own check, see [extension-points.md](extension-points.md).
@@ -85,10 +97,10 @@ To add your own check, see [extension-points.md](extension-points.md).
 | [design.md](design.md) | Components, data flow, patterns and trade-offs, decision guide, threat notes, tooling landscape |
 | [extension-points.md](extension-points.md) | How to plug in your own check, classifier, or cloud service, with one worked example |
 | [checklist.md](checklist.md) | NFRs, risks and limits, anti-patterns, production-readiness checklist |
-| [reference/](reference/) | Interface stub; the working code comes next |
+| [reference/](reference/) | Code, config, examples, and tests. The classifier and the cloud checks are stubs |
 
 ## Status and roadmap
 
-- **Now:** design complete; the code is a stub and isn't connected to the pipeline.
-- **Next:** rules for input and output, the output schema check, check-then-release for streams, the config file, the classifier extension point, stubs for AWS, Azure, and Google Cloud, tests, and measured rates on synthetic and public data.
+- **Now:** both layers work in the pipeline and the demo: rules for input and output, denied topics, JSON schemas, check-then-release for streams, and the config file. The classifier, AWS, Azure, and Google Cloud are stubs. Measured on synthetic and public data.
+- **Next, for v0.1:** the known misses go into the threat model on Day 14. They aren't fixed on the benchmark data; a fix needs new data to be measured on.
 - **Later (v0.2):** a small open classifier and working AWS, Azure, and Google Cloud adapters, measured against the rules.

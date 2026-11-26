@@ -49,7 +49,7 @@ Existing tools appear as **plug-in options** behind the shared interfaces.
 | 01 | AI Gateway | One API, routing, fallback, streaming, rate limits | 🟢 Reference |
 | 02 | Validation | Input/output schema checks, size and token limits | ⚪ Planned |
 | 03 | Sanitization & Tokenization | Personal data detection; masking, redaction, reversible tokenization | 🟢 Reference |
-| 04 | Guardrails | Prompt injection, jailbreaks, topic control, output safety | ⚪ Planned |
+| 04 | Guardrails | Prompt injection, jailbreaks, topic control, output safety | 🟢 Reference |
 | 05 | Policy Engine | Rules per tenant, role, and data class | ⚪ Planned |
 | 06 | Evaluation | Offline and online evals, regression checks | ⚪ Planned |
 | 07 | Observability & Audit | Tracing, metrics, audit log | ⚪ Planned |

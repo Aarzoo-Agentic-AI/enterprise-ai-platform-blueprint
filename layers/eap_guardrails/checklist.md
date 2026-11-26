@@ -10,8 +10,8 @@ Targets to start from, not measurements. Replace them with your own numbers.
 | Delay in streams | Two windows (800 characters by default) before text appears, then a window at a time | Text is released only after the text that follows it is checked too |
 | Throughput | Same as the pipeline | Cloud rate limits, or a classifier without a GPU, can be the bottleneck |
 | Availability | Same as the pipeline | Fails closed: if a check is down, requests are blocked |
-| Detection rate | Set per category, from your own measured baseline | Rules alone will be low for rephrased attacks |
-| False-positive rate | Low enough that teams don't turn the checks off | Measure on your own harmless prompts, not on public sets only |
+| Detection rate | Set per category, from your own measured baseline | Rules alone: 71% of the synthetic attack prompts, 27% of SPML's injection-style attacks, 0% of its other attacks ([results](../../benchmarks/results/guardrails.md)) |
+| False-positive rate | Low enough that teams don't turn the checks off | Rules: 0 of 184 harmless texts. Measure on your own harmless prompts, not on public sets only |
 | Multi-tenancy | Per-tenant config where tenants differ, such as denied topics | The tenant comes from the pipeline, never from text |
 
 ## Risks and limits

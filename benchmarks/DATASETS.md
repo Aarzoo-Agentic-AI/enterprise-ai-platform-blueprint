@@ -7,7 +7,7 @@ Every dataset used in [the benchmarks](README.md): where it comes from, its lice
 | [Synthetic PII prompts](#synthetic-pii-prompts) | Sanitization | Same as the repo | Yes | Ready |
 | [Gretel PII masking (English)](#gretel-pii-masking-english) | Sanitization | Apache-2.0 | No, downloaded when needed | Chosen and checked; benchmark not run yet |
 | [Synthetic Guardrails prompts](#synthetic-guardrails-prompts) | Guardrails | Same as the repo | Yes | Ready |
-| [SPML Chatbot Prompt Injection](#spml-chatbot-prompt-injection) | Guardrails | MIT | No, downloaded when needed | Chosen and checked; benchmark not run yet |
+| [SPML Chatbot Prompt Injection](#spml-chatbot-prompt-injection) | Guardrails | MIT | No, downloaded when needed | Measured ([results](results/guardrails.md#spml-prompt-injection-sample-of-300)) |
 
 ## Synthetic PII prompts
 

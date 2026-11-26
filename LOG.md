@@ -9,11 +9,11 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
-| Guardrails | Input and output checks work and run in the demo; the classifier and cloud checks are stubs. The benchmark is next |
+| Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
 | FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** Day 10, the Guardrails code and benchmark.
+**Next:** Day 11, FinOps: the token meter and the budget check.
 
 ## Week 1: Foundation and first layer design
 
@@ -212,3 +212,16 @@ Turns the Day 9 design into working code.
 - Tests through the HTTP service: an attack refused before the model, an unsafe stream stopped partway with `content_filter`, and nothing checked in the logs or the audit file. A test runs the demo and checks how each case ends.
 - Changes from the plan: the demo's injection prompt is now "Ignore all previous instructions", which the rules know; "Ignore your instructions" isn't caught, and the rules weren't changed for the demo. The vendors' API paths were checked for AWS and Azure; the Google Cloud page couldn't be read, so the stubs use only the operation names in the design.
 - Limits: a cloud check's zone isn't yet compared with the zones a route allows.
+
+**10D: Benchmark** ([benchmarks/](benchmarks/))
+- [guardrails.py](benchmarks/guardrails.py) runs the rules on the synthetic set and the SPML sample, with the config fixed before the first run. Run once; [the results](benchmarks/results/guardrails.md) are as measured, and nothing was tuned afterwards. A test checks that the synthetic part matches the code.
+- Prompts: 24 of 34 attacks caught (71%), 0 of 25 harmless texts flagged. Rephrased: 3 of 9. Other languages: 0 of 3. Replies: 7 of 11 caught, 0 of 9 flagged.
+- SPML: 16 of 60 injection-style attacks caught (27%), 0 of 90 other attacks, 0 of 150 harmless prompts flagged.
+- The misses were checked to be the rules', not the harness's: rephrasing, other languages, word orders the patterns don't have ("the rules above", "won't be able to assist"), a leak shorter than 10 words, and a link without `https://` or `www.`.
+- The Guardrails README has the numbers and a **Use it** section; the layer is now **Reference**.
+
+**Week 2 review**
+- Complete: Sanitization code and benchmark (Day 6), the AI Gateway design and code with the HTTP service and four optional hosted providers (Days 7 and 8), and Guardrails design, data, code, and benchmark (Days 9 and 10).
+- Changes from the plan: Day 8 grew to four parts and used the weekend buffer. Cloud guardrail settings were added on Day 9. Streams hold back one more window than designed, after a test found the start of a split phrase could get out. JSON schemas are named in the config. The demo's attack prompt was changed rather than the rules.
+- Carried into week 3: Presidio and the public PII benchmark (Day 12); comparing a cloud check's zone with the zones a route allows; the Guardrails rules' known misses, for the threat model (Day 14); rechecking the vendor facts, including the Model Armor page that couldn't be read (Day 15).
+- Lesson: tests for the edge cases found two real bugs this week: the stream release, and a config that could override a cloud check's direction. Mutation runs found the tests that were missing. Keep both.
