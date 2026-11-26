@@ -291,6 +291,15 @@ Streaming affects the Gateway, output guardrails, and detokenizing, so it is par
 - **Scope of leak checks.** Output leak checks run on tokenized text. Messages in the context when `pre` runs are tokenized, but PII that enters later (for example, provider-side retrieval or tool calls) is not; `design.md` states this limit and points to the Agent / Tool Gateway layer.
 - **Vault.** In-memory for v0.1, with keys scoped per tenant. Production options (Redis + KMS envelope encryption, HashiCorp Vault) are documented, not built.
 
+### Guardrails design decisions (recorded in the layer's `design.md`)
+
+- **Checks are chosen in a config file** (`guardrails.yaml`), separately for input and output, in the order they run. v0.1: rules (code), and **stubs with config examples** for the cloud services: AWS Bedrock Guardrails (`ApplyGuardrail`), Azure AI Content Safety (Prompt Shields), and Google Cloud Model Armor. A stub checks its settings, then refuses to run. Working cloud adapters come in v0.2.
+- **No credentials in the config.** Each cloud uses its own standard sign-in: an IAM role (AWS), a managed identity (Azure), a service account (Google Cloud).
+- **A cloud check sends the text to that vendor.** The text has placeholders instead of personal data by then, but each cloud check has a **zone**, as model targets do, and the checks of one route must be acceptable for the same data.
+- **Each check has its own timeout and fails closed** by default, so a cloud outage blocks requests; `design.md` says when failing open is acceptable.
+- **Answers map to block, flag, or allow.** An answer the adapter doesn't know counts as a block.
+- **Cheap checks first.** The decision guide says when to run the rules before a cloud check, and what each cloud call adds in time and cost.
+
 ### Pipeline configuration
 
 **v0.1 config (only the 4 core layers):**
@@ -423,8 +432,8 @@ providers/hosted/src/eap_provider_hosted/
 | 6 | Sanitization & Tokenization (code + benchmark) | Regex detector, mask/redact/tokenize strategies, in-memory vault, streaming-safe detokenize, **altered-token test**, a small **custom detector plug-in** as the worked extension example, **detector config file, AWS and Azure stubs**, tests; precision/recall per entity type on **synthetic** data, limitations noted. (Presidio and the public-data benchmark move to Day 12.) |
 | 7 | AI Gateway (design) | Design, routing and fallback patterns, streaming flow, deployment options, decision guide; **threat notes** for the gateway (keys, routing, abuse) |
 | 8 | AI Gateway (code + benchmark) | Routes with ordered fallback (including one route per **model tier**: light, standard, frontier), **admission check** (`gateway.admit`: tenant access and request limit), minimal OpenAI-compatible endpoint, router hook, streaming, tests; latency added by the gateway; **optional hosted providers** (see "Model providers" in Section 6). Parts below |
-| 9 | Guardrails (design + datasets) | Input/output guardrail design, injection-detection patterns (rules → classifier → LLM judge), sliding-window output checks for streams, decision guide; **threat notes** for guardrail bypasses; **build the attack/safe-prompt set and pick a public prompt-injection dataset sample** |
-| 10 | Guardrails (code + benchmark) + weekly review | Rule-based injection detector, output schema check, a **classifier extension point** (interface + stub), tests; detection rate and false-positive rate on **synthetic + public** data, limitations noted; review week 2 |
+| 9 | Guardrails (design + datasets) | Input/output guardrail design, injection-detection patterns (rules → classifier → LLM judge), sliding-window output checks for streams, decision guide; **settings for cloud guardrails** (AWS, Azure, Google Cloud; see "Guardrails design decisions" in Section 6); **threat notes** for guardrail bypasses; **build the attack/safe-prompt set and pick a public prompt-injection dataset sample** |
+| 10 | Guardrails (code + benchmark) + weekly review | Rule-based injection detector, output schema check, a **classifier extension point** (interface + stub), **stubs with config examples for the AWS, Azure, and Google Cloud guardrails**, tests; detection rate and false-positive rate on **synthetic + public** data, limitations noted; review week 2 |
 
 **Day 8 in parts.** 8C and 8D replace the one optional adapter of the first plan and add about a day, so they use the weekend buffer.
 
@@ -468,7 +477,7 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 
 | Week | Release | Focus |
 |---|---|---|
-| 4 | v0.2 | Evaluation + Observability & Audit in depth (replacing the minimal audit step); **working AWS and Azure detector adapters**; FinOps forecasting/routing code, hosted providers, Presidio adapter, or public benchmarks if they moved; guardrails classifier plug-in (e.g. a small open prompt-injection classifier) benchmarked against the rules; deep-dive blog post |
+| 4 | v0.2 | Evaluation + Observability & Audit in depth (replacing the minimal audit step); **working AWS and Azure detector adapters**; FinOps forecasting/routing code, hosted providers, Presidio adapter, or public benchmarks if they moved; guardrails classifier plug-in (e.g. a small open prompt-injection classifier) and **working AWS, Azure, and Google Cloud guardrail adapters**, benchmarked against the rules; deep-dive blog post |
 | 5 | v0.3 | Policy Engine + Validation in depth; switch the reference solution to the target pipeline config |
 | 6 | v0.4 | Agent / Tool Gateway + 2nd reference solution (agentic workflow) |
 | 7+ | v0.5+ | Remaining layers, 3rd reference solution (internal RAG assistant), community contributions, blog series |

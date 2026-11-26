@@ -10,6 +10,7 @@ resolution-markers = [
 members = [
     "eap-contracts",
     "eap-gateway",
+    "eap-guardrails",
     "eap-pipeline",
     "eap-provider-hosted",
     "eap-provider-mock",
@@ -193,6 +194,17 @@ requires-dist = [
     { name = "uvicorn", marker = "extra == 'service'", specifier = ">=0.30" },
 ]
 provides-extras = ["service"]
+
+[[package]]
+name = "eap-guardrails"
+version = "0.0.1"
+source = { editable = "layers/eap_guardrails/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
 
 [[package]]
 name = "eap-pipeline"
