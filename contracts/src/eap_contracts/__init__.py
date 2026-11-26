@@ -26,11 +26,19 @@ from eap_contracts.model import (
     StreamingCall,
     StreamingProvider,
 )
-from eap_contracts.stages import LAYER_ERROR, LAYER_TIMEOUT, FailMode, Outcome, Stage
+from eap_contracts.stages import (
+    BUDGET_EXCEEDED,
+    LAYER_ERROR,
+    LAYER_TIMEOUT,
+    FailMode,
+    Outcome,
+    Stage,
+)
 
 __version__ = "0.1.0"
 
 __all__ = [
+    "BUDGET_EXCEEDED",
     "LAYER_ERROR",
     "LAYER_TIMEOUT",
     "Action",

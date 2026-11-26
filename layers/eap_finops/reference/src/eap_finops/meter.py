@@ -33,7 +33,7 @@ def month_of(moment: datetime) -> str:
 class MeterLayer:
     """Prices the tokens the gateway recorded and adds the cost to the tenant's month.
 
-    Writes `metadata["finops"]`: cost, currency, priced, model, route, and month. Numbers
+    Writes `metadata["finops.meter"]`: cost, currency, priced, model, route, and month. Numbers
     and names only, never text. A model without a price is flagged, never counted as free.
     """
 

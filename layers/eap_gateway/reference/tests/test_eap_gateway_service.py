@@ -11,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 
 from eap_contracts import (
+    BUDGET_EXCEEDED,
     Completion,
     Context,
     Decision,
@@ -405,6 +406,46 @@ def test_over_the_limit(stream: bool) -> None:
     app = make_app(limit=1)
     assert ask(app, stream=stream).status_code == 200
     assert error(ask(app, stream=stream)) == (429, "rate_limited", None)
+
+
+class OutOfBudget:
+    """Stands in for finops.budget_check, which the gateway doesn't depend on."""
+
+    name: str = "budget"
+    fail_mode: FailMode = "closed"
+    timeout_ms: int = 200
+
+    def __init__(self, stage: Stage = "pre", fails: bool = False) -> None:
+        self.stage = stage
+        self.fails = fails
+
+    async def process(self, context: Context) -> tuple[Context, Decision]:
+        if self.fails:
+            raise RuntimeError("store down")
+        return context, Decision.block(BUDGET_EXCEEDED)
+
+
+def budget_app(layer: OutOfBudget) -> FastAPI:
+    stages: dict[str, list[str]] = {"pre": ["gateway.admit"], "post": []}
+    stages[layer.stage].append(layer.name)
+    pipeline = Pipeline(
+        PipelineConfig.model_validate({**stages, "call": "gateway"}),
+        layers=[AdmitLayer(CONFIG, InMemoryLimiter(100)), layer],
+        call=Gateway(CONFIG, {"primary": MockProvider()}),
+    )
+    return create_app(pipeline, CONFIG, KEYS)
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_a_used_up_budget_is_insufficient_quota(stream: bool) -> None:
+    response = ask(budget_app(OutOfBudget()), stream=stream)
+    assert error(response) == (429, "insufficient_quota", None)
+    assert not any(digit in response.json()["error"]["message"] for digit in "0123456789")
+
+
+@pytest.mark.parametrize("layer", [OutOfBudget(stage="post"), OutOfBudget(fails=True)])
+def test_only_a_budget_decided_before_the_model_is_insufficient_quota(layer: OutOfBudget) -> None:
+    assert error(ask(budget_app(layer)))[:2] == (403, "blocked")
 
 
 @pytest.mark.parametrize("stream", [False, True])

@@ -52,7 +52,7 @@ Not measured yet. The time the two layers add, and costs checked against prices 
 
 ## How it will be used
 
-> Planned: the code comes next, and names may still change.
+> Built and tested; the measured numbers and the **Use it** section come next.
 
 ```python
 from eap_finops import load_layers

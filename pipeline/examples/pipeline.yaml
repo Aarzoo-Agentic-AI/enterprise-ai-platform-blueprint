@@ -1,8 +1,8 @@
-# The layers that are built: the gateway, sanitization, and guardrails. FinOps and the audit layer come later.
+# The layers that are built: the gateway, FinOps, sanitization, and guardrails.
 pipeline:
-  pre: [gateway.admit, sanitization, guardrails.input]
+  pre: [gateway.admit, finops.budget_check, sanitization, guardrails.input]
   call: gateway
   post: [guardrails.output, sanitization.detokenize]
-  finally: [audit]
+  finally: [finops.meter, audit]
   call_timeout_ms: 5000
   on_block: { status: 403, message_template: policy_violation }

@@ -114,6 +114,9 @@ finops:
 | Under `warn_at` of the budget | Allow | – | The reply |
 | From `warn_at` up to the budget | Flag | `budget_warning` | The reply; the audit log shows the warning |
 | At or over the budget | Block | `budget_exceeded` | **429**, code `insufficient_quota`, no retry |
+| The tenant has no budget (not listed, and no `default`) | Allow | – | The reply; nothing is checked |
+
+The check writes `metadata["finops.budget_check"]`: `spent`, `budget`, and `month`, as numbers. The audit record doesn't copy them; the reasons show the warning or the block. `budget_exceeded` is a shared name in `eap_contracts`, so the gateway's HTTP service turns a `pre` block with it into the 429 without depending on this package. The error message names no amounts.
 
 **Why 429 with `insufficient_quota`:** it is what OpenAI-compatible clients already understand as "out of quota", and the application can show its own message. The general 403 policy message would hide the reason; a budget is not a security decision, so there is nothing to hide from the caller. The `x-should-retry: false` header says that retrying won't help until the month ends or the budget is raised. (Azure API Management answers a token quota with 403 instead; both exist, and this layer follows the OpenAI style of the gateway's API.)
 
@@ -167,7 +170,7 @@ The spend so far this month divided by the days so far, times the days in the mo
 | Case | Result |
 |---|---|
 | The meter fails or times out | Flag (`layer_error`), because `finops.meter` is `open`: the user already has the reply. The cost of that request is missing, and the audit log shows why |
-| The spend store is down at the budget check | Block (`layer_error`), because `finops.budget_check` is `closed`. A team that prefers availability sets it to `open` and accepts unmetered spend |
+| The spend store is down at the budget check | Block (`layer_error`), because `finops.budget_check` is `closed`. A team that prefers availability builds it with `BudgetCheckLayer(..., fail_mode="open")` and accepts unchecked spend while the store is down |
 | A model has no price | Flag (`unpriced_model`); its cost is `null` and isn't added to the budget. Blocking isn't possible here: the meter runs after the reply, and before the call nobody knows which model will answer |
 | The month changes during a request | The cost counts in the month the meter runs |
 

@@ -342,7 +342,8 @@ def test_a_broken_audit_log_does_not_fail_the_request(tmp_path: Path) -> None:
 def test_load_config_reads_the_example() -> None:
     config = load_config(Path(__file__).parents[1] / "examples" / "pipeline.yaml")
     assert config.call == "gateway"
-    assert config.finally_ == ("audit",)
+    assert config.pre[1] == "finops.budget_check"
+    assert config.finally_ == ("finops.meter", "audit")
 
 
 @pytest.mark.parametrize(

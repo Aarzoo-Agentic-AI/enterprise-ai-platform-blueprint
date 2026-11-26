@@ -19,7 +19,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
-from eap_contracts import Context, Outcome, Principal
+from eap_contracts import BUDGET_EXCEEDED, Action, Context, Outcome, Principal
 from eap_gateway.config import GatewayConfig
 from eap_gateway.keys import Caller, KeyStore, hash_key
 from eap_gateway.layer import MODEL_NOT_ALLOWED, RATE_LIMITED, AdmitLayer
@@ -259,6 +259,11 @@ def _failure(result: Result) -> ApiError:
             if MODEL_NOT_ALLOWED in step.reasons:
                 message = "This model doesn't exist, or you may not use it."
                 return ApiError(404, "model_not_found", message, "model")
+        # Whichever layer enforces budgets, as long as it decided before the model call.
+        if step.stage == "pre" and step.action is Action.BLOCK and not step.failed:
+            if BUDGET_EXCEEDED in step.reasons:
+                message = "The monthly AI budget is used up. Ask your administrator to raise it."
+                return ApiError(429, "insufficient_quota", message)
     return ApiError(result.status, "blocked", result.reply)
 
 

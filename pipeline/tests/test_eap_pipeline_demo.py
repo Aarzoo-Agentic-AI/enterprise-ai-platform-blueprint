@@ -5,6 +5,7 @@ import importlib.util
 import json
 from pathlib import Path
 from types import ModuleType
+from typing import Any
 
 import pytest
 
@@ -23,9 +24,7 @@ def load_demo() -> ModuleType:
     return module
 
 
-def run_demo(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> tuple[str, list[dict[str, object]]]:
+def run_demo(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> tuple[str, list[dict[str, Any]]]:
     demo = load_demo()
     monkeypatch.setattr(demo, "AUDIT_FILE", tmp_path / "audit.jsonl")
     output: list[str] = []
@@ -46,6 +45,8 @@ def test_every_case_ends_as_its_title_says(tmp_path: Path, monkeypatch: pytest.M
         ("blocked", {"gateway.admit": ["model_not_allowed"]}),
         ("allowed", TOKENIZED),
         ("blocked", {"guardrails.input": ["prompt_injection"]}),
+        ("allowed", {"finops.budget_check": ["budget_warning"], **TOKENIZED}),
+        ("blocked", {"finops.budget_check": ["budget_exceeded"]}),
         ("allowed", TOKENIZED),
         ("blocked", {"guardrails.output": ["unsafe_content"]}),
         ("blocked", {"guardrails.output": ["untrusted_link"]}),
@@ -61,3 +62,15 @@ def test_the_client_never_sees_what_was_blocked(
     assert "Thanks, I will use Jane Doe and jane.doe@example.com." in got[0]
     audit = (tmp_path / "audit.jsonl").read_text(encoding="utf-8")
     assert "Jane" not in audit and "jane.doe" not in audit and "MOCK_UNSAFE" not in audit
+
+
+def test_every_request_is_priced_and_the_budget_stops_the_model(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    output, records = run_demo(tmp_path, monkeypatch)
+    costs = [record["cost"]["cost"] for record in records]
+    called = [record["model"]["attempts"] > 0 for record in records]
+    assert all(cost != "0" for cost, was in zip(costs, called, strict=True) if was)
+    assert all(cost == "0" for cost, was in zip(costs, called, strict=True) if not was)
+    assert called[6] is False  # over the budget: the model was never called
+    assert "Over HTTP:    429 insufficient_quota" in output

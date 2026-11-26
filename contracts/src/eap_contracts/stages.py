@@ -19,3 +19,7 @@ LAYER_ERROR = "layer_error"
 
 LAYER_TIMEOUT = "layer_timeout"
 """Reason recorded when a layer exceeds its `timeout_ms`."""
+
+BUDGET_EXCEEDED = "budget_exceeded"
+"""Reason recorded when a tenant's budget is used up. Shared, so the HTTP service can answer
+429 `insufficient_quota` without depending on the layer that enforces the budget."""

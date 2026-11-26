@@ -10,7 +10,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
-| FinOps | The meter works and is tested in the pipeline; not yet in the demo. The budget check is next |
+| FinOps | The budget check and the meter work, in the demo and over HTTP. Measurements are next |
 | Nine placeholder layers, reference solution, governance | Not started |
 
 **Next:** Day 11, FinOps: the token meter and the budget check.
@@ -244,3 +244,13 @@ Turns the Day 9 design into working code.
 - The [audit record](pipeline/src/eap_pipeline/audit.py) gets a `cost` block, copied from FinOps field by field and checked for its form, and the `caller` (the principal ID from the API key).
 - Changes from the plan: the `unpriced: block` setting was dropped. The meter runs after the reply, and before the call nobody knows which model will answer, so it couldn't block. The design said the audit record already had the caller and route; it didn't, and now it does.
 - Limits: failed fallback attempts and cheaper cached tokens aren't counted; the route is recorded only when the request named one.
+
+**11C: The budget check** ([layers/eap_finops/reference/](layers/eap_finops/reference/))
+- [`finops.budget_check`](layers/eap_finops/reference/src/eap_finops/budget.py) in `pre`, closed: at the budget or over it, block (`budget_exceeded`); from `warn_at`, flag (`budget_warning`). A tenant without a budget isn't checked.
+- `load_layers(path, store=...)` gives both layers one spend store. The store is passed in code, never named in the config.
+- The gateway's [HTTP service](layers/eap_gateway/reference/src/eap_gateway/service.py) answers a budget block with 429 `insufficient_quota`, no retry, and no amounts in the message. The reason's name is in `eap_contracts`, so the gateway doesn't depend on FinOps.
+- A [SQLite spend store](layers/eap_finops/reference/examples/sqlite_spend.py), shared by the copies of the service on one machine, as the worked example.
+- The demo and `serve` run both layers; the demo has a near-budget and an over-budget case and shows each request's cost.
+- Changes from the plan: the design's SQLite sketch read the total with an `await` while the write transaction was open, behind an `asyncio.Lock` that doesn't protect across threads. The example reads inside the transaction, uses a thread lock, and rolls back on error. The check records `spent`, `budget`, and `month`, without a share, which would need rounding.
+- Mutation pass: 15 of 16 caught; the one left (`not step.failed` in the service) can't change the result, since a failed step's reason is `layer_error`.
+- Limits: requests at the same time can still overshoot a little (no reservations); the in-memory store is per process; the 429 doesn't say when the budget resets (the 1st of the month, UTC).

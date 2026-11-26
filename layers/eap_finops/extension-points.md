@@ -1,6 +1,6 @@
 # FinOps: Extension Points
 
-> Planned: the interfaces below are the design for the code on Day 11. Nothing here runs yet.
+> The interfaces are built ([costs.py](reference/src/eap_finops/costs.py)), and so is the worked example below ([sqlite_spend.py](reference/examples/sqlite_spend.py)).
 
 ## What you can replace or add
 
@@ -26,7 +26,7 @@ class PriceCatalog(Protocol):
 
 ## Worked example: spend shared by every copy of the service
 
-With the in-memory store, each copy of the service counts on its own, so a tenant gets its budget once per copy. This store keeps the spend in a SQLite file that the copies on one machine share; the same shape works for PostgreSQL. The code will be in `reference/examples/`.
+With the in-memory store, each copy of the service counts on its own, so a tenant gets its budget once per copy. This store keeps the spend in a SQLite file that the copies on one machine share; the same shape works for PostgreSQL. The full code, with tests, is in [reference/examples/sqlite_spend.py](reference/examples/sqlite_spend.py).
 
 1. **Write the store**
 
@@ -35,29 +35,38 @@ With the in-memory store, each copy of the service counts on its own, so a tenan
        def __init__(self, path: str) -> None:
            self._db = sqlite3.connect(path, isolation_level=None, check_same_thread=False)
            self._db.execute(
-               "CREATE TABLE IF NOT EXISTS spend (tenant TEXT, month TEXT, amount TEXT,"
-               " PRIMARY KEY (tenant, month))"
+               "CREATE TABLE IF NOT EXISTS spend (tenant TEXT NOT NULL, month TEXT NOT NULL,"
+               " amount TEXT NOT NULL, PRIMARY KEY (tenant, month))"
            )
-           self._lock = asyncio.Lock()
+           self._lock = threading.Lock()  # one connection, used by one call at a time
 
        async def spent(self, tenant: str, month: str) -> Decimal:
+           with self._lock:
+               return self._read(tenant, month)
+
+       async def add(self, tenant: str, month: str, amount: Decimal) -> None:
+           with self._lock:
+               self._db.execute("BEGIN IMMEDIATE")  # other processes wait between read and write
+               try:
+                   total = self._read(tenant, month) + amount
+                   self._db.execute(
+                       "INSERT INTO spend VALUES (?, ?, ?)"
+                       " ON CONFLICT (tenant, month) DO UPDATE SET amount = excluded.amount",
+                       (tenant, month, str(total)),
+                   )
+               except BaseException:
+                   self._db.execute("ROLLBACK")
+                   raise
+               self._db.execute("COMMIT")
+
+       def _read(self, tenant: str, month: str) -> Decimal:
            row = self._db.execute(
                "SELECT amount FROM spend WHERE tenant = ? AND month = ?", (tenant, month)
            ).fetchone()
            return Decimal(row[0]) if row else Decimal(0)
-
-       async def add(self, tenant: str, month: str, amount: Decimal) -> None:
-           async with self._lock:  # one writer at a time in this process
-               self._db.execute("BEGIN IMMEDIATE")  # and across processes
-               total = await self.spent(tenant, month) + amount
-               self._db.execute(
-                   "INSERT INTO spend VALUES (?, ?, ?) ON CONFLICT DO UPDATE SET amount = ?",
-                   (tenant, month, str(total), str(total)),
-               )
-               self._db.execute("COMMIT")
    ```
 
-   Amounts are stored as text, so they stay exact decimals.
+   Amounts are stored as text, so they stay exact decimals. The read happens inside the write transaction, so no other copy can add in between. The calls are quick local file operations, so they run on the event loop; a store on the network should use an async driver.
 
 2. **Pass it to the layers.** The store is code, not config, so a config file can't point the layer somewhere else.
 
@@ -65,7 +74,7 @@ With the in-memory store, each copy of the service counts on its own, so a tenan
    budget_check, meter = load_layers("finops.yaml", store=SqliteSpend("spend.db"))
    ```
 
-3. **Test it** with two stores on the same file: spend added by one is seen by the other, and many additions at the same time add up exactly.
+3. **Test it** with two stores on the same file: spend added by one is seen by the other, and many additions at the same time add up exactly. [test_eap_finops_budget.py](reference/tests/test_eap_finops_budget.py) does both, with 400 additions from eight threads on four connections.
 
 ## Adding a price source
 
