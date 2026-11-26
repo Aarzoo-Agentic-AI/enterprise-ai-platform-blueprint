@@ -5,7 +5,7 @@ Adapters for model providers, behind one interface.
 | Folder | What it is | Needs a key |
 |---|---|---|
 | `mock/` | Offline mock, the default for the demo and tests | No |
-| `hosted/` | OpenAI and Groq today; Anthropic and Gemini are planned (Day 8D) | Yes |
+| `hosted/` | OpenAI, Groq, Anthropic, and Gemini | Yes |
 
 ## Mock
 
@@ -30,28 +30,52 @@ admit, gateway = load_gateway("gateway.yaml", providers)
 | Keys | The environment, such as a local `.env` (see [.env.example](../.env.example)). Never in YAML |
 | Models | [providers.yaml](hosted/examples/providers.yaml) |
 | Routes, zones, tenants | [gateway.yaml](hosted/examples/gateway.yaml), linked by the target names |
-| The vendor's address, and which key it gets | Fixed in code by `kind`, so a changed config file can't send keys or prompts elsewhere |
+| The vendor's address, the key it gets, and the adapter | Fixed in code by `kind`, so a changed config file can't send keys or prompts elsewhere |
+
+| `kind` | API | Key | Notes |
+|---|---|---|---|
+| `openai` | Chat Completions | `OPENAI_API_KEY`, as a bearer token | Sends `store: false` |
+| `groq` | Chat Completions, same adapter | `GROQ_API_KEY`, as a bearer token | |
+| `anthropic` | Messages, API version `2026-10-21` | `ANTHROPIC_API_KEY`, as a bearer token | System messages at the start become the `system` field; later ones stay in place |
+| `gemini` | `generateContent` | `GEMINI_API_KEY`, in the `x-goog-api-key` header | System messages at the start become `systemInstruction`; a later one is `invalid`. The model name may only have `a-z`, `0-9`, `.`, and `-`, because it is part of the address |
 
 **Errors.** Only the status of an error is used. Its text can repeat the prompt, so it isn't read.
 
 | What happens | Kind | Next target? |
 |---|---|---|
-| Can't connect, 5xx, 404 (such as a retired model), Groq's 498, a redirect, a broken reply, a stream without its end marker | `unavailable` | Yes |
-| 429, also when a quota or budget is used up | `rate_limited` | Yes |
+| Can't connect, 5xx (also Anthropic's 529, "overloaded"), 404 (such as a retired model), Groq's 498, a redirect, a broken reply, a stream that stops before its end | `unavailable` | Yes |
+| 429; 402, when credit or billing runs out | `rate_limited` | Yes |
 | 401, 403 | `auth` | Yes |
 | Other 4xx; an unknown reason for the end of a reply; an unknown error inside a stream | `invalid` | No |
-| The model or the vendor's filter refuses | `refused` | No |
+| The model or the vendor's filter refuses: OpenAI's refusal field or `content_filter`, Anthropic's `refusal`, Gemini's `blockReason` or a finish reason such as `SAFETY` | `refused` | No. The request ends as a block, which the HTTP service answers with 403 |
 
 Unknown reasons and errors inside a reply count as `invalid` because they may be a new kind of refusal, and a refusal must never move to another model.
 
+**Token counts in a stream.** If a stream is stopped early, the audit log keeps what was counted so far. FinOps must not read a missing count as free.
+
+| Vendor | When the counts come |
+|---|---|
+| OpenAI, Groq | At the end only |
+| Anthropic | Input at the start, output at the end. Cached input is added to the input count |
+| Gemini | With the pieces. Thinking tokens are added to the output count |
+
 **Good to know**
 - No retries and no redirects. The gateway decides what happens next.
-- A reply cut off by `max_output_tokens` has `finish_reason: "length"`. Reasoning models spend part of that limit before they answer, so if it is too low, the reply can be empty.
-- **Both vendors send the token counts at the end of a stream.** If it is stopped early, the audit log names the model but has no tokens. FinOps must not read that as free.
-- Prompts are sent as they are, so put Sanitization before the gateway. `store: false` (OpenAI) doesn't turn off the vendor's abuse logs. See "What vendors may keep" in [PLAN.md](../PLAN.md#model-providers).
+- A reply cut off by `max_output_tokens` has `finish_reason: "length"`. Models that think spend part of that limit before they answer, so if it is too low, the reply can be empty. The Anthropic models in the example always think.
+- A refusal can come after some text of a stream. The request then ends as `refused`, and the user may already have seen that text.
+- Some limits come back as a 400, which is `invalid`, so the gateway doesn't move on: a spend limit you set at Anthropic, and Gemini with billing turned off.
+- Prompts are sent as they are, so put Sanitization before the gateway. See "What vendors may keep" in [PLAN.md](../PLAN.md#model-providers).
 - Proxy settings in the environment are used. The connection to the vendor stays encrypted, unless the proxy's certificate is trusted on that machine.
 - With debug logging on, the HTTP library logs the vendor's address and reply headers, but no prompts, replies, or keys.
 - Call `aclose()` on each provider when the application stops.
 - Text only: no tools, images, or reasoning text.
 
-**Not tested against the real services.** The tests run offline against fake vendors; a check with real keys is planned (Day 8D). Vendor facts were checked on 2026-11-25.
+**Check against the real services.** It costs a little, on your own account:
+
+```bash
+uv run --env-file .env tasks.py live
+```
+
+It sends one short synthetic prompt to each provider in [providers.yaml](hosted/examples/providers.yaml) that has a key, once whole and once streamed, and prints only the result, the model, and the token counts. It never runs in the tests or in CI.
+
+**Not yet run against the real services.** The tests run offline against fake vendors. Gemini is the least certain: its documentation moved during the build, and the pages read didn't show how errors look inside a stream. Vendor facts were checked on 2026-11-25.

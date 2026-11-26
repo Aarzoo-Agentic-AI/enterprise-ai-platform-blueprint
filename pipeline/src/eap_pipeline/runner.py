@@ -23,7 +23,7 @@ from eap_contracts import (
 from eap_pipeline.call import as_stream
 from eap_pipeline.config import PipelineConfig
 from eap_pipeline.layers import blocked, logger, run_layer
-from eap_pipeline.state import PipelineResult, Run, elapsed_ms, finish
+from eap_pipeline.state import PipelineResult, Run, call_failed, elapsed_ms, finish
 from eap_pipeline.streaming import stream_reply
 
 
@@ -90,8 +90,7 @@ class Pipeline:
             if not isinstance(completion, Completion):
                 raise TypeError("call must return a Completion")
         except Exception as exc:
-            run.outcome = "error"
-            run.error = "model_timeout" if timer.expired() else "model_error"
+            run.outcome, run.error = call_failed(exc, timed_out=timer.expired())
             # The exception text may contain prompt content, so only its type is logged.
             logger.warning("%s: %s (%s)", self._call.name, run.error, type(exc).__name__)
             return False

@@ -28,6 +28,7 @@ from eap_provider_hosted.http import kind_of
 KEY = "test-key-not-real"
 EXAMPLES = Path(__file__).parents[1] / "examples"
 KEYS = {"OPENAI_API_KEY": KEY, "GROQ_API_KEY": "groq-" + KEY}
+ALL_KEYS = KEYS | {"ANTHROPIC_API_KEY": KEY, "GEMINI_API_KEY": KEY}
 PROMPT = [Message(role="system", content="Be brief."), Message(role="user", content="Secret 4711")]
 
 Handler = Callable[[httpx.Request], httpx.Response]
@@ -255,8 +256,8 @@ def test_a_reply_without_end(monkeypatch: pytest.MonkeyPatch) -> None:
 
 STATUSES = {
     "auth": [401, 403],
-    "rate_limited": [429],
-    "invalid": [400, 402, 408, 409, 413, 415, 422, 424, 451, 497, 499],
+    "rate_limited": [402, 429],
+    "invalid": [400, 408, 409, 413, 415, 422, 424, 451, 497, 499],
     "unavailable": [201, 204, 206, 301, 302, 307, 308, 404, 498, 500, 502, 503, 504, 529, 599],
 }
 CASES = [(status, kind) for kind, statuses in STATUSES.items() for status in statuses]
@@ -537,7 +538,7 @@ def test_closing_a_provider(tmp_path: Path) -> None:
 def example_gateway(answer: Handler) -> tuple[Gateway, FakeVendor]:
     vendor = FakeVendor(answer)
     transport = httpx.MockTransport(vendor.handle)
-    providers = load_providers(EXAMPLES / "providers.yaml", KEYS, transport)
+    providers = load_providers(EXAMPLES / "providers.yaml", ALL_KEYS, transport)
     return load_gateway(EXAMPLES / "gateway.yaml", providers)[1], vendor
 
 

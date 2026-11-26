@@ -8,11 +8,11 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 |---|---|
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
-| AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI and Groq adapters work offline; Anthropic and Gemini are planned |
+| AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails, FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** Day 8D, the Anthropic and Gemini adapters.
+**Next:** Day 9, the Guardrails design and datasets.
 
 ## Week 1: Foundation and first layer design
 
@@ -150,3 +150,13 @@ Turns the Day 7 design into working code.
 - Changes from the plan: current OpenAI models instead of placeholders, and larger output limits, because reasoning uses part of them.
 - Limits: not tested against the real services yet (8D); no token counts for a stream that is stopped early; text only.
 - Fix in the gateway: a real key pasted into `keys.yaml` by mistake no longer appears in the startup error ([keys.py](layers/eap_gateway/reference/src/eap_gateway/keys.py)).
+
+**8D: Anthropic and Gemini** ([providers/hosted/](providers/hosted/))
+- [Anthropic](providers/hosted/src/eap_provider_hosted/anthropic.py): the Messages API, whole and streamed. A refusal comes as a normal reply, also partway through a stream, and ends the request as `refused`. Thinking isn't part of the reply.
+- [Gemini](providers/hosted/src/eap_provider_hosted/gemini.py): `generateContent`. Blocked prompts and replies are `refused`. The model name can't change the address, and the key goes in a header, never in the address.
+- `load_providers` picks the adapter by `kind`. 402 (credit or billing used up) now moves to the next target, as 429 does.
+- A [live check](providers/hosted/examples/live.py): `uv run --env-file .env tasks.py live` sends one synthetic prompt to each provider that has a key, and prints no prompt, reply, or key.
+- [Example config](providers/hosted/examples/) with six models on three routes.
+- Changes from the plan: Anthropic keeps inputs and outputs for up to 30 days by default, not none, so the data table in PLAN.md is corrected. The API key goes in `Authorization`, which the HTTP library hides in its own output. Larger output limits for the Anthropic models, because they always think. Gemini is the last target of `chat-light`, because it is the least certain.
+- Limits: not yet run against the real services; Gemini's errors inside a stream are a guess; some limits come back as a 400 and don't move on.
+- Fix in the pipeline: a refusal ends the request as `blocked` (`model_refused`), so the client gets the block message and a 403, not "try again later" and a 502. Outages stay `error`.

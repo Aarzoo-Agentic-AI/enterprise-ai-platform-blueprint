@@ -427,6 +427,29 @@ def test_no_model_answered(stream: bool, failure: Exception) -> None:
     assert "unavailable right now" in response.json()["error"]["message"]
 
 
+@pytest.mark.parametrize("stream", [False, True])
+def test_a_refusal_is_answered_like_a_block(stream: bool) -> None:
+    probe = Probe()
+    response = ask(make_app(Scripted(ProviderError("refused")), probe), stream=stream)
+    assert error(response) == (403, "blocked", None)
+    assert "usage policy" in response.json()["error"]["message"]
+    assert "try again" not in response.text
+    assert response.headers["x-should-retry"] == "false"
+    assert (probe.last.outcome, probe.last.metadata["pipeline"]["error"]) == (
+        "blocked",
+        "model_refused",
+    )
+
+
+def test_a_refusal_after_the_first_text_is_marked_in_the_stream() -> None:
+    provider = Scripted("Fine so far. ", ProviderError("refused"))
+    parts = events(ask(make_app(provider), stream=True))
+    assert parts[-1] == "[DONE]"
+    text = streamed_text(parts[:-1])
+    assert text.startswith("Fine so far. \n\n") and text.endswith("usage policy.")
+    assert parts[-2]["choices"][0]["finish_reason"] == "content_filter"
+
+
 # Streams
 
 

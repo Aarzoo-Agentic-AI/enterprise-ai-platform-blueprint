@@ -322,7 +322,7 @@ pipeline:
 
 ### Model providers
 
-Five providers: the mock, and four hosted ones in one package, `providers/hosted/`. The hosted package uses `httpx` only (ADR-0003), without vendor SDKs, so there are no hidden retries. Facts about vendors were checked on 2026-11-24 and are checked again when the adapters are built (OpenAI and Groq: 2026-11-25).
+Five providers: the mock, and four hosted ones in one package, `providers/hosted/`. The hosted package uses `httpx` only (ADR-0003), without vendor SDKs, so there are no hidden retries. Facts about vendors were checked on 2026-11-24, and again on 2026-11-25, when the adapters were built.
 
 | Provider | API | Why |
 |---|---|---|
@@ -350,12 +350,12 @@ providers/hosted/src/eap_provider_hosted/
 
    ```yaml
    providers:
-     groq-light:         { kind: groq,      model: openai/gpt-oss-20b, max_output_tokens: 2048 }
-     gemini-light:       { kind: gemini,    model: <model id>,         max_output_tokens: 1024 }
-     openai-light:       { kind: openai,    model: gpt-6-luna,         max_output_tokens: 2048 }
-     openai-standard:    { kind: openai,    model: gpt-6.2-sol,        max_output_tokens: 4096 }
-     anthropic-standard: { kind: anthropic, model: claude-sonnet-5-5,  max_output_tokens: 2048 }
-     anthropic-frontier: { kind: anthropic, model: claude-opus-5-5,    max_output_tokens: 4096 }
+     groq-light:         { kind: groq,      model: openai/gpt-oss-20b,    max_output_tokens: 2048 }
+     gemini-light:       { kind: gemini,    model: gemini-3.5-flash-lite, max_output_tokens: 2048 }
+     openai-light:       { kind: openai,    model: gpt-6-luna,            max_output_tokens: 2048 }
+     openai-standard:    { kind: openai,    model: gpt-6.2-sol,           max_output_tokens: 4096 }
+     anthropic-standard: { kind: anthropic, model: claude-sonnet-5-5,     max_output_tokens: 4096 }
+     anthropic-frontier: { kind: anthropic, model: claude-opus-5-5,       max_output_tokens: 8192 }
    ```
 
 3. **Routes, zones, and tenants** in `gateway.yaml`, in the same format as today. The same names link the two files, and the gateway checks them at startup:
@@ -375,7 +375,7 @@ providers/hosted/src/eap_provider_hosted/
 - **`kind` fixes the address and the name of the key in code,** so a config change can't send keys or prompts to another address. A missing or empty key is a startup error.
 - **The mock is passed in by code,** so the hosted package doesn't depend on it. Other providers can be added the same way.
 - **Model IDs are only in config.** The code has no default model.
-- **Errors:** can't connect, 5xx, 529, 404 (such as a retired model), and Groq's 498 → `unavailable`; 429 → `rate_limited`; 401 and 403 → `auth`; other 4xx → `invalid`. An unknown reason for the end of a reply, or an unknown error inside a stream, is `invalid`, too: it may be a refusal.
+- **Errors:** can't connect, 5xx, 529, 404 (such as a retired model), and Groq's 498 → `unavailable`; 402 (credit or billing used up) and 429 → `rate_limited`; 401 and 403 → `auth`; other 4xx → `invalid`. An unknown reason for the end of a reply, or an unknown error inside a stream, is `invalid`, too: it may be a refusal.
 - **Refusals aren't always errors.** Anthropic sends them as HTTP 200, and Gemini as a block reason, so adapters look inside the reply. A refusal never falls back, although Anthropic suggests retrying on another model.
 - **A refusal partway through a stream** ends the request as an error. The user may already have seen some text.
 - **One zone per vendor agreement.** Targets of one route must be acceptable for the same data.
@@ -387,8 +387,8 @@ providers/hosted/src/eap_provider_hosted/
 |---|---|---|
 | OpenAI | Abuse monitoring logs, up to 30 days, also with `store: false`; prompt caches, up to 24 hours | Zero retention needs approval |
 | Groq | Nothing, except reliability and abuse logs, up to 30 days | Every customer can turn on zero retention |
-| Anthropic | No conversation content, except for models that require 30 days, such as Fable 5.2 | Check the model before adding it |
-| Gemini | Depends on the tier | **Paid tier only.** On the free tier, Google may use prompts to improve its products, and people may review them |
+| Anthropic | Inputs and outputs, deleted within 30 days; flagged content up to 2 years | Zero retention needs an agreement. Some models, such as Fable 5.2, need 30-day retention and refuse requests without it |
+| Gemini | Paid tier: logs for a limited time, only to find misuse; not used to improve products | **Paid tier only.** On the free tier, Google uses prompts to improve its products, and people may read them |
 
 **Tests** run offline against fake servers. A separate, optional `uv run --env-file .env tasks.py live` sends one synthetic prompt to each provider that has a key.
 

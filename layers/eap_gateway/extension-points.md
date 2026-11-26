@@ -6,7 +6,7 @@
 
 | Extension point | Interface | Default in this repo | Examples of what to plug in |
 |---|---|---|---|
-| **Provider** | `Provider`, `StreamingProvider` in `eap_contracts` | Mock provider; OpenAI and Groq, optional | OpenAI-compatible server, cloud model service, self-hosted model, a gateway product |
+| **Provider** | `Provider`, `StreamingProvider` in `eap_contracts` | Mock provider; OpenAI, Groq, Anthropic, and Gemini, optional | OpenAI-compatible server, cloud model service, self-hosted model, a gateway product |
 | **Router** | `Router.order(context, targets)` | The order in the config | Long prompts to a larger model, weights, cheapest first |
 | **Limiter** | `Limiter.allow(key)` | In memory | Redis, or the limits of an API management product |
 | **Key store** | `KeyStore.find(key_hash)` | A file of hashes | Identity & Access, a secrets manager |
@@ -73,7 +73,7 @@ The code is in [reference/examples/](reference/examples/).
 
 ## Adding a provider
 
-A complete example is the [hosted provider](../../providers/hosted/) for OpenAI and Groq.
+Complete examples are the [hosted providers](../../providers/hosted/): one adapter for OpenAI and Groq, and one each for Anthropic and Gemini.
 
 1. Put it in `providers/<name>/`, depending only on `eap_contracts` and its HTTP client.
 2. Read the key from the environment when it is created. Never accept it in the config, and never print it.

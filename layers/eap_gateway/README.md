@@ -98,6 +98,6 @@ Run `app` with any ASGI server, behind a TLS proxy. Make a key with `python -m e
 
 ## Status and roadmap
 
-- **Now:** routes and ordered fallback, whole and streamed replies, the admission check with an in-memory limit, and the router plug-in work in the pipeline. The HTTP service works with API keys, and the added time is measured. OpenAI and Groq are optional [hosted providers](../../providers/README.md#hosted), tested offline.
-- **Next, for v0.1:** Anthropic and Gemini, and a check against the real services.
+- **Now:** routes and ordered fallback, whole and streamed replies, the admission check with an in-memory limit, and the router plug-in work in the pipeline. The HTTP service works with API keys, and the added time is measured. OpenAI, Groq, Anthropic, and Gemini are optional [hosted providers](../../providers/README.md#hosted), tested offline, with a check against the real services that you run with your own keys.
+- **Next, for v0.1:** run that check once before launch.
 - **Later:** circuit breaker, weighted and cost-aware routing (with FinOps), shared limits across instances.

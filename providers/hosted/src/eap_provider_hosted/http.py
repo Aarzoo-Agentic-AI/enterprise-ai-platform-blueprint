@@ -9,9 +9,11 @@ from __future__ import annotations
 import json
 from collections.abc import AsyncGenerator, Mapping
 from contextlib import aclosing, asynccontextmanager
+from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
+from pydantic import BaseModel, ValidationError
 
 from eap_contracts import ProviderError, ProviderErrorKind
 
@@ -19,6 +21,15 @@ MAX_REPLY_BYTES = 10_000_000
 MAX_EVENT_BYTES = 1_000_000
 # The gateway and the pipeline have the real limits. These only end a call nobody limits.
 TIMEOUT = httpx.Timeout(300, connect=10, pool=10)
+
+
+@dataclass(frozen=True)
+class Vendor:
+    base_url: str
+    key_name: str
+    """The environment variable with the key."""
+    options: Mapping[str, Any] = field(default_factory=dict)
+    """Sent with every request."""
 
 
 def check_key(key: str, name: str) -> str:
@@ -29,14 +40,24 @@ def check_key(key: str, name: str) -> str:
 
 
 def kind_of(status: int) -> ProviderErrorKind:
-    """404 is `unavailable`: usually a retired model. 498 is Groq's "no capacity"."""
+    """404 is `unavailable`: usually a retired model. 498 is Groq's "no capacity".
+
+    402 is a used-up credit or a billing problem, so another vendor can still answer.
+    """
     if status in (401, 403):
         return "auth"
-    if status == 429:
+    if status in (402, 429):
         return "rate_limited"
     if 400 <= status < 500 and status not in (404, 498):
         return "invalid"
     return "unavailable"
+
+
+def parse[M: BaseModel](model: type[M], data: bytes) -> M:
+    try:
+        return model.model_validate_json(data)
+    except ValidationError:  # its text repeats the reply
+        raise ProviderError("unavailable") from None
 
 
 class VendorHttp:

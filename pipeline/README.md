@@ -24,7 +24,7 @@ An illustration with synthetic data: a bank puts the pipeline between its suppor
 | 1. Budget check | Is the support team within its AI budget? Yes | No surprise bills | Planned |
 | 2. Sanitization | The model will see `I'm <PERSON_1>, <EMAIL_1>. Why was I charged $40?` | Detected personal data isn't sent to the AI vendor | **Built** (regex: fixed formats and listed names) |
 | 3. Input guardrails | Is it an attack? No | Stops tricks like "ignore your instructions" | Stand-in (one phrase) |
-| 4. AI Gateway | Sends it to a model, or to a backup if that one is down | Not tied to one vendor | **Built** (with mock models) |
+| 4. AI Gateway | Sends it to a model, or to a backup if that one is down | Not tied to one vendor | **Built** (with mock models, or four optional hosted vendors) |
 | 5. Output guardrails | Is the reply safe? Yes | No harmful replies | Stand-in (one word) |
 | 6. Detokenize | Puts the real values back into the reply | The customer sees a normal answer | **Built** |
 | 7. Cost and audit | Records tokens, cost, and decisions, never the conversation | Evidence for auditors | Audit works; cost is planned |

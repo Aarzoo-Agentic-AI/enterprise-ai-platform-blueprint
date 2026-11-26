@@ -192,7 +192,7 @@ A small FastAPI service that looks like the OpenAI Chat Completions API, so exis
 | Body too slow | 408 | `request_timeout` |
 | Blocked: route not allowed | 404 | `model_not_found` |
 | Blocked: over the limit | 429 | `rate_limited` |
-| Blocked by another layer | 403 (`on_block`) | `blocked` |
+| Blocked by another layer, or refused by the model | 403 (`on_block`) | `blocked` |
 | No target answered | 502 (`on_error`) | `model_unavailable` |
 | A failure in the service itself, such as the key store | 500 | `internal_error` |
 
@@ -288,6 +288,7 @@ Refusals need care in all three. A provider that refuses with a normal reply loo
 | The router fails, or chooses a target outside the route | `error`: `model_error` |
 | The limiter fails | Block by default (`layer_error`). With a shared limiter, failing open is a reasonable choice for availability, but access checks must stay closed |
 | Every target fails | `error`: `model_error`, or `model_timeout` if the pipeline's limit ends first |
+| A target refuses | Block (`model_refused`), with no fallback. The client gets the same answer as for a block by a layer, also partway through a stream |
 | A stream breaks after its first text | `error`; the text already sent stays |
 | The service gets a request while shutting down | Finish running requests, refuse new ones |
 

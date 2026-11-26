@@ -1,9 +1,12 @@
 # Hosted models. Keys come from the environment (see .env.example), never from this file.
 # Checked on 2026-11-25: models get retired, so look at the vendor's list before you use these.
 #
-# max_output_tokens includes the tokens a reasoning model uses before it answers. If it is too
-# low, the reply is cut off or empty (finish_reason: length).
+# max_output_tokens includes the tokens a model uses to think before it answers. If it is too
+# low, the reply is cut off or empty (finish_reason: length). The Anthropic models always think.
 providers:
-  groq-light:      { kind: groq,   model: openai/gpt-oss-20b, max_output_tokens: 2048 }
-  openai-light:    { kind: openai, model: gpt-6-luna,         max_output_tokens: 2048 }
-  openai-standard: { kind: openai, model: gpt-6.2-sol,        max_output_tokens: 4096 }
+  groq-light:         { kind: groq,      model: openai/gpt-oss-20b,    max_output_tokens: 2048 }
+  gemini-light:       { kind: gemini,    model: gemini-3.5-flash-lite, max_output_tokens: 2048 }
+  openai-light:       { kind: openai,    model: gpt-6-luna,            max_output_tokens: 2048 }
+  openai-standard:    { kind: openai,    model: gpt-6.2-sol,           max_output_tokens: 4096 }
+  anthropic-standard: { kind: anthropic, model: claude-sonnet-5-5,     max_output_tokens: 4096 }
+  anthropic-frontier: { kind: anthropic, model: claude-opus-5-5,       max_output_tokens: 8192 }

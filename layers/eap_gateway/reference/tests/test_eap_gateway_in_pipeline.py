@@ -81,17 +81,24 @@ def test_an_outage_is_invisible_to_the_user_and_visible_in_the_audit_log(tmp_pat
     assert audit(tmp_path)["model"] == expected
 
 
-@pytest.mark.parametrize(
-    ("primary", "backup"), [("error", "error"), ("refused", "normal"), ("error", "refused")]
-)
-def test_without_an_answer_the_request_ends_as_an_error(
-    tmp_path: Path, primary: Scenario, backup: Scenario
-) -> None:
-    pipe = pipeline(tmp_path, primary, backup)
+def test_without_an_answer_the_request_ends_as_an_error(tmp_path: Path) -> None:
+    pipe = pipeline(tmp_path, "error", "error")
     result = run(pipe)
     assert (result.outcome, result.error, result.status) == ("error", "model_error", 502)
     text, streamed = stream(pipe)
     assert (text, streamed.error) == (result.reply, "model_error")
+
+
+@pytest.mark.parametrize(("primary", "backup"), [("refused", "normal"), ("error", "refused")])
+def test_a_refusal_ends_the_request_as_a_block(
+    tmp_path: Path, primary: Scenario, backup: Scenario
+) -> None:
+    pipe = pipeline(tmp_path, primary, backup)
+    result = run(pipe)
+    assert (result.outcome, result.error, result.status) == ("blocked", "model_refused", 403)
+    assert (audit(tmp_path)["outcome"], audit(tmp_path)["error"]) == ("blocked", "model_refused")
+    text, streamed = stream(pipe)
+    assert (text, streamed.outcome, streamed.error) == (result.reply, "blocked", "model_refused")
 
 
 def test_admission_blocks_before_the_model(tmp_path: Path) -> None:

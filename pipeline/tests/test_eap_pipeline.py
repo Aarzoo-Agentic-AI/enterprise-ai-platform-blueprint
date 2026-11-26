@@ -213,6 +213,14 @@ def test_model_error_skips_post_but_not_finally() -> None:
     assert (post.runs, last.runs, last.seen_outcome) == (0, 1, "error")
 
 
+def test_a_refusal_is_a_block_by_the_model() -> None:
+    post, last = FakeLayer("post", "post"), FakeLayer("f", "finally")
+    result = run(post, last, text="[mock:refused]")
+    assert (result.outcome, result.status, result.error) == ("blocked", 403, "model_refused")
+    assert "try again" not in result.reply
+    assert (post.runs, last.runs, last.seen_outcome) == (0, 1, "blocked")
+
+
 def test_model_timeout() -> None:
     call = DirectCall(MockProvider(delay_ms=5000))
     assert run(call=call, call_timeout_ms=20).error == "model_timeout"

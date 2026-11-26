@@ -15,6 +15,7 @@ from eap_contracts import (
     Layer,
     Message,
     ModelCall,
+    ProviderError,
     Stage,
     StreamChunk,
     Usage,
@@ -337,6 +338,13 @@ def test_model_error_partway() -> None:
     assert pieces[-1].endswith("Please try again later.")
     assert (result.outcome, result.status, result.error) == ("error", 502, "model_error")
     assert last.seen_outcome == "error"
+
+
+def test_a_refusal_partway_is_a_block() -> None:
+    call = ScriptedCall("partial ", ProviderError("refused"))
+    pieces, result = stream(StreamLayer(hold=3), call=call)
+    assert pieces[-1].endswith(result.reply) and "try again" not in pieces[-1]
+    assert (result.outcome, result.status, result.error) == ("blocked", 403, "model_refused")
 
 
 def test_model_error_before_the_first_piece() -> None:

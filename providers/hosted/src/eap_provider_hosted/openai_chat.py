@@ -2,13 +2,12 @@
 
 from __future__ import annotations
 
-from collections.abc import AsyncGenerator, Mapping, Sequence
+from collections.abc import AsyncGenerator, Sequence
 from contextlib import aclosing
-from dataclasses import dataclass, field
 from typing import Any
 
 import httpx
-from pydantic import BaseModel, Field, ValidationError
+from pydantic import BaseModel, Field
 
 from eap_contracts import (
     Completion,
@@ -19,7 +18,7 @@ from eap_contracts import (
     StreamChunk,
     Usage,
 )
-from eap_provider_hosted.http import VendorHttp, check_key
+from eap_provider_hosted.http import Vendor, VendorHttp, check_key, parse
 
 _PATH = "/chat/completions"
 _DONE = b"[DONE]"
@@ -33,15 +32,6 @@ _STREAM_ERRORS: dict[str, ProviderErrorKind] = {
     "rate_limit_error": "rate_limited",
     "insufficient_quota": "rate_limited",
 }
-
-
-@dataclass(frozen=True)
-class Vendor:
-    base_url: str
-    key_name: str
-    """The environment variable with the key."""
-    options: Mapping[str, Any] = field(default_factory=dict)
-    """Sent with every request."""
 
 
 OPENAI = Vendor("https://api.openai.com/v1", "OPENAI_API_KEY", {"store": False})
@@ -106,7 +96,7 @@ class OpenAIChatProvider:
 
     async def complete(self, messages: Sequence[Message]) -> Completion:
         data = await self._http.post(_PATH, self._body(messages))
-        reply = _parse(_Reply, data)
+        reply = parse(_Reply, data)
         choice = reply.choices[0]
         finish_reason = _finish(choice.finish_reason, choice.message)
         return Completion(
@@ -128,7 +118,7 @@ class OpenAIChatProvider:
                         break
                     yield StreamChunk(finish_reason=finish_reason)
                     return
-                chunk = _parse(_Chunk, data)
+                chunk = parse(_Chunk, data)
                 _check(chunk)
                 for choice in chunk.choices:
                     if choice.finish_reason is not None or choice.delta.refusal:
@@ -157,13 +147,6 @@ class OpenAIChatProvider:
             provider=self.name,
             model=self.model,
         )
-
-
-def _parse[M: BaseModel](model: type[M], data: bytes) -> M:
-    try:
-        return model.model_validate_json(data)
-    except ValidationError:  # its text repeats the reply
-        raise ProviderError("unavailable") from None
 
 
 def _finish(reason: str | None, text: _Text) -> FinishReason:

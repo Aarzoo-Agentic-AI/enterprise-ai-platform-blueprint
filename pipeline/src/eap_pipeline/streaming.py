@@ -19,7 +19,7 @@ from eap_contracts import (
     strongest,
 )
 from eap_pipeline.layers import adopt, blocked, failure, logger
-from eap_pipeline.state import Run, elapsed_ms, finish
+from eap_pipeline.state import Run, call_failed, elapsed_ms, finish
 
 _CLOSE_TIMEOUT_S = 1.0
 
@@ -130,8 +130,7 @@ class _ModelReader:
             if chunk is not None and not isinstance(chunk, StreamChunk):
                 raise TypeError("stream must yield StreamChunk")
         except Exception as exc:
-            run.outcome = "error"
-            run.error = "model_timeout" if timer.expired() else "model_error"
+            run.outcome, run.error = call_failed(exc, timed_out=timer.expired())
             # The exception text may contain prompt content, so only its type is logged.
             logger.warning("%s: %s (%s)", self._name, run.error, type(exc).__name__)
             raise _Stopped from None

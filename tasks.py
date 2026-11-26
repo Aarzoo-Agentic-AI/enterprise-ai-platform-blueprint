@@ -15,6 +15,8 @@ TASKS: dict[str, list[list[str]]] = {
     "ask": [["python", "pipeline/examples/ask.py"]],
     "test": [["pytest"]],
     "bench": [["python", "benchmarks/run.py"]],
+    # Sends prompts to the hosted providers that have a key: never part of the tests or CI.
+    "live": [["python", "providers/hosted/examples/live.py"]],
     "lint": [["ruff", "check", "."], ["ruff", "format", "--check", "."], ["mypy", "."]],
     "links": [["python", "scripts/check_links.py"]],
 }

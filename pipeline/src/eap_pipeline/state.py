@@ -8,9 +8,9 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Any, Literal
 
-from eap_contracts import Context, Outcome, Usage
+from eap_contracts import Context, Outcome, ProviderError, Usage
 
-RunError = Literal["model_error", "model_timeout", "no_response", "cancelled"]
+RunError = Literal["model_error", "model_timeout", "model_refused", "no_response", "cancelled"]
 
 
 @dataclass(frozen=True)
@@ -61,6 +61,16 @@ class Run:
             self.outcome, self.error = "error", "no_response"
         else:
             self.outcome, self.reply = "allowed", self.context.response.content
+
+
+def call_failed(error: Exception, *, timed_out: bool) -> tuple[Outcome, RunError]:
+    """How a failed model call ends the request. A refusal is a block by the model's own
+    rules, not an outage: the client gets the block message, and no alert counts it."""
+    if timed_out:
+        return "error", "model_timeout"
+    if isinstance(error, ProviderError) and error.kind == "refused":
+        return "blocked", "model_refused"
+    return "error", "model_error"
 
 
 async def finish(work: Coroutine[Any, Any, None]) -> None:
