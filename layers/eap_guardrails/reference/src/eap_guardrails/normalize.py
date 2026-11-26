@@ -30,6 +30,13 @@ _LATIN = re.compile(r"[a-zA-Z]")
 _OTHER_SCRIPT = re.compile("[\u0370-\u03ff\u0400-\u04ff]")
 
 
+def fold(text: str) -> str:
+    """Compatibility forms, no invisible characters, and lower case: for text such as links,
+    where look-alike letters and digits must stay as they are."""
+    text = unicodedata.normalize("NFKC", text)
+    return "".join(ch for ch in text if unicodedata.category(ch) != "Cf").casefold()
+
+
 def normalize(text: str) -> str:
     """Compatibility forms, no invisible characters, look-alike letters made Latin, spaced
     letters joined, lower case, leetspeak undone in words that mix letters and digits (1 is

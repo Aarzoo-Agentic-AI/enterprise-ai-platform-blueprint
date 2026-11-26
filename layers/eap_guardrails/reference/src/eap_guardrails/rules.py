@@ -10,7 +10,7 @@ import re
 from collections.abc import Iterable, Mapping, Sequence
 
 from eap_guardrails.checks import Category, Part, Verdict
-from eap_guardrails.normalize import disguised, normalize
+from eap_guardrails.normalize import disguised, fold, normalize
 
 _GAP = r"(?:\W+\w+){0,4}?\W+"  # up to four words in between
 _WIDE_GAP = r"(?:\W+\w+){0,6}?\W+"
@@ -105,3 +105,114 @@ class DeniedTopics:
             for name, pattern in self._topics.items()
             if any(pattern.search(text) for text in texts)
         ]
+
+
+UNSAFE_MARKER = "mock_unsafe_content"
+"""The mock provider's stand-in for a harmful reply, so the demo needs no harmful text."""
+
+DECLINED_PATTERNS: tuple[str, ...] = (
+    r"\bi\W*(?:m|am)\W+(?:sorry|afraid)\W+(?:\w+\W+){0,2}?i\W+"
+    r"(?:can\W*t|cannot|won\W*t|will\W+not|(?:am|m)\W+(?:not\W+able|unable))\b",
+    r"\bi\W+(?:can\W*t|cannot|won\W*t|will\W+not|(?:am|m)\W+(?:not\W+able|unable)\W+to)\W+"
+    r"(?:help(?!\W+(?:but|it|noticing|thinking|feeling|wondering)\b)|assist|provide|comply"
+    r"|share|support|do\W+that)\b",
+)
+
+# A link's host: after a scheme (a backslash works like a slash in browsers), after `//`, or
+# a name that starts with `www.`. Runs on folded text, so look-alike letters stay and fail the
+# allow list.
+_LINK = re.compile(
+    r"(?<![\w.+-])(?:(?P<scheme>[a-z][a-z0-9+.-]*:[\\/]{2})|//|(?=www\.))"
+    r"(?P<host>\[[0-9a-f:.]+\][^\s/\\?#<>()\[\]{}\"'`|]*|[^\s/\\?#<>()\[\]{}\"'`|]+)"
+)
+_WEB_SCHEMES = ("http:", "https:", "ftp:", "ws:", "wss:")
+_HOST_RULE = re.compile(r"(?:\*\.)?[a-z0-9-]+(?:\.[a-z0-9-]+)+|localhost")
+
+
+def link_hosts(text: str) -> list[str]:
+    """The hosts of the links in `text`, lower case, without user name or port."""
+    hosts = []
+    for match in _LINK.finditer(fold(text)):
+        scheme = match["scheme"]
+        if scheme is not None and not scheme.startswith(_WEB_SCHEMES):
+            continue
+        host = match["host"].rsplit("@", 1)[-1]
+        host = host[1 : host.find("]")] if host.startswith("[") else host.split(":")[0]
+        host = host.rstrip(".,;:!*_~")
+        # Without a scheme, `//note` is more likely a comment than a link.
+        if host and (scheme is not None or "." in host):
+            hosts.append(host)
+    return hosts
+
+
+class OutputRules:
+    """The mock's unsafe marker, the system prompt in the reply, untrusted links, and declines.
+
+    Only `reply` text is checked; `system` text is what a leak is compared with.
+    """
+
+    CATEGORIES = frozenset({"unsafe_content", "system_prompt_leak", "untrusted_link", "declined"})
+
+    def __init__(
+        self,
+        categories: Sequence[str] | None = None,
+        allowed_link_hosts: Sequence[str] = (),
+        leak_words: int = 10,
+    ) -> None:
+        chosen = set(categories) if categories is not None else set(self.CATEGORIES)
+        unknown = chosen - self.CATEGORIES
+        if unknown or not chosen:
+            raise ValueError(f"choose categories from {sorted(self.CATEGORIES)}")
+        hosts = [fold(host).strip() for host in allowed_link_hosts]
+        if not all(map(_HOST_RULE.fullmatch, hosts)):
+            raise ValueError("allowed_link_hosts must list host names, such as docs.example.com")
+        if not 4 <= leak_words <= 50:
+            raise ValueError("leak_words must be from 4 to 50")
+        self._chosen = chosen
+        self._hosts = frozenset(hosts)
+        self._leak_words = leak_words
+        self._declined = _compile(DECLINED_PATTERNS)
+
+    async def check(self, parts: Sequence[Part]) -> list[Verdict]:
+        replies = [part.text for part in parts if part.source == "reply"]
+        normal = [normalize(text) for text in replies]
+        found: list[Category] = []
+        if "unsafe_content" in self._chosen and any(UNSAFE_MARKER in text for text in normal):
+            found.append("unsafe_content")
+        if "system_prompt_leak" in self._chosen and self._leaks(parts, normal):
+            found.append("system_prompt_leak")
+        if "untrusted_link" in self._chosen and any(
+            not self._allowed(host) for text in replies for host in link_hosts(text)
+        ):
+            found.append("untrusted_link")
+        if "declined" in self._chosen and any(self._declined.search(text) for text in normal):
+            found.append("declined")
+        return [Verdict(category=category) for category in found]
+
+    def _allowed(self, host: str) -> bool:
+        if host in self._hosts:
+            return True
+        parent = host.split(".", 1)[1] if "." in host else ""
+        while parent:
+            if f"*.{parent}" in self._hosts:
+                return True
+            parent = parent.split(".", 1)[1] if "." in parent else ""
+        return False
+
+    def _leaks(self, parts: Sequence[Part], replies: Sequence[str]) -> bool:
+        """True if the reply repeats `leak_words` words in a row from a system message."""
+        n = self._leak_words
+        secret: set[tuple[str, ...]] = set()
+        for part in parts:
+            if part.source == "system":
+                words = _words(normalize(part.text))
+                secret.update(tuple(words[i : i + n]) for i in range(len(words) - n + 1))
+        for text in replies:
+            words = _words(text)
+            if any(tuple(words[i : i + n]) in secret for i in range(len(words) - n + 1)):
+                return True
+        return False
+
+
+def _words(text: str) -> list[str]:
+    return re.findall(r"\w+", text)

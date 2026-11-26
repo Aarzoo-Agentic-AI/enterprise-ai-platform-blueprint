@@ -109,11 +109,19 @@ guardrails:
     window_chars: 400               # streams: held back, checked, then released
     checks:
       - type: rules
-        categories: [unsafe_content, system_prompt_leak, untrusted_link]
-        allowed_link_hosts: [docs.example.com]
-      - type: schema                # only when the application asks for JSON
-        when: metadata.guardrails.schema
+        categories: [unsafe_content, system_prompt_leak, untrusted_link, declined]
+        allowed_link_hosts: [docs.example.com, "*.example.org"]
+        leak_words: 10              # this many words in a row from a system message
+    schemas:                        # checked when a request names one
+      ticket:
+        type: object
+        required: [title, priority]
+        properties:
+          title: {type: string}
+          priority: {enum: [low, normal, high]}
 ```
+
+**JSON schemas are named in the config; a request picks one** in `metadata["guardrails"]["schema"]`. The application's server sets it, as it marks documents. A name the config doesn't have is an error, so it fails closed. Only part of JSON Schema is checked: `type`, `properties`, `required`, `additionalProperties` (true or false), `items`, and `enum`. A schema with any other keyword is refused at startup, so a rule can't be ignored without anyone noticing. The whole reply must be the JSON, optionally in one ```` ```json ```` fence.
 
 To add a classifier or a cloud service, add a check with its own timeout and zone:
 
@@ -211,15 +219,17 @@ Rules run on a copy of the text that is made harder to disguise: Unicode compati
 
 Output checks implement `StreamingLayer` ([ADR-0004](../../adr/0004-streaming.md)).
 
-**Check, then release.** The layer holds back up to `window_chars` of text. When the window is full, or the stream ends, it checks the window together with the end of the window before it, so a phrase split across chunks or windows is still caught. Only checked text is passed on. So no unchecked text reaches the user, and the cost is a delay of about one window.
+**Check, then release.** The layer holds text back until it has two windows of `window_chars`. It checks all of it, after the end of the text released before, and releases all but the last window. The last window stays held until the text after it is checked too. So a phrase of up to `window_chars` that starts in released text was always checked whole, even when it was split across chunks. Only checked text is passed on; at the end of the stream, the rest is checked and released.
 
-| `window_chars` | Delay before the user sees text | Checks per 4,000-character reply |
-|---|---|---|
-| 100 | Short | About 40 |
-| 400 (default) | About a sentence or two | About 10 |
-| 2,000 | Feels like waiting | About 2 |
+| `window_chars` | First text after | Then released | Checks per 4,000-character reply |
+|---|---|---|---|
+| 100 | 200 characters | About 100 at a time | About 40 |
+| 400 (default) | 800 characters: a short paragraph | About 400 at a time | About 10 |
+| 2,000 | 4,000 characters: most replies arrive whole | About 2,000 at a time | About 2 |
 
-**Some checks need the whole reply.** `schema` and `system_prompt_leak` on long system prompts work on the full text. With them, the layer buffers the whole reply and streaming stops for that request; put such checks only where they are needed.
+Each check reads up to three windows: the end of the released text, and the two held. The phrase limit matters for custom checks: one that needs a longer span sees it only if `window_chars` is at least that long. For `system_prompt_leak`, `leak_words` words in a row must fit in one window.
+
+**A JSON schema needs the whole reply.** When a request names a schema, the layer holds back the whole reply and checks it at the end, so that request doesn't stream. Ask for a schema only where the application parses the reply.
 
 **A block partway through** ends the stream with the policy message and `finish_reason: content_filter`. Text released before it stays with the user, but it was checked. A refusal by the model partway through ends the same way, since the gateway fix on Day 8.
 
@@ -231,7 +241,7 @@ Output checks implement `StreamingLayer` ([ADR-0004](../../adr/0004-streaming.md
 | **Cascade** (recommended) | Rules, then a classifier, then a judge for unsure cases | Most attacks stopped cheaply; the expensive step is rare | More parts to run and tune | Rules always; the rest when needed |
 | **Cloud service** | One call per check | Managed, many languages and categories | Text leaves; network time; cost; size and rate limits | A network call per check |
 | **Judge on every request** | A model reviews each prompt and reply | Best at context | Can itself be injected; slow; doubles calls | Highest |
-| **Check, then release** (default for streams) | Text is held back until checked | Nothing unchecked reaches the user | Delay of one window | One check per window |
+| **Check, then release** (default for streams) | Text is held back until checked | Nothing unchecked reaches the user | Delay of two windows | One check per window |
 | **Release, then check** (not built) | Text goes out at once and is checked afterwards | No delay | The user may see a harmful phrase before the block | One check per window |
 | **Spotlighting** (not built) | Documents are wrapped and marked as data in the prompt | Cheap; lowers indirect injection | Weakens, doesn't stop; costs tokens | Tokens |
 

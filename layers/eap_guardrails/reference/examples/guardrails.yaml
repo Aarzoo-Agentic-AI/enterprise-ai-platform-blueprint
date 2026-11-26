@@ -10,3 +10,19 @@ guardrails:
           competitor_pricing: ["price list of", "discount offered by"]
     actions:
       obfuscation: flag         # the default; everything else blocks
+  output:
+    timeout_ms: 300
+    window_chars: 400           # streams: held back, checked, then released
+    checks:
+      - type: rules             # built in, offline
+        allowed_link_hosts: [docs.example.com, "*.example.org"]
+    schemas:                    # a request names one in metadata.guardrails.schema
+      ticket:
+        type: object
+        required: [title, priority]
+        additionalProperties: false
+        properties:
+          title: {type: string}
+          priority: {enum: [low, normal, high]}
+    actions:
+      declined: flag            # the default; everything else blocks

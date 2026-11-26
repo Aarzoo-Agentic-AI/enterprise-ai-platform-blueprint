@@ -4,13 +4,14 @@ from __future__ import annotations
 
 from collections.abc import Callable, Mapping
 from pathlib import Path
-from typing import Annotated, Literal, NamedTuple, Self
+from typing import Annotated, Any, Literal, NamedTuple, Self
 
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_validator
 
 from eap_guardrails.checks import Category, Check
-from eap_guardrails.rules import DeniedTopics, InputRules
+from eap_guardrails.rules import DeniedTopics, InputRules, OutputRules
+from eap_guardrails.schema import check_schema
 
 Direction = Literal["input", "output"]
 Action = Literal["block", "flag"]
@@ -19,11 +20,12 @@ CategoryName = Annotated[str, StringConstraints(pattern=r"^[a-z][a-z0-9_]*$")]
 
 BUILT_IN: dict[Direction, dict[str, CheckFactory]] = {
     "input": {"rules": InputRules, "denied_topics": DeniedTopics},
-    "output": {},
+    "output": {"rules": OutputRules},
 }
 
-# Disguised text alone is no attack, and the rules find it in harmless text too.
-FLAG_BY_DEFAULT: frozenset[Category] = frozenset({"obfuscation"})
+# Disguised text alone is no attack, and the rules find it in harmless text too. A decline
+# is the model working as meant; the flag makes it visible in the audit log.
+FLAG_BY_DEFAULT: frozenset[Category] = frozenset({"obfuscation", "declined"})
 
 
 class CheckConfig(BaseModel):
@@ -56,12 +58,27 @@ class DirectionConfig(BaseModel):
         return self
 
 
+class OutputConfig(DirectionConfig):
+    window_chars: int = Field(default=400, ge=50, le=100_000)
+    """Streams: text is held back until this much is checked, then released."""
+    schemas: dict[Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_.-]{1,64}$")], Any] = (
+        Field(default_factory=dict)
+    )
+    """JSON schemas by name. A request names one in `metadata.guardrails.schema`."""
+
+    @model_validator(mode="after")
+    def _check_schemas(self) -> Self:
+        for name, schema in self.schemas.items():
+            check_schema(schema, f"schemas.{name}")
+        return self
+
+
 class GuardrailsConfig(BaseModel):
     # Unknown settings are errors, so a typo can't turn protection off.
     model_config = ConfigDict(extra="forbid", frozen=True)
 
     input: DirectionConfig | None = None
-    output: DirectionConfig | None = None
+    output: OutputConfig | None = None
     max_chars: int = Field(default=100_000, gt=0)
     """Longer texts are refused, not skipped."""
 

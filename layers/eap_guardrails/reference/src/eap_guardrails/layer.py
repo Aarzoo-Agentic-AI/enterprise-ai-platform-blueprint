@@ -1,17 +1,31 @@
-"""The pipeline layers. `guardrails.input` checks a prompt before the model call."""
+"""The pipeline layers. `guardrails.input` checks a prompt before the model call;
+`guardrails.output` checks the reply before the user sees it, also while it streams."""
 
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Mapping, Sequence
+from pathlib import Path
 from typing import Any
 
 from eap_contracts import Context, Decision, FailMode, Message, Stage
 from eap_guardrails.checks import Category, Part, Source
-from eap_guardrails.config import CheckFactory, DirectionConfig, Selected, build_checks
+from eap_guardrails.config import (
+    CheckFactory,
+    DirectionConfig,
+    OutputConfig,
+    Selected,
+    build_checks,
+    load_config,
+)
+from eap_guardrails.schema import SCHEMA_MISMATCH, reply_matches
 
 INPUT = "guardrails.input"
+OUTPUT = "guardrails.output"
 TEXT_TOO_LONG = "text_too_long"
+
+Seen = set[tuple[Category, str]]
 
 
 class CheckFailed(RuntimeError):
@@ -70,8 +84,12 @@ async def run_checks(
     config: DirectionConfig,
     context: Context,
     layer: str,
+    seen: Seen | None = None,
 ) -> set[Category]:
-    """Run the checks in order; a block stops the rest. Records categories and scores only."""
+    """Run the checks in order; a block stops the rest. Records categories and scores only.
+
+    With `seen`, a finding already in it isn't recorded again: windows of a stream overlap.
+    """
     found: set[Category] = set()
     for selected in checks:
         timeout = selected.timeout_ms / 1000 if selected.timeout_ms else None
@@ -83,10 +101,14 @@ async def run_checks(
         for verdict in verdicts:
             if verdict.score < selected.threshold:
                 continue
+            found.add(verdict.category)
+            if seen is not None:
+                if (verdict.category, verdict.label) in seen:
+                    continue
+                seen.add((verdict.category, verdict.label))
             context.add_finding(
                 layer, kind=verdict.category, label=verdict.label, score=verdict.score
             )
-            found.add(verdict.category)
         if any(config.action(category) == "block" for category in found):
             break
     return found
@@ -111,3 +133,135 @@ def _documents(context: Context) -> set[int]:
     ):
         raise ValueError("metadata.guardrails.documents must list message numbers")
     return set(marked)
+
+
+class OutputLayer:
+    """Checks the reply. Streams: check, then release.
+
+    Text is held back until there are two windows of it (`window_chars` each). Then all of
+    it is checked, and all but the last window is released. So a phrase of up to
+    `window_chars` that starts in released text was checked whole, even if it was split
+    across chunks. The user sees the first text after about two windows. If the request
+    asks for a JSON schema, the whole reply is held back and checked at the end.
+    """
+
+    name: str = OUTPUT
+    stage: Stage = "post"
+    fail_mode: FailMode = "closed"
+
+    def __init__(
+        self,
+        config: OutputConfig,
+        custom: Mapping[str, CheckFactory] | None = None,
+        max_chars: int = 100_000,
+    ) -> None:
+        self.timeout_ms: int = config.timeout_ms
+        self._config = config
+        self._checks = build_checks(config, "output", custom)
+        self._max_chars = max_chars
+
+    async def process(self, context: Context) -> tuple[Context, Decision]:
+        if context.response is None:
+            return context, Decision.allow()
+        return context, await self._check(context, context.response.content, None)
+
+    async def process_chunk(self, context: Context, chunk: str) -> tuple[str, Decision]:
+        # Kept in the context, not on the layer: layers are shared between requests.
+        state = context.metadata.setdefault(self.name, _new_state())
+        state["held"] += chunk
+        state["length"] += len(chunk)
+        if state["length"] > self._max_chars:
+            context.metadata.pop(self.name)
+            return "", Decision.block(TEXT_TOO_LONG)
+        if _schema_name(context) is not None:
+            return "", Decision.allow()
+        window = self._config.window_chars
+        if len(state["held"]) < 2 * window:
+            return "", Decision.allow()
+        decision = await self._held(context, state)
+        if decision.blocks:
+            context.metadata.pop(self.name)
+            return "", decision
+        # The last window stays held: a phrase that starts in the released text ends in
+        # text that was checked with it.
+        text, state["held"] = state["held"][:-window], state["held"][-window:]
+        state["tail"] = _last(state["tail"] + text, window)
+        return text, decision
+
+    async def flush(self, context: Context) -> tuple[str, Decision]:
+        state = context.metadata.pop(self.name, None) or _new_state()
+        text = state["held"]
+        if _schema_name(context) is not None:  # the whole reply was held back
+            decision = await self._check(context, text, None)
+        else:
+            decision = await self._held(context, state)
+        return ("", decision) if decision.blocks else (text, decision)
+
+    async def _held(self, context: Context, state: dict[str, Any]) -> Decision:
+        """Check the held text, after the end of the released text for context."""
+        seen: Seen = {(category, label) for category, label in state["seen"]}
+        decision = await self._check(context, state["tail"] + state["held"], seen)
+        state["seen"] = sorted(seen)
+        return decision
+
+    async def _check(self, context: Context, reply: str, seen: Seen | None) -> Decision:
+        parts = output_parts(context.messages, reply)
+        if any(len(part.text) > self._max_chars for part in parts):
+            return Decision.block(TEXT_TOO_LONG)
+        found = await run_checks(self._checks, parts, self._config, context, self.name, seen)
+        schema = _schema_name(context)
+        blocked = any(self._config.action(category) == "block" for category in found)
+        if schema is not None and not blocked:
+            if schema not in self._config.schemas:
+                raise ValueError("metadata.guardrails.schema names a schema not in the config")
+            if not reply_matches(reply, self._config.schemas[schema]):
+                found.add(SCHEMA_MISMATCH)
+                context.add_finding(self.name, kind=SCHEMA_MISMATCH, label=schema)
+        return decide(found, self._config)
+
+
+def output_parts(messages: Sequence[Message], reply: str) -> list[Part]:
+    """The reply, and the `system` messages it must not repeat."""
+    parts = [Part(source="system", text=m.content) for m in messages if m.role == "system"]
+    return [*parts, Part(source="reply", text=reply)]
+
+
+def load_layers(
+    path: str | Path, checks: Mapping[str, CheckFactory] | None = None
+) -> tuple[InputLayer | None, OutputLayer | None]:
+    """Both layers from one file; None for a direction the file doesn't configure.
+
+    `checks` registers your own check types, by the name the file uses for them.
+    """
+    config = load_config(path)
+    return (
+        InputLayer(config.input, checks, config.max_chars) if config.input else None,
+        OutputLayer(config.output, checks, config.max_chars) if config.output else None,
+    )
+
+
+def _schema_name(context: Context) -> str | None:
+    """The JSON schema the application's server asked for, by name."""
+    settings: Any = context.metadata.get("guardrails", {})
+    name = settings.get("schema") if isinstance(settings, dict) else 0
+    if name is not None and not isinstance(name, str):
+        raise ValueError("metadata.guardrails.schema must name a schema")
+    return name
+
+
+def _new_state() -> dict[str, Any]:
+    # Plain values: the pipeline copies the context for every call.
+    return {"held": "", "tail": "", "length": 0, "seen": []}
+
+
+def _last(text: str, size: int) -> str:
+    """The last `size` characters, without a cut word at the start: "Wi" cut to "i" could
+    read as the word "i"."""
+    end = text[-size:]
+    if len(text) > size and _WORD.fullmatch(text[-size - 1]):
+        return _CUT_WORD.sub("", end, count=1)
+    return end
+
+
+_WORD = re.compile(r"\w")
+_CUT_WORD = re.compile(r"\A\w+")

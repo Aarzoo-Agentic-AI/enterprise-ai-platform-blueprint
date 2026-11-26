@@ -72,7 +72,7 @@ post: [guardrails.output, sanitization.detokenize]
 
 **The application usually changes nothing.** Two things are optional:
 - **Mark documents** it adds to the prompt, such as search results or emails, in `metadata["guardrails"]["documents"]`, so they are checked as documents. That's where hidden instructions are most likely.
-- **Ask for a schema check** when it expects JSON back.
+- **Ask for a schema check** when it expects JSON back: name one of the config's `schemas` in `metadata["guardrails"]["schema"]`.
 
 **What each side sees.** The user gets one policy message for every block, with a 403, or `content_filter` partway through a stream. Operators see the category and score in the audit log, never the matched text.
 

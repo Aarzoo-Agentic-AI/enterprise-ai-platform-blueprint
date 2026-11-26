@@ -7,7 +7,7 @@ Targets to start from, not measurements. Replace them with your own numbers.
 | Area | Target | Notes |
 |---|---|---|
 | Latency (p95 added by `guardrails.input`) | 5 ms rules; 50 ms a local classifier; 800 ms a cloud check | Depends on text length and the checks in the list |
-| Delay in streams | About one window (400 characters by default) before text appears | Each window is checked before it is released |
+| Delay in streams | Two windows (800 characters by default) before text appears, then a window at a time | Text is released only after the text that follows it is checked too |
 | Throughput | Same as the pipeline | Cloud rate limits, or a classifier without a GPU, can be the bottleneck |
 | Availability | Same as the pipeline | Fails closed: if a check is down, requests are blocked |
 | Detection rate | Set per category, from your own measured baseline | Rules alone will be low for rephrased attacks |
@@ -24,7 +24,7 @@ Targets to start from, not measurements. Replace them with your own numbers.
 | Documents pasted into a user message | They are checked as user text, not as documents | Applications add documents themselves and mark them |
 | Content added after `pre` | It isn't checked on the way in | Check it where it enters, or in the Agent / Tool Gateway layer |
 | Text already released in a stream | It can't be recalled | Check, then release; keep the window |
-| Checks that need the whole reply | Streaming stops for that request | Use them only where needed |
+| A JSON schema needs the whole reply | That request doesn't stream | Ask for a schema only where the reply is parsed |
 | Images, audio, and files | They aren't checked | Convert to text first, or block them |
 | Long conversations | Only the recent part is checked | Limit history length; summarize |
 

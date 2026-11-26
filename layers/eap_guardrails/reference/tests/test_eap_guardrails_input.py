@@ -322,7 +322,7 @@ def test_a_text_over_the_limit_is_blocked() -> None:
 
 def test_the_example_config_loads() -> None:
     settings = load_config(EXAMPLES / "guardrails.yaml")
-    assert settings.input is not None and settings.output is None
+    assert settings.input is not None
     layer = InputLayer(settings.input, max_chars=settings.max_chars)
     _, decision = run(layer, context("Can you send me the price list of their product?"))
     assert decision.reasons == ("denied_topic",)

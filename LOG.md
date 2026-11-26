@@ -9,7 +9,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
-| Guardrails | Input checks work: rules and denied topics, not yet in the demo. Output checks are next |
+| Guardrails | Input and output checks work, also in streams; not yet in the demo. Cloud stubs and the demo are next |
 | FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
@@ -197,3 +197,10 @@ Turns the Day 9 design into working code.
 - [Config file](layers/eap_guardrails/reference/examples/guardrails.yaml) with per-check thresholds and timeouts, and an action per category.
 - The rules were written against the tests' own examples; the benchmark data wasn't used to write or tune them.
 - Limits: English only; leetspeak reads 1 as i; `load_layers` comes with the output layer.
+
+**10B: Output checks**
+- [Output rules](layers/eap_guardrails/reference/src/eap_guardrails/rules.py): the mock's unsafe marker, a reply that repeats 10 words in a row from a system message, links to hosts not on the allow list, and declines (flagged).
+- [JSON schemas](layers/eap_guardrails/reference/src/eap_guardrails/schema.py) by name in the config; a request picks one. Only part of JSON Schema, and other keywords are refused at startup.
+- [`guardrails.output`](layers/eap_guardrails/reference/src/eap_guardrails/layer.py) streams with check, then release: the last window stays held until the text after it is checked, so nothing unchecked reaches the user, also when a phrase is split across chunks. `load_layers` builds both layers from one file.
+- Changes from the plan: the first version released each window once checked, and a test showed the start of a split phrase could get out; text is now released one window later, so the first text comes after two windows (800 characters by default). Schemas are named in the config instead of a `when:` setting.
+- Limits: links are found after a scheme, `//`, or `www.`, not as bare domain names; a phrase longer than `window_chars` can still be split in a stream.
