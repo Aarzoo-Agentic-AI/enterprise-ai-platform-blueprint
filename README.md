@@ -53,7 +53,7 @@ Existing tools appear as **plug-in options** behind the shared interfaces.
 | 05 | Policy Engine | Rules per tenant, role, and data class | ⚪ Planned |
 | 06 | Evaluation | Offline and online evals, regression checks | ⚪ Planned |
 | 07 | Observability & Audit | Tracing, metrics, audit log | ⚪ Planned |
-| 08 | FinOps | Metering, pricing, budgets, cost allocation | ⚪ Planned |
+| 08 | FinOps | Metering, pricing, budgets, cost allocation | 🟢 Reference |
 | 09 | Semantic Cache | Reuses answers to similar prompts, per tenant | ⚪ Planned |
 | 10 | Prompt Registry | Versioned prompt templates | ⚪ Planned |
 | 11 | Identity & Access | SSO/OIDC, API keys, service accounts | ⚪ Planned |

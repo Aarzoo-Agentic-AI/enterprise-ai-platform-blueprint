@@ -1,4 +1,7 @@
-"""Runs the benchmarks: `uv run tasks.py bench [sanitization | guardrails | gateway] [--write]`."""
+"""Runs the benchmarks.
+
+`uv run tasks.py bench [sanitization | guardrails | gateway | finops] [--write]`
+"""
 
 from __future__ import annotations
 
@@ -7,7 +10,7 @@ import sys
 from pathlib import Path
 
 HERE = Path(__file__).resolve().parent
-BENCHMARKS = ["sanitization", "guardrails", "gateway"]
+BENCHMARKS = ["sanitization", "guardrails", "gateway", "finops"]
 
 
 def main(args: list[str]) -> int:

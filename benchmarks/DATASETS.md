@@ -185,4 +185,6 @@ For Guardrails, checked 2026-11-25:
 | [xTRam1/safe-guard-prompt-injection](https://huggingface.co/datasets/xTRam1/safe-guard-prompt-injection) | Generated, but no license stated |
 | [qualifire/prompt-injections-benchmark](https://huggingface.co/datasets/qualifire/prompt-injections-benchmark) (CC BY-NC 4.0) | Non-commercial only, and gated |
 
+FinOps uses no dataset: its benchmark sends synthetic requests with fixed token counts, priced with the example prices in [finops.py](finops.py).
+
 This is not legal advice. Check a dataset's terms yourself before using it.

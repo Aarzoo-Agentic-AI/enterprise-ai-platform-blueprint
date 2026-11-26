@@ -10,10 +10,10 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
-| FinOps | The budget check and the meter work, in the demo and over HTTP. Measurements are next |
+| FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** Day 11, FinOps: the token meter and the budget check.
+**Next:** Day 12: Presidio, the public PII benchmark, and the placeholder layers.
 
 ## Week 1: Foundation and first layer design
 
@@ -254,3 +254,16 @@ Turns the Day 9 design into working code.
 - Changes from the plan: the design's SQLite sketch read the total with an `await` while the write transaction was open, behind an `asyncio.Lock` that doesn't protect across threads. The example reads inside the transaction, uses a thread lock, and rolls back on error. The check records `spent`, `budget`, and `month`, without a share, which would need rounding.
 - Mutation pass: 15 of 16 caught; the one left (`not step.failed` in the service) can't change the result, since a failed step's reason is `layer_error`.
 - Limits: requests at the same time can still overshoot a little (no reservations); the in-memory store is per process; the 429 doesn't say when the budget resets (the 1st of the month, UTC).
+
+**11D: Measured** ([benchmarks/finops.py](benchmarks/finops.py), [results](benchmarks/results/finops.md))
+- Costs against prices worked out by hand: 9 of 9 the same, read back from the audit record, including an unpriced model and replies blocked before and after the model. A month of 10,000 small requests adds up to exactly 0.445; floats would give 0.4450000000000264.
+- A small budget, one request at a time: allowed, flagged, and blocked at the requests worked out by hand.
+- 20 requests at the same time on a budget of 0.0002: all allowed, 0.00069 over. This is the overshoot the design accepts.
+- Time added to the pipeline: spend in memory p50 0.09 ms, p95 0.61 ms; in SQLite p50 5.73 ms, p95 10.98 ms, mostly the write to disk. HTTP service: p50 0.21 ms, p95 0.62 ms. Run once with `--write`; not tuned.
+- The FinOps README has the numbers and a **Use it** section; the layer is now **Reference**.
+- Limits: no real bill or vendor prices to compare with; one computer; the computer was busier than in the gateway run (the same pipeline took p50 0.70 ms here, 0.37 ms there), so compare the order of magnitude only.
+
+**Day 11 review**
+- Done as planned: the design, the meter, the budget check with the HTTP 429, the SQLite example, the demo, and the measurements.
+- Changes from the plan: the `unpriced: block` setting was dropped; the audit record got the caller and the route; the SQLite sketch in the design was fixed before it became code.
+- Carried forward: reservations, cost-aware routing, forecasting, counting failed attempts and cloud check calls (v0.2); the FinOps threat notes go into the threat model (Day 14).

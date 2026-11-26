@@ -116,10 +116,10 @@ def library_steps() -> dict[str, Step]:
 
 
 @contextlib.contextmanager
-def server(key: str) -> Iterator[str]:
+def server(key: str, pipeline: Pipeline | None = None) -> Iterator[str]:
     """The HTTP service on a free port of this machine, in its own thread."""
     keys = InMemoryKeys({hash_key(key): Caller(tenant_id="acme", principal_id="app")})
-    app = create_app(make_pipeline(gateway=True), CONFIG, keys)
+    app = create_app(pipeline or make_pipeline(gateway=True), CONFIG, keys)
     running = uvicorn.Server(uvicorn.Config(app, host="127.0.0.1", port=0, log_level="error"))
     thread = threading.Thread(target=running.run, daemon=True)
     thread.start()

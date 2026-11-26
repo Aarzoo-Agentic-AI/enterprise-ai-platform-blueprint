@@ -1,6 +1,6 @@
 # 08 · FinOps
 
-**Maturity:** ⚪ Planned (design complete; code not built yet)
+**Maturity:** 🟢 Reference
 
 > Meters tokens and cost per request, and stops tenants that are over budget.
 
@@ -48,11 +48,25 @@ The reasons and trade-offs are in [design.md](design.md).
 
 ## Measured numbers
 
-Not measured yet. The time the two layers add, and costs checked against prices worked out by hand, come with the code.
+Synthetic requests and example prices ([details](../../benchmarks/results/finops.md)):
 
-## How it will be used
+| Measured | Result |
+|---|---|
+| Costs against prices worked out by hand | 9 of 9 the same, through the pipeline and the audit record: small and large requests, two models, an unpriced model, and replies blocked before and after the model |
+| A month of 10,000 small requests | Exactly 0.445; adding floats would give 0.4450000000000264 |
+| A budget, one request at a time | Allowed, flagged, and blocked at the request worked out by hand |
+| 20 requests at the same time, budget 0.0002 | All 20 allowed: 0.00089 spent, 0.00069 over. This is the overshoot the design accepts |
 
-> Built and tested; the measured numbers and the **Use it** section come next.
+Time added to a pipeline with admission and the gateway, with a mock model that answers at once:
+
+| Spend store | p50 | p95 |
+|---|---|---|
+| In memory | 0.09 ms | 0.61 ms |
+| SQLite file on the same machine | 5.73 ms | 10.98 ms |
+
+Almost all of the SQLite time is the meter's write, which waits for the disk on every request. One computer, one request at a time; compare the order of magnitude only.
+
+## Use it
 
 ```python
 from eap_finops import load_layers
@@ -69,9 +83,24 @@ post:    [guardrails.output, sanitization.detokenize]
 finally: [finops.meter, audit]
 ```
 
+`finops.yaml` has the currency, the prices per million tokens with the date they were copied, and the budgets per tenant with a `default` ([configuration](design.md#configuration)). Enter your vendor's prices: the ones in this repo are examples.
+
 **The application changes nothing.** The tenant comes from the API key, and the tokens from the gateway.
 
-To keep spend in a database instead of memory, see [extension-points.md](extension-points.md).
+See it run with `uv run tasks.py demo`: each request shows its cost, and two cases are near the budget and over it. The example settings are in [reference/examples/](reference/examples/).
+
+**What each side sees.**
+- A tenant over budget gets 429 `insufficient_quota` from the HTTP service, with no amounts in the message. The budget resets at 00:00 UTC on the 1st.
+- Operators see a `cost` block in every audit record (`cost`, `currency`, `priced`, `route`, `month`) and the `budget_warning` or `budget_exceeded` reason. Spend per team or route is a sum over the records.
+- To raise a budget, change `finops.yaml` and restart. The spend so far is kept in the store.
+
+**Spend shared by every copy of the service.** The default store is in memory, per process. Pass a shared one in code:
+
+```python
+budget_check, meter = load_layers("finops.yaml", store=SqliteSpend("spend.db"))
+```
+
+The SQLite store is in [reference/examples/](reference/examples/sqlite_spend.py); [extension-points.md](extension-points.md) shows how to write one for your database.
 
 ## In this folder
 
@@ -80,10 +109,10 @@ To keep spend in a database instead of memory, see [extension-points.md](extensi
 | [design.md](design.md) | Components, data flow, budgets, what is counted, routing and forecasting designs, decision guide, threat notes, tooling landscape |
 | [extension-points.md](extension-points.md) | How to plug in your own spend store or price source, with one worked example |
 | [checklist.md](checklist.md) | NFRs, risks and limits, anti-patterns, production-readiness checklist |
-| [reference/](reference/) | Interface stub; the working code comes next |
+| [reference/](reference/) | Code, config, examples (including the SQLite spend store), and tests |
 
 ## Status and roadmap
 
-- **Now:** design complete; the code is a stub and isn't connected to the pipeline.
-- **Next:** the price catalog and the meter, the budget check with an in-memory spend store, the config file, tests, the demo, and the time the layers add.
+- **Now:** both layers work in the pipeline, the demo, and the HTTP service: prices from the config, exact costs on every path, budgets per tenant and month, and an in-memory or SQLite spend store. Costs are checked against prices worked out by hand, and the time added is measured.
+- **Next, for v0.1:** the threat notes go into the threat model on Day 14.
 - **Later (v0.2):** reservations, cost-aware routing, forecasting, and counting failed attempts and cloud check calls.

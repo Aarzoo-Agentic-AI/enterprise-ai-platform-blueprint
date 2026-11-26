@@ -11,6 +11,7 @@ Each result states the **dataset**, a **baseline** to compare against, and its *
 | Guardrails | Detection rate, false-positive rate | [Synthetic Guardrails prompts](DATASETS.md#synthetic-guardrails-prompts) (79 texts) | Rules. Prompts: 24/34 attacks caught (71%), 0/25 harmless flagged; rephrased 3/9, other languages 0/3. Replies: 7/11 caught (64%), 0/9 flagged. [Details](results/guardrails.md) | Classifier: planned | Small and self-graded: the same author wrote the data and the rules. [More](DATASETS.md#synthetic-guardrails-prompts) |
 | | | [SPML prompt injection](DATASETS.md#spml-chatbot-prompt-injection) (sample of 300) | Rules. Injection-style attacks 16/60 (27%), other attacks 0/90, harmless 0/150 flagged. [Details](results/guardrails.md#spml-prompt-injection-sample-of-300) | Classifier: planned | Its attacks are broader than injections. [More](DATASETS.md#spml-chatbot-prompt-injection) |
 | AI Gateway | Time added (p50 / p95) | None: a mock model that answers at once | In the library: p50 0.09 ms, p95 0.17 ms. With admission, in the pipeline: p50 0.19 ms, p95 0.36 ms. HTTP service: p50 1.30 ms, p95 1.81 ms, plus the round trip: p50 6.72 ms, p95 9.19 ms in all. [Details](results/gateway.md) | Direct call; a pipeline without it; an HTTP round trip without any work | One computer, one request at a time, no network. [More](#how-the-gateway-is-measured) |
+| FinOps | Costs against prices worked out by hand; time added (p50 / p95) | None: synthetic requests, example prices | Costs: 9 of 9 the same, a month of 10,000 requests exact. Time added in the pipeline: spend in memory p50 0.09 ms, p95 0.61 ms; in SQLite p50 5.73 ms, p95 10.98 ms. HTTP service: p50 0.21 ms, p95 0.62 ms. [Details](results/finops.md) | Hand-worked prices; the pipeline and the HTTP service without FinOps | Hand-worked prices, not a vendor's bill. One computer, one request at a time. [More](#how-finops-is-measured) |
 | All layers | Latency per layer (p50 / p95) | Planned | – | – | – |
 
 Datasets, their sources, licenses, and why each contains no real personal data are listed in [DATASETS.md](DATASETS.md). See the data rule in [SECURITY.md](../SECURITY.md#data-rule).
@@ -58,3 +59,14 @@ The question is how much time the gateway adds to a model call, so the model is 
 - **The fallback step** has a first model that fails at once. A real outage is often a timeout, and then users wait for the target's `timeout_ms`.
 
 **Limits:** one computer, one request at a time, short messages, no network, no TLS, no other layers. It says nothing about many requests at once, which a load test of your own deployment must show. Runs differ: compare the order of magnitude only.
+
+## How FinOps is measured
+
+Two questions: are the costs right, and how much time do the two layers add.
+
+- **Costs** are worked out by hand and typed into [finops.py](finops.py), never computed by the code under test. Each request goes through the real pipeline with a model that reports fixed tokens, and the cost is read back from the audit record. A test checks the hand arithmetic, and that the published part matches the code.
+- **The budget run** sends requests one at a time for a tenant with a small budget, with the request that should be flagged and the one that should be blocked worked out by hand.
+- **Requests at the same time** are 20 requests sent together with a model that takes 20 ms, so all of them pass the check before any is metered. It shows the overshoot the design accepts; it isn't a bound.
+- **Time added** is measured as for the gateway: steps take turns, with warm-up rounds, against the same pipeline without FinOps. The SQLite store is a file on a local disk, with SQLite's default settings, so every write waits for the disk.
+
+**Limits:** "right" means the costs match the prices entered, not a vendor's bill: there are no real prices or bills in this repo. Mock models, one computer, and a local file, not a database on the network. The numbers in one run come from one busy or quiet moment of the computer: compare the order of magnitude only.
