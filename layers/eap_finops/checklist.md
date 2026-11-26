@@ -43,7 +43,7 @@ For teams taking this layer beyond the reference skeleton.
 **Prices**
 - [ ] Prices entered for every model your routes can reach, with `prices_as_of`
 - [ ] A monthly check of the estimate against the vendor's bill
-- [ ] `unpriced: block` once the catalog is complete
+- [ ] No `unpriced_model` flags in the audit log: every model a route can reach has a price
 
 **Budgets**
 - [ ] Budgets per tenant agreed with their owners, and a default for new tenants

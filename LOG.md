@@ -10,7 +10,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
-| FinOps | Designed; the code is next |
+| FinOps | The meter works and is tested in the pipeline; not yet in the demo. The budget check is next |
 | Nine placeholder layers, reference solution, governance | Not started |
 
 **Next:** Day 11, FinOps: the token meter and the budget check.
@@ -236,3 +236,11 @@ Turns the Day 9 design into working code.
 - [README](layers/eap_finops/README.md), [extension points](layers/eap_finops/extension-points.md) with a SQLite spend store as the worked example, and the [checklist](layers/eap_finops/checklist.md).
 - Eight threat notes, including denial of wallet (OWASP LLM10), and a tooling landscape checked on 2026-11-25: LiteLLM budgets, Azure API Management `llm-token-limit`, Bedrock application inference profiles, and FOCUS 1.4.
 - Decisions: example prices only; decimals; 429 `insufficient_quota` over budget; a small overshoot from requests at the same time is accepted and stated. PLAN.md records them.
+
+**11B: The meter** ([layers/eap_finops/reference/](layers/eap_finops/reference/))
+- [Config](layers/eap_finops/reference/src/eap_finops/config.py) for prices and budgets, with [example values](layers/eap_finops/reference/examples/finops.yaml); misspelled settings, negative prices, and a `warn_at` outside 0 to 1 are startup errors.
+- [Prices and the spend store](layers/eap_finops/reference/src/eap_finops/costs.py): exact decimal costs, and spend per tenant and month in memory, behind the `SpendStore` interface.
+- [`finops.meter`](layers/eap_finops/reference/src/eap_finops/meter.py) in `finally`: prices the gateway's tokens on every path. Blocked before the model costs 0; a reply blocked after it is counted; a model without a price is flagged, never free.
+- The [audit record](pipeline/src/eap_pipeline/audit.py) gets a `cost` block, copied from FinOps field by field and checked for its form, and the `caller` (the principal ID from the API key).
+- Changes from the plan: the `unpriced: block` setting was dropped. The meter runs after the reply, and before the call nobody knows which model will answer, so it couldn't block. The design said the audit record already had the caller and route; it didn't, and now it does.
+- Limits: failed fallback attempts and cheaper cached tokens aren't counted; the route is recorded only when the request named one.

@@ -16,6 +16,7 @@ from eap_pipeline import (
     PipelineConfig,
     PipelineResult,
     PipelineSetupError,
+    audit_record,
     load_config,
 )
 from eap_provider_mock import MockProvider
@@ -388,3 +389,44 @@ def test_the_finish_reason_is_recorded(text: str, reason: str) -> None:
 def test_without_a_reply_there_is_no_finish_reason() -> None:
     used = make_context("[mock:error]").model_copy(update={"finish_reason": "stop"})
     assert asyncio.run(make_pipeline().run(used)).context.finish_reason is None
+
+
+@pytest.mark.parametrize(
+    ("meter", "cost"),
+    [
+        (None, None),
+        ("0.5", None),
+        (
+            {
+                "cost": "0.0000445",
+                "currency": "USD",
+                "priced": True,
+                "route": "chat",
+                "month": "2026-11",
+            },
+            {
+                "cost": "0.0000445",
+                "currency": "USD",
+                "priced": True,
+                "route": "chat",
+                "month": "2026-11",
+            },
+        ),
+        (
+            {"cost": "Jane Doe", "currency": "usd", "priced": "yes", "route": "a b", "month": 11},
+            {"cost": None, "currency": None, "priced": False, "route": None, "month": None},
+        ),
+        (
+            {"cost": "1e-7", "note": "Secret 4711", "model": "mock-1"},
+            {"cost": None, "currency": None, "priced": False, "route": None, "month": None},
+        ),
+    ],
+)
+def test_audit_copies_only_checked_cost_fields(meter: Any, cost: Any) -> None:
+    context = Context(request_id="r", tenant_id="t", messages=[Message(role="user", content="hi")])
+    if meter is not None:
+        context.metadata["finops.meter"] = meter
+    record = audit_record(context)
+    assert record["cost"] == cost
+    assert record["caller"] is None
+    assert "4711" not in json.dumps(record)

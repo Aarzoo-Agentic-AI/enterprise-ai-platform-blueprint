@@ -1,0 +1,11 @@
+# Example settings. Every option is explained in ../../design.md.
+finops:
+  currency: USD
+  prices_as_of: 2026-11-25      # when the prices were copied; check them against the bill
+  prices:                       # per million tokens. EXAMPLE values, not any vendor's prices
+    mock-1: {input: 0.50, output: 1.50}
+    example-large: {input: 3.00, output: 15.00}
+  budgets:
+    default: {monthly: 10.00}   # for tenants not listed
+    tenants:
+      acme: {monthly: 100.00, warn_at: 0.8}

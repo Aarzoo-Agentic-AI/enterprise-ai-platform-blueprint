@@ -9,7 +9,6 @@
 | **Spend store** | `SpendStore`: `spent` and `add` per tenant and month | In memory | SQLite, PostgreSQL, Redis: anything shared by every copy of the service |
 | **Price source** | `PriceCatalog`: the price of a model | `prices` in `finops.yaml` | Prices from your own price service or contract file |
 | **Budgets** | `budgets` in `finops.yaml` | Per tenant, with a default | Budgets from your tenant database |
-| **Actions per state** | Config: `unpriced` | `flag` | `block` once the catalog is complete |
 
 ```python
 class SpendStore(Protocol):

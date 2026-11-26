@@ -40,13 +40,13 @@ flowchart LR
       M -->|add the cost| S
     end
     B -->|block / flag / allow| P[Pipeline]
-    M -->|cost in metadata.finops| A[audit]
+    M -->|cost in metadata| A[audit]
 ```
 
 | Component | Responsibility |
 |---|---|
 | **Price catalog** | Prices per model, per million input and output tokens, in one currency, with the date they were copied from the vendor. From `finops.yaml` |
-| **Meter** | Reads the tokens the gateway recorded (`context.usage`), prices them, writes the cost to `metadata["finops"]`, and adds it to the spend store |
+| **Meter** | Reads the tokens the gateway recorded (`context.usage`), prices them, writes the cost to `metadata["finops.meter"]`, and adds it to the spend store |
 | **Spend store** | Spend per tenant and month. In memory in v0.1, behind an interface, so a database or Redis can replace it |
 | **Budget check** | Compares a tenant's spend this month with its budget: block over the limit, flag past the warning share |
 | **Budgets** | Per tenant, from `finops.yaml`, with a default for tenants not listed |
@@ -69,10 +69,10 @@ sequenceDiagram
     P->>M: context, on every path
     M->>M: price = tokens x catalog price
     M->>S: add(tenant, this month, cost)
-    M-->>P: cost in metadata.finops; allow
+    M-->>P: cost in metadata; allow, or flag if unpriced
 ```
 
-**What the meter records** in `metadata["finops"]`, which the audit record copies:
+**What the meter records** in `metadata["finops.meter"]`. The audit step copies `cost`, `currency`, `priced`, `route`, and `month` into the record's `cost` block, each checked for its form, so no other text can reach the audit log this way; the model is in the record already:
 
 | Field | Example | Notes |
 |---|---|---|
@@ -80,9 +80,10 @@ sequenceDiagram
 | `currency` | `"USD"` | One currency per catalog |
 | `model` | `"mock-1"` | As the provider reported it |
 | `priced` | `true` | `false` for a model missing from the catalog: shows up in the audit log, never as free |
+| `route` | `"chat-standard"` | Only when a model was called, so the route was admitted; `null` otherwise |
 | `month` | `"2026-11"` | The budget period, in UTC |
 
-Allocation needs no extra data: the audit record already has the tenant, the caller (from the API key), and the route. Spend per team or route is a sum over audit records.
+Allocation needs no extra data: the audit record has the tenant, the caller (the principal from the API key, an ID only), and the route. Spend per team or route is a sum over audit records.
 
 ## Configuration
 
@@ -94,7 +95,6 @@ finops:
   prices:                           # per million tokens. EXAMPLE values, not any vendor's prices
     mock-1:  {input: 0.50, output: 1.50}
     example-large: {input: 3.00, output: 15.00}
-  unpriced: flag                    # a model not in the list: flag (default) or block
   budgets:
     default: {monthly: 10.00}
     tenants:
@@ -160,7 +160,7 @@ The spend so far this month divided by the days so far, times the days in the mo
 - **Only flag when** the work matters more than the cost, as with an internal support team. Watch the audit log instead.
 - **Add reservations when** single requests are expensive (long contexts, large models), so the overshoot from requests at the same time is too large.
 - **Use a shared spend store when** more than one copy of the service runs. With the in-memory store, each copy has its own count, so a tenant gets its budget once per copy.
-- **Avoid blocking on an unpriced model** until the catalog is complete; flag first.
+- **Watch the `unpriced_model` flag** in the audit log: it means a route reaches a model the catalog doesn't have, so that spend isn't counted against any budget.
 
 ## Failure behavior
 
@@ -168,7 +168,7 @@ The spend so far this month divided by the days so far, times the days in the mo
 |---|---|
 | The meter fails or times out | Flag (`layer_error`), because `finops.meter` is `open`: the user already has the reply. The cost of that request is missing, and the audit log shows why |
 | The spend store is down at the budget check | Block (`layer_error`), because `finops.budget_check` is `closed`. A team that prefers availability sets it to `open` and accepts unmetered spend |
-| A model has no price | Flag (`unpriced_model`) by default; `unpriced: block` blocks the next requests for that model instead |
+| A model has no price | Flag (`unpriced_model`); its cost is `null` and isn't added to the budget. Blocking isn't possible here: the meter runs after the reply, and before the call nobody knows which model will answer |
 | The month changes during a request | The cost counts in the month the meter runs |
 
 ## Threat notes
