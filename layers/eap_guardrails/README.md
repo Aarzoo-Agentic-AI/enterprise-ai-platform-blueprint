@@ -1,6 +1,6 @@
 # 04 · Guardrails
 
-**Maturity:** 🟢 Reference
+**Maturity:** ⚪ Planned (design complete; code not built yet)
 
 > Checks prompts for injection and jailbreaks, and replies for unsafe content and leaks.
 
@@ -49,6 +49,34 @@ The reasons and trade-offs are in [design.md](design.md).
 ## Measured numbers
 
 Not measured yet. The detection rate and the false-positive rate, on synthetic and public data, come with the code.
+
+## How it will be used
+
+> Planned: the code comes next, and names may still change. Until then, the demo uses a stand-in.
+
+```python
+from eap_guardrails import load_layers
+
+guard_input, guard_output = load_layers("guardrails.yaml")
+pipeline = Pipeline(config, layers=[..., guard_input, guard_output, ...], call=gateway)
+```
+
+```yaml
+# pipeline config: the order the layers run in
+pre:  [gateway.admit, finops.budget_check, sanitization, guardrails.input]
+call: gateway
+post: [guardrails.output, sanitization.detokenize]
+```
+
+`guardrails.yaml` chooses the checks for input and output: the built-in rules first, and optionally a classifier or a cloud service ([configuration](design.md#configuration)).
+
+**The application usually changes nothing.** Two things are optional:
+- **Mark documents** it adds to the prompt, such as search results or emails, in `metadata["guardrails"]["documents"]`, so they are checked as documents. That's where hidden instructions are most likely.
+- **Ask for a schema check** when it expects JSON back.
+
+**What each side sees.** The user gets one policy message for every block, with a 403, or `content_filter` partway through a stream. Operators see the category and score in the audit log, never the matched text.
+
+To add your own check, see [extension-points.md](extension-points.md).
 
 ## In this folder
 

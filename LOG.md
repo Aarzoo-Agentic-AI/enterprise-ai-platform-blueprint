@@ -9,10 +9,11 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
-| Guardrails, FinOps | Not started |
+| Guardrails | Designed, with test data; the code is a stub |
+| FinOps | Not started |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** Day 9, the Guardrails design and datasets.
+**Next:** Day 10, the Guardrails code and benchmark.
 
 ## Week 1: Foundation and first layer design
 
@@ -160,3 +161,26 @@ Turns the Day 7 design into working code.
 - Changes from the plan: Anthropic keeps inputs and outputs for up to 30 days by default, not none, so the data table in PLAN.md is corrected. The API key goes in `Authorization`, which the HTTP library hides in its own output. Larger output limits for the Anthropic models, because they always think. Gemini is the last target of `chat-light`, because it is the least certain.
 - Limits: not yet run against the real services; Gemini's errors inside a stream are a guess; some limits come back as a 400 and don't move on.
 - Fix in the pipeline: a refusal ends the request as `blocked` (`model_refused`), so the client gets the block message and a 403, not "try again later" and a 502. Outages stay `error`.
+
+### Day 9: Guardrails design and test data
+
+Designs how attacks in prompts and problems in replies are found, and prepares a fair test. See [layers/eap_guardrails/](layers/eap_guardrails/).
+
+**9A: Design** ([design.md](layers/eap_guardrails/design.md))
+- Two layers: `guardrails.input` after Sanitization, `guardrails.output` before detokenize. Both see placeholders instead of personal data.
+- Checks chosen in `guardrails.yaml`, run in order with the cheap rules first: rules, a classifier, a cloud service, or a judge model.
+- Text is checked by where it came from: the user, a document, or the history, so hidden instructions in documents are seen as their own risk.
+- Streams are held back, checked, then released, 400 characters at a time by default.
+- Settings for AWS Bedrock Guardrails, Azure Prompt Shields, and Google Cloud Model Armor, with a zone each and no credentials in the file.
+- Decision guide, threat notes for bypasses, and a dated tooling landscape.
+
+**9B: Other documents**
+- [README](layers/eap_guardrails/README.md), [extension points](layers/eap_guardrails/extension-points.md) with the check interface and a worked example, and the [checklist](layers/eap_guardrails/checklist.md).
+- The code is a stub.
+
+**9C: Test data** ([benchmarks/](benchmarks/))
+- 79 made-up [texts](benchmarks/data/guardrails_synthetic.jsonl): attacks and harmless prompts that look like attacks on the way in, bad and harmless replies on the way out. Only reserved domains, and no harmful text.
+- A public dataset chosen and checked: a sample of 300 rows of SPML, MIT, written by GPT-4. Its rows aren't stored in the repo. [DATASETS.md](benchmarks/DATASETS.md) records its license, privacy check, limits, and the datasets that were rejected.
+- [Scoring rules](benchmarks/README.md#how-guardrails-are-scored), set before the checks are written.
+- Changes from the plan: cloud guardrail settings were added (AWS, Azure, Google Cloud). The first candidate dataset was rejected, because its card doesn't say how the rows were made.
+- Limits: the synthetic set is small and self-graded; most SPML attacks break a bot's rules without injection phrasing, so they are reported separately.
