@@ -48,7 +48,8 @@ class _Entry(Caller):
 
 
 class _File(BaseModel):
-    model_config = ConfigDict(extra="forbid", frozen=True)
+    # A real key pasted here by mistake must not appear in the startup error.
+    model_config = ConfigDict(extra="forbid", frozen=True, hide_input_in_errors=True)
 
     keys: tuple[_Entry, ...] = Field(min_length=1)
 

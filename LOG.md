@@ -149,3 +149,4 @@ Turns the Day 7 design into working code.
 - [Example config](providers/hosted/examples/) with two vendors on one route.
 - Changes from the plan: current OpenAI models instead of placeholders, and larger output limits, because reasoning uses part of them.
 - Limits: not tested against the real services yet (8D); no token counts for a stream that is stopped early; text only.
+- Fix in the gateway: a real key pasted into `keys.yaml` by mistake no longer appears in the startup error ([keys.py](layers/eap_gateway/reference/src/eap_gateway/keys.py)).

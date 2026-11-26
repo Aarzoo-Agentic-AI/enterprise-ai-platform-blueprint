@@ -50,6 +50,18 @@ def test_mistakes_are_startup_errors(tmp_path: Path, text: str) -> None:
         load_keys(write(tmp_path, text))
 
 
+@pytest.mark.parametrize(
+    "rest",
+    ["tenant_id: acme, principal_id: app", "tenant_id: acme, principal_id: [app]"],
+)
+def test_a_pasted_key_is_not_shown_in_the_error(tmp_path: Path, rest: str) -> None:
+    key = "eap_a-real-key-pasted-by-mistake"
+    with pytest.raises(ValidationError) as error:
+        load_keys(write(tmp_path, "keys:\n" + entry(key, rest)))
+    assert "hash" in str(error.value)
+    assert key not in str(error.value) and key not in repr(error.value)
+
+
 def test_keys_are_long_random_and_hashed_with_sha256() -> None:
     assert len({new_key() for _ in range(100)}) == 100
     assert len(new_key()) >= 40
