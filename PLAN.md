@@ -300,6 +300,16 @@ Streaming affects the Gateway, output guardrails, and detokenizing, so it is par
 - **Answers map to block, flag, or allow.** An answer the adapter doesn't know counts as a block.
 - **Cheap checks first.** The decision guide says when to run the rules before a cloud check, and what each cloud call adds in time and cost.
 
+### FinOps design decisions (recorded in the layer's `design.md`)
+
+- **Two layers:** `finops.budget_check` in `pre`, right after admission, fails closed; `finops.meter` in `finally`, before `audit`, fails open. The meter runs on every path, because blocked replies can cost money too.
+- **Prices are the operator's,** in `finops.yaml`, per million input and output tokens, with `prices_as_of`. The repo ships **example prices only**, so no stale vendor price looks like a fact.
+- **Money is a decimal string,** one currency per catalog. A model without a price is recorded as unpriced and flagged, never as free.
+- **Budgets per tenant and calendar month (UTC),** with a warning share (flag) and a hard limit (block). Over budget is answered with **429, `insufficient_quota`**, and no retry: OpenAI-compatible clients understand it, and a budget isn't a secret.
+- **Requests at the same time can overshoot** a little; v0.1 states it. Reservations (hold an estimate, settle afterwards) are designed, not built.
+- **Spend store in memory** behind an interface; the worked example is a SQLite store shared by the copies on one machine.
+- **Not counted in v0.1:** failed fallback attempts, cloud guardrail and detector calls, and lower prices for cached tokens. Cost-aware routing and forecasting are designed; their code is v0.2.
+
 ### Pipeline configuration
 
 **v0.1 config (only the 4 core layers):**

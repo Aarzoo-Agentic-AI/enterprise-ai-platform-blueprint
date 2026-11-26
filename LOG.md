@@ -10,7 +10,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
-| FinOps | Not started |
+| FinOps | Designed; the code is next |
 | Nine placeholder layers, reference solution, governance | Not started |
 
 **Next:** Day 11, FinOps: the token meter and the budget check.
@@ -225,3 +225,14 @@ Turns the Day 9 design into working code.
 - Changes from the plan: Day 8 grew to four parts and used the weekend buffer. Cloud guardrail settings were added on Day 9. Streams hold back one more window than designed, after a test found the start of a split phrase could get out. JSON schemas are named in the config. The demo's attack prompt was changed rather than the rules.
 - Carried into week 3: Presidio and the public PII benchmark (Day 12); comparing a cloud check's zone with the zones a route allows; the Guardrails rules' known misses, for the threat model (Day 14); rechecking the vendor facts, including the Model Armor page that couldn't be read (Day 15).
 - Lesson: tests for the edge cases found two real bugs this week: the stream release, and a config that could override a cloud check's direction. Mutation runs found the tests that were missing. Keep both.
+
+## Week 3: FinOps, reference solution, and launch
+
+### Day 11: FinOps
+
+**11A: Design** ([layers/eap_finops/](layers/eap_finops/))
+- The layer folder, generated from the template, with a code stub.
+- [design.md](layers/eap_finops/design.md): two layers, `finops.budget_check` in `pre` and `finops.meter` in `finally`; the price catalog, the spend store, budgets per tenant and month, what is counted on each path, and the designs for reservations, cost-aware routing, and forecasting.
+- [README](layers/eap_finops/README.md), [extension points](layers/eap_finops/extension-points.md) with a SQLite spend store as the worked example, and the [checklist](layers/eap_finops/checklist.md).
+- Eight threat notes, including denial of wallet (OWASP LLM10), and a tooling landscape checked on 2026-11-25: LiteLLM budgets, Azure API Management `llm-token-limit`, Bedrock application inference profiles, and FOCUS 1.4.
+- Decisions: example prices only; decimals; 429 `insufficient_quota` over budget; a small overshoot from requests at the same time is accepted and stated. PLAN.md records them.
