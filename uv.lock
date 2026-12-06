@@ -9,14 +9,23 @@ resolution-markers = [
 
 [manifest]
 members = [
+    "eap-cache",
     "eap-contracts",
+    "eap-evaluation",
     "eap-finops",
     "eap-gateway",
     "eap-guardrails",
+    "eap-identity",
+    "eap-observability",
     "eap-pipeline",
+    "eap-policy",
+    "eap-prompts",
     "eap-provider-hosted",
     "eap-provider-mock",
+    "eap-redteam",
     "eap-sanitization",
+    "eap-tool-gateway",
+    "eap-validation",
     "enterprise-ai-platform-blueprint",
 ]
 
@@ -434,6 +443,17 @@ wheels = [
 ]
 
 [[package]]
+name = "eap-cache"
+version = "0.0.1"
+source = { editable = "layers/eap_cache/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
+
+[[package]]
 name = "eap-contracts"
 version = "0.1.0"
 source = { editable = "contracts" }
@@ -443,6 +463,17 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "pydantic", specifier = ">=2.7,<3" }]
+
+[[package]]
+name = "eap-evaluation"
+version = "0.0.1"
+source = { editable = "layers/eap_evaluation/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
 
 [[package]]
 name = "eap-finops"
@@ -505,6 +536,28 @@ requires-dist = [
 ]
 
 [[package]]
+name = "eap-identity"
+version = "0.0.1"
+source = { editable = "layers/eap_identity/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
+
+[[package]]
+name = "eap-observability"
+version = "0.0.1"
+source = { editable = "layers/eap_observability/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
+
+[[package]]
 name = "eap-pipeline"
 version = "0.1.0"
 source = { editable = "pipeline" }
@@ -520,6 +573,28 @@ requires-dist = [
     { name = "pydantic", specifier = ">=2.7,<3" },
     { name = "pyyaml", specifier = ">=6" },
 ]
+
+[[package]]
+name = "eap-policy"
+version = "0.0.1"
+source = { editable = "layers/eap_policy/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
+
+[[package]]
+name = "eap-prompts"
+version = "0.0.1"
+source = { editable = "layers/eap_prompts/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
 
 [[package]]
 name = "eap-provider-hosted"
@@ -552,6 +627,17 @@ dependencies = [
 requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
 
 [[package]]
+name = "eap-redteam"
+version = "0.0.1"
+source = { editable = "layers/eap_redteam/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
+
+[[package]]
 name = "eap-sanitization"
 version = "0.1.0"
 source = { editable = "layers/eap_sanitization/reference" }
@@ -576,6 +662,28 @@ requires-dist = [
     { name = "pyyaml", specifier = ">=6" },
 ]
 provides-extras = ["presidio"]
+
+[[package]]
+name = "eap-tool-gateway"
+version = "0.0.1"
+source = { editable = "layers/eap_tool_gateway/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
+
+[[package]]
+name = "eap-validation"
+version = "0.0.1"
+source = { editable = "layers/eap_validation/reference" }
+dependencies = [
+    { name = "eap-contracts" },
+]
+
+[package.metadata]
+requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
 
 [[package]]
 name = "en-core-web-lg"

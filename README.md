@@ -46,19 +46,19 @@ Existing tools appear as **plug-in options** behind the shared interfaces.
 
 | # | Layer | Purpose | Maturity |
 |---|---|---|---|
-| 01 | AI Gateway | One API, routing, fallback, streaming, rate limits | 🟢 Reference |
-| 02 | Validation | Input/output schema checks, size and token limits | ⚪ Planned |
-| 03 | Sanitization & Tokenization | Personal data detection; masking, redaction, reversible tokenization | 🟢 Reference |
-| 04 | Guardrails | Prompt injection, jailbreaks, topic control, output safety | 🟢 Reference |
-| 05 | Policy Engine | Rules per tenant, role, and data class | ⚪ Planned |
-| 06 | Evaluation | Offline and online evals, regression checks | ⚪ Planned |
-| 07 | Observability & Audit | Tracing, metrics, audit log | ⚪ Planned |
-| 08 | FinOps | Metering, pricing, budgets, cost allocation | 🟢 Reference |
-| 09 | Semantic Cache | Reuses answers to similar prompts, per tenant | ⚪ Planned |
-| 10 | Prompt Registry | Versioned prompt templates | ⚪ Planned |
-| 11 | Identity & Access | SSO/OIDC, API keys, service accounts | ⚪ Planned |
-| 12 | Agent / Tool Gateway | Tool allowlists, argument checks, sandboxing | ⚪ Planned |
-| 13 | Red Teaming | Automated attack suites against the pipeline | ⚪ Planned |
+| 01 | [AI Gateway](layers/eap_gateway/) | One API, routing, fallback, streaming, rate limits | 🟢 Reference |
+| 02 | [Validation](layers/eap_validation/) | Input/output schema checks, size and token limits | ⚪ Planned |
+| 03 | [Sanitization & Tokenization](layers/eap_sanitization/) | Personal data detection; masking, redaction, reversible tokenization | 🟢 Reference |
+| 04 | [Guardrails](layers/eap_guardrails/) | Prompt injection, jailbreaks, topic control, output safety | 🟢 Reference |
+| 05 | [Policy Engine](layers/eap_policy/) | Rules per tenant, role, and data class | ⚪ Planned |
+| 06 | [Evaluation](layers/eap_evaluation/) | Offline and online evals, regression checks | ⚪ Planned |
+| 07 | [Observability & Audit](layers/eap_observability/) | Tracing, metrics, audit log | ⚪ Planned |
+| 08 | [FinOps](layers/eap_finops/) | Metering, pricing, budgets, cost allocation | 🟢 Reference |
+| 09 | [Semantic Cache](layers/eap_cache/) | Reuses answers to similar prompts, per tenant | ⚪ Planned |
+| 10 | [Prompt Registry](layers/eap_prompts/) | Versioned prompt templates | ⚪ Planned |
+| 11 | [Identity & Access](layers/eap_identity/) | SSO/OIDC, API keys, service accounts | ⚪ Planned |
+| 12 | [Agent / Tool Gateway](layers/eap_tool_gateway/) | Tool allowlists, argument checks, sandboxing | ⚪ Planned |
+| 13 | [Red Teaming](layers/eap_redteam/) | Automated attack suites against the pipeline | ⚪ Planned |
 
 **Maturity levels:** ⚪ Planned (README and interface stub) · 🟢 Reference (design docs, runnable skeleton, at least one measured number) · 🔵 Working (extended implementation with plug-ins). Production-ready is left to adopters.
 

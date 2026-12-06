@@ -11,9 +11,10 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
-| Nine placeholder layers, reference solution, governance | Not started |
+| Nine placeholder layers | Planned: a one-page README and an interface stub each |
+| Reference solution, governance | Not started |
 
-**Next:** 12C: the nine placeholder layers.
+**Next:** Day 13: the reference solution.
 
 ## Week 1: Foundation and first layer design
 
@@ -288,3 +289,17 @@ Turns the Day 9 design into working code.
 - The regex part of the results is still checked by a test everywhere; the regex and Presidio part only where the extra and the download are present. The scoring rules gained one: a finding on a value the benchmark ignores counts neither way, as DATASETS.md already said.
 - The sanitization README, design, and checklist have the numbers; the recommendation is regex and Presidio together, and two risks are added: Presidio alone misses dates of birth, and no detector here hides whole addresses.
 - Limits: synthetic documents with some label errors, so compare the detectors rather than reading the numbers as absolute; one computer; English only.
+
+**12C: Placeholder layers** ([layers/](layers/README.md))
+- Nine layers generated with [scripts/new_layer.py](scripts/new_layer.py) `--maturity planned`: Validation, Policy Engine, Evaluation, Observability & Audit, Semantic Cache, Prompt Registry, Identity & Access, Agent / Tool Gateway, and Red Teaming. Each has a one-page README (the problem, where it sits, decisions to make, related layers, and when it is planned), an interface stub, and a test. None is in a pipeline config or the demo.
+- Five are pipeline layers, each stub with its stage and fail mode: Validation, Policy, and Prompt Registry in `pre`, closed; Evaluation (sampling only) and Observability in `finally`, open.
+- Four aren't pipeline layers, so their stub is the interface they need: Semantic Cache wraps the model call (`CacheCall`, a `ModelCall`), Identity & Access runs before the pipeline (`Authenticator`), the Agent / Tool Gateway sits between an agent and its tools (`ToolGateway`), and Red Teaming runs outside, like a client (`AttackSuite`).
+- The layer tables in the root README and [layers/README.md](layers/README.md) link every layer folder.
+- Change from the plan: the template's layer stub fits only five of the nine, so the other four were edited by hand after generating. The folders are the same in all nine.
+- Limits: the "decisions to make" are starting lists, not choices; no design docs, and nothing measured.
+
+**Day 12 review**
+- Done as planned: the Presidio adapter, regex and Presidio measured on public data, and the nine placeholder layers.
+- Changes from the plan: Presidio labels outside the mapping are kept as `OTHER`, as the design required; the adapter is a module of the package, with only its dependencies optional; four placeholder stubs aren't layers.
+- Found on the way: Presidio's DEBUG logs contain input text, its email check downloads a list, and it downloads missing models. The adapter turns all three off.
+- Carried forward: no detector here hides whole addresses (for the threat model, Day 14); working AWS and Azure detectors (v0.2).
