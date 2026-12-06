@@ -7,13 +7,13 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Part | State |
 |---|---|
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
-| Sanitization & Tokenization | Working in the pipeline, with the regex detector. Presidio, AWS, and Azure are stubs |
+| Sanitization & Tokenization | Working in the pipeline, with the regex detector, and Presidio as an optional extra. AWS and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** Day 12: Presidio, the public PII benchmark, and the placeholder layers.
+**Next:** 12B: regex and Presidio compared on the public PII sample.
 
 ## Week 1: Foundation and first layer design
 
@@ -267,3 +267,14 @@ Turns the Day 9 design into working code.
 - Done as planned: the design, the meter, the budget check with the HTTP 429, the SQLite example, the demo, and the measurements.
 - Changes from the plan: the `unpriced: block` setting was dropped; the audit record got the caller and the route; the SQLite sketch in the design was fixed before it became code.
 - Carried forward: reservations, cost-aware routing, forecasting, counting failed attempts and cloud check calls (v0.2); the FinOps threat notes go into the threat model (Day 14).
+
+### Day 12: Presidio and placeholder layers
+
+**12A: Presidio adapter** ([layers/eap_sanitization/reference/](layers/eap_sanitization/reference/))
+- [The `presidio` detector](layers/eap_sanitization/reference/src/eap_sanitization/presidio.py) replaces the stub. It is installed with `uv sync --all-packages --extra presidio`, which brings Presidio's analyzer 2.2 and spaCy's `en_core_web_lg` 3.8.0, both pinned in `uv.lock`. Without the extra, the detector fails when the layer is created, with the command to install it; the demo, tests, and CI don't need it.
+- Presidio's names become this repo's labels; `LOCATION` becomes `ADDRESS`. An `entities` setting picks what is looked for, and names outside the mapping become `OTHER`.
+- Three of Presidio's defaults are changed. Its DEBUG logs contain words from the text, so its logger is raised to WARNING. Its email check downloads a list of domain endings the first time, so the copy that comes with `tldextract` is used. It downloads a missing spaCy model, so a missing model is an error instead. Tests check all three with the network blocked.
+- The model loads once (a few seconds); each request runs in a thread, one at a time. On one developer machine, a short prompt took about 12 ms after the first, and the process used about 700 MB of memory. These are rough figures; 12B measures properly.
+- [presidio.yaml](layers/eap_sanitization/reference/examples/presidio.yaml): regex and Presidio together. The design, extension points, checklist, and adapters README describe the adapter; two threat notes are added.
+- Change from the plan: labels Presidio returns outside the mapping are kept as `OTHER`, as the design already required, instead of being ignored. The code is a module of the package rather than a subfolder of `adapters/`, so the config can name it; only its dependencies are optional.
+- Limits: tests that need the real model are skipped unless the extra is installed, so CI doesn't run them; English only.

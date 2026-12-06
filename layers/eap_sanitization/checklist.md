@@ -6,7 +6,8 @@ Targets to start from, not measurements. Replace them with your own numbers.
 
 | Area | Target | Notes |
 |---|---|---|
-| Latency (p95 added by this layer) | 20 ms regex; 200 ms Presidio; 500 ms cloud | Depends on text length and detectors |
+| Latency (p95 added by this layer) | 20 ms regex; 200 ms Presidio; 500 ms cloud | Depends on text length and detectors. Presidio's first request after start is slower |
+| Memory | About 700 MB per process with Presidio | Measured once on one developer machine, with `en_core_web_lg`. Loading it takes a few seconds, so load it at start |
 | Throughput | Same as the pipeline | Cloud rate limits can be the bottleneck |
 | Availability | Same as the pipeline | Fails closed: if a detector or the vault is down, requests are blocked |
 | Security | Vault encrypted at rest and in transit; access logged | The in-memory vault has neither; it is for demos |
@@ -53,6 +54,11 @@ For teams taking this layer beyond the reference skeleton.
 - [ ] Expiry and erasure tested
 - [ ] Access limited and logged
 - [ ] Cross-tenant and cross-user lookups tested and refused
+
+**Local models, if used (such as Presidio)**
+- [ ] Model version pinned, and recall measured again when it changes
+- [ ] Memory and start time fit your instances
+- [ ] No network access at runtime, tested with the network blocked
 
 **Cloud detectors, if used**
 - [ ] The account is approved for this data: region, retention, contract

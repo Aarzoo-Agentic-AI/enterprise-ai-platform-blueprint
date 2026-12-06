@@ -1,12 +1,12 @@
 # Adapters
 
-Optional plug-ins for Sanitization & Tokenization, each in its own subfolder and installed as an extra (`uv sync --extra <name>`). The core skeleton never depends on them.
+Detectors that use another product. Each one's dependencies are an optional extra of this package, so the core skeleton never depends on them.
 
-| Adapter | Status |
-|---|---|
-| `presidio` | Stub; working version planned for v0.1 |
-| `aws_comprehend`, `aws_bedrock`, `azure_language` | Stubs; working versions planned for v0.2 |
+| Adapter | Status | Code |
+|---|---|---|
+| `presidio` | Works. Install with `uv sync --all-packages --extra presidio` | [presidio.py](../src/eap_sanitization/presidio.py) |
+| `aws_comprehend`, `aws_bedrock`, `azure_language` | Stubs; working versions planned for v0.2 | [adapters.py](../src/eap_sanitization/adapters.py) |
 
-The stubs are in [adapters.py](../src/eap_sanitization/adapters.py): they check their settings, then refuse to run. Working adapters get their own subfolder here.
+The code is in the package, so the config can name it; only the dependencies are optional. Without the extra, the `presidio` detector fails when the layer is created, with the command to install it. The stubs check their settings, then refuse to run.
 
 How each one maps to the detector interface is in [design.md](../../design.md#detectors).

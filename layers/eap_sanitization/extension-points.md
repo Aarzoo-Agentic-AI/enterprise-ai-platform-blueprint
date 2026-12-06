@@ -1,6 +1,6 @@
 # Sanitization & Tokenization: Extension Points
 
-> The regex detector, the in-memory vault, and the worked example run today. The cloud and Presidio detectors are stubs.
+> The regex detector, the Presidio detector (an optional extra), the in-memory vault, and the worked example run today. The cloud detectors are stubs.
 
 ## What you can replace or add
 
@@ -72,7 +72,7 @@ Extra settings in the config, such as `level: 2`, are passed to the detector whe
 
 ## Adding a cloud detector
 
-Finish one of the stubs in [adapters.py](reference/src/eap_sanitization/adapters.py):
+Finish one of the stubs in [adapters.py](reference/src/eap_sanitization/adapters.py). [presidio.py](reference/src/eap_sanitization/presidio.py) is a finished adapter to copy from: an optional extra, a label mapping, and the analyzer loaded once.
 
 1. Install the provider's SDK as an optional extra, so the core never depends on it.
 2. Sign in with a role or managed identity. Never put keys in the config.
@@ -99,5 +99,6 @@ Pass your own to `load_layers(..., vault=...)`.
 - Depend only on `eap_contracts` and this package, never on another layer's package.
 - Respect the layer's `timeout_ms`; the pipeline applies the fail mode on timeout.
 - Return an empty list when nothing is found. Raise only when detection didn't work.
-- Never log raw prompts or restored personal data, including in exception messages.
+- Never log raw prompts or restored personal data, including in exception messages. Check the libraries you call too: Presidio writes words from the text at DEBUG level, so its adapter raises that logger's level.
+- Don't reach the network unless the detector is a cloud one. Test it with the network blocked: libraries download things the first time they run.
 - Be safe for concurrent use: one detector serves many requests.

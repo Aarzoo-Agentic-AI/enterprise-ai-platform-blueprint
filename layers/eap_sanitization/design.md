@@ -94,7 +94,7 @@ To use other detectors, change only the list and the timeout:
   timeout_ms: 2000
   detectors:
     - type: regex
-    - type: presidio            # local
+    - type: presidio            # local; needs the presidio extra
       language: en
       min_score: 0.5
     # - type: azure_language    # cloud: receives the raw text
@@ -124,6 +124,23 @@ To use other detectors, change only the list and the timeout:
 | `aws_bedrock` | AWS | Stub | **No** | Returns `type` and the matched text (`match`). The adapter must find every occurrence of `match`, and fail if there is none |
 
 A stub reads its settings, then raises a clear "not implemented" error when the layer is created, so a half-finished adapter can't run unnoticed. The stubs aren't finished in v0.1 because they can't be tested without cloud accounts.
+
+**The Presidio detector** ([presidio.py](reference/src/eap_sanitization/presidio.py)) runs Presidio's analyzer with spaCy's `en_core_web_lg`, both pinned in `uv.lock`. Settings: `language`, `spacy_model`, and `entities`, the Presidio names to look for.
+
+| Presidio | Label here | Notes |
+|---|---|---|
+| `PERSON` | `PERSON` | From the spaCy model |
+| `LOCATION` | `ADDRESS` | Also cities, countries, and streets without a number, so more is hidden than an address |
+| `EMAIL_ADDRESS`, `PHONE_NUMBER`, `CREDIT_CARD`, `IBAN_CODE`, `IP_ADDRESS`, `US_SSN` | `EMAIL`, `PHONE`, `CREDIT_CARD`, `IBAN`, `IP_ADDRESS`, `US_SSN` | Patterns with checks and context words |
+| Others you add to `entities`, such as `US_PASSPORT` | `OTHER` | Kept, never dropped |
+
+Organizations, dates, and nationalities aren't looked for by default. Three of Presidio's defaults are changed, because this layer must not leak text or reach the network:
+
+- **Logging:** at DEBUG level Presidio logs words from the text. The adapter raises its logger to WARNING, unless the application already set INFO or higher.
+- **Email check:** Presidio's email recognizer downloads a list of domain endings the first time. The adapter uses the copy that comes with `tldextract`.
+- **Missing model:** Presidio downloads a spaCy model that isn't installed. The adapter refuses instead, so what runs is what the lock file pins.
+
+The model is loaded once, when the layer is created, which takes a few seconds. Requests then use the analyzer one at a time, in a separate thread, so the layer's timeout still works. Presidio doesn't say whether the analyzer can be used from several threads at once.
 
 **What regex can and can't find:**
 
@@ -223,7 +240,8 @@ Collected here on the design day and assembled into `governance/threat-model.md`
 | Prompt injection puts a token in a link to leak it | Detokenize | Not restored inside URLs; flagged | Link forms the patterns don't know; other channels, such as tools called with the reply |
 | Raw data sent to a cloud detector | Cloud adapters | Off by default; marked in the config | Provider retention and access |
 | Raw data in a cloud response or its logs (Bedrock returns the original value in `match`) | Cloud adapters | Never log responses | Logging turned on in the cloud account |
-| Raw data in logs or the audit trail | Whole layer | Findings hold labels and counts only; errors carry no text | Third-party libraries that log input |
+| Raw data in logs or the audit trail | Whole layer | Findings hold labels and counts only; errors carry no text; Presidio's DEBUG logging is turned off | Other libraries that log input; an application that sets Presidio's logger to DEBUG after the layer is created |
+| A local detector reaches the network | Presidio adapter | The domain list that ships with `tldextract`; no model downloads. Tested with the network blocked | Changes in later Presidio versions; test again when upgrading |
 | Slow patterns or huge inputs (denial of service) | Detectors | Limited repetition in patterns, tested on 100,000-character texts; size limit; timeout | The timeout can't interrupt a pattern that is running. Hostile text at the size limit took about 1.5 seconds on one developer machine, and holds up other requests meanwhile. Lower `max_chars`, or run detection in its own process |
 | Identification from context ("the CFO of…") | Design limit | None | **High** for small groups |
 

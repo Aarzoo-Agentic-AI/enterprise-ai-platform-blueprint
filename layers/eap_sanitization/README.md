@@ -72,6 +72,12 @@ pipeline = Pipeline(config, layers=[sanitize, ..., detokenize], call=gateway)
 
 See it run with `uv run tasks.py demo`. The example settings are in [reference/examples/](reference/examples/).
 
+To add Presidio, which finds names and places, install its extra and use [presidio.yaml](reference/examples/presidio.yaml). The extra installs a 425 MB spaCy model, and each process that loads it uses about 700 MB of memory.
+
+```
+uv sync --all-packages --extra presidio
+```
+
 ## In this folder
 
 | File | What's in it |
@@ -79,10 +85,10 @@ See it run with `uv run tasks.py demo`. The example settings are in [reference/e
 | [design.md](design.md) | Components, data flow, patterns and trade-offs, decision guide, threat notes, tooling landscape |
 | [extension-points.md](extension-points.md) | How to plug in your own detector or vault, with one worked example |
 | [checklist.md](checklist.md) | NFRs, risks and limits, anti-patterns, production-readiness checklist |
-| [reference/](reference/) | Code, config, examples, and tests. Presidio, AWS, and Azure are stubs |
+| [reference/](reference/) | Code, config, examples, and tests. Presidio works as an optional extra; AWS and Azure are stubs |
 
 ## Status and roadmap
 
-- **Now:** both layers work in the pipeline, with the regex detector, tokens, mask and redact, an in-memory vault, and restoring in whole and streamed replies. Presidio, AWS, and Azure are stubs.
-- **Next, for v0.1:** Presidio adapter, compared with regex on a public dataset.
+- **Now:** both layers work in the pipeline, with the regex detector, tokens, mask and redact, an in-memory vault, and restoring in whole and streamed replies. The Presidio detector works as an optional extra. AWS and Azure are stubs.
+- **Next, for v0.1:** Presidio compared with regex on a public dataset.
 - **Later (v0.2):** working AWS and Azure adapters.

@@ -1,0 +1,13 @@
+# Regex and Presidio together: regex for data with a clear shape, Presidio for names and
+# places. Needs the extra: uv sync --all-packages --extra presidio
+sanitization:
+  strategy: tokenize
+  per_label:
+    CREDIT_CARD: mask
+  timeout_ms: 2000              # Presidio takes longer than regex, most of all the first time
+  detectors:
+    - type: regex
+    - type: presidio            # local: the text doesn't leave this machine
+      language: en
+      spacy_model: en_core_web_lg
+      min_score: 0.5            # Presidio's scores; regex scores are always 1

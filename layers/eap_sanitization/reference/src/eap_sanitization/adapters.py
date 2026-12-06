@@ -1,8 +1,8 @@
-"""Detectors that use another product: stubs for now.
+"""Detectors that use a cloud service: stubs for now, planned for v0.2.
 
 A stub checks its settings, then raises when it is created, so a half-finished adapter
-can't run unnoticed. Presidio is planned for v0.1, AWS and Azure for v0.2.
-design.md shows how each one maps to spans.
+can't run unnoticed. design.md shows how each one maps to spans. The working Presidio
+detector is in presidio.py.
 """
 
 from __future__ import annotations
@@ -22,12 +22,6 @@ class _Stub(BaseModel):
 
     async def detect(self, text: str) -> list[Span]:
         raise NotImplementedError
-
-
-class PresidioDetector(_Stub):
-    """Local. TODO(extension): call Presidio's analyzer."""
-
-    language: str = "en"
 
 
 class AwsComprehendDetector(_Stub):

@@ -13,9 +13,9 @@ from eap_sanitization.adapters import (
     AwsBedrockDetector,
     AwsComprehendDetector,
     AzureLanguageDetector,
-    PresidioDetector,
 )
 from eap_sanitization.patterns import RegexDetector
+from eap_sanitization.presidio import PresidioDetector
 from eap_sanitization.spans import Detector, Selected
 
 Strategy = Literal["tokenize", "mask", "redact"]
