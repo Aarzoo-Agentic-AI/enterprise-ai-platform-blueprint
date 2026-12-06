@@ -7,13 +7,13 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Part | State |
 |---|---|
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
-| Sanitization & Tokenization | Working in the pipeline, with the regex detector, and Presidio as an optional extra. AWS and Azure are stubs |
+| Sanitization & Tokenization | Reference: working in the pipeline with the regex detector, and Presidio as an optional extra; both measured on synthetic and public data. AWS and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Nine placeholder layers, reference solution, governance | Not started |
 
-**Next:** 12B: regex and Presidio compared on the public PII sample.
+**Next:** 12C: the nine placeholder layers.
 
 ## Week 1: Foundation and first layer design
 
@@ -278,3 +278,13 @@ Turns the Day 9 design into working code.
 - [presidio.yaml](layers/eap_sanitization/reference/examples/presidio.yaml): regex and Presidio together. The design, extension points, checklist, and adapters README describe the adapter; two threat notes are added.
 - Change from the plan: labels Presidio returns outside the mapping are kept as `OTHER`, as the design already required, instead of being ignored. The code is a module of the package rather than a subfolder of `adapters/`, so the config can name it; only its dependencies are optional.
 - Limits: tests that need the real model are skipped unless the extra is installed, so CI doesn't run them; English only.
+
+**12B: Regex and Presidio measured** ([benchmarks/sanitization.py](benchmarks/sanitization.py), [results](benchmarks/results/sanitization.md#regex-and-presidio-side-by-side))
+- [pii_dataset.py](benchmarks/pii_dataset.py) downloads the Gretel file from the pinned commit into `benchmarks/.cache/`, checks its SHA-256, picks the 300 rows with the lowest `uid` hashes, and checks the sample's hash against DATASETS.md; both matched. Values are placed by searching the text: each appeared exactly once, and none overlapped. Reading the file needs `pyarrow`, added to the dev dependencies only.
+- Regex, Presidio, and both, with the settings in [presidio.yaml](layers/eap_sanitization/reference/examples/presidio.yaml) (Presidio `min_score: 0.5`, chosen before the run). Run once with `--write`; not tuned.
+- Gretel sample, 725 values: regex hid 379 (52%), Presidio 402 (55%), both 533 (74%); precision 98%, 89%, 91%. Names: regex 23 of 191, Presidio 164. Dates of birth: regex 114 of 165, Presidio 0. Addresses: 2 of 79 at best; Presidio marks the street or city, not the whole address. Card numbers failing the Luhn check: 0 of 14 for all.
+- Synthetic prompts, 93 values: regex 56 (60%), Presidio 60 (65%), both 76 (82%); names 25 of 30 with Presidio.
+- Time per text on the Gretel sample (median 188 characters): regex p50 0.37 ms, p95 0.75 ms; Presidio p50 21.63 ms, p95 52.06 ms.
+- The regex part of the results is still checked by a test everywhere; the regex and Presidio part only where the extra and the download are present. The scoring rules gained one: a finding on a value the benchmark ignores counts neither way, as DATASETS.md already said.
+- The sanitization README, design, and checklist have the numbers; the recommendation is regex and Presidio together, and two risks are added: Presidio alone misses dates of birth, and no detector here hides whole addresses.
+- Limits: synthetic documents with some label errors, so compare the detectors rather than reading the numbers as absolute; one computer; English only.

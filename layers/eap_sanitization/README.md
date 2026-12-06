@@ -61,6 +61,22 @@ The regex detector on 62 synthetic prompts, with no tuning after the first run. 
 
 56 of 58 findings were right (97%). **Use regex alone only for fixed formats.** For names and addresses, add another detector.
 
+**Regex and Presidio** on 300 documents of the public [Gretel](../../benchmarks/DATASETS.md#gretel-pii-masking-english) dataset, which this repo's author didn't write, with the settings in [presidio.yaml](reference/examples/presidio.yaml). Run once, with no tuning. [All results](../../benchmarks/results/sanitization.md#regex-and-presidio-side-by-side).
+
+| Data | Regex | Presidio | Both |
+|---|---|---|---|
+| **Names** | 23 of 191 | 164 of 191 | 164 of 191 |
+| Emails, IP addresses, US Social Security numbers | 194 of 194 | 194 of 194 | 194 of 194 |
+| Card numbers | 25 of 40 | 23 of 40 | 25 of 40 |
+| Phone numbers | 23 of 56 | 19 of 56 | 34 of 56 |
+| Dates of birth | 114 of 165 | 0 of 165 | 114 of 165 |
+| **Addresses** | 0 of 79 | 2 of 79 | 2 of 79 |
+| **All** | **379 of 725 (52%)** | **402 of 725 (55%)** | **533 of 725 (74%)** |
+| Findings that were right | 98% | 89% | 91% |
+| Time per text (p50 / p95) | 0.37 / 0.75 ms | 21.63 / 52.06 ms | 19.75 / 45.35 ms |
+
+**Use both.** Presidio finds names; regex finds dates of birth and the formats Presidio skips. On the synthetic prompts, both together hid 76 of 93 values (82%). **Neither hides addresses:** Presidio marks the street or the city, which leaves the rest of the address. The 14 card numbers that fail the Luhn check were missed by every detector, on purpose. About 1 value in 4 still got through: this layer reduces what is sent, and doesn't stop it.
+
 ## Use it
 
 ```python

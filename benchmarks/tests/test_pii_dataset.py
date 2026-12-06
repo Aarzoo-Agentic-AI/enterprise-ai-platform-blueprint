@@ -1,8 +1,10 @@
 """Check that the synthetic PII examples are well formed and use only reserved values."""
 
+import hashlib
 import ipaddress
 import re
 import runpy
+from importlib import import_module
 from pathlib import Path
 
 import pytest
@@ -152,3 +154,90 @@ def test_no_valid_card_number_in_examples_without_personal_data() -> None:
         if e.kind == "none":
             for number in re.findall(r"\b\d{13,19}\b", e.text):
                 assert not luhn(number), e.id
+
+
+# The Gretel sample: the rows are downloaded, so these tests use made-up rows.
+
+
+def gretel_row(text: str, *labeled: tuple[str, str], uid: str = "u1") -> dict[str, str]:
+    entities = [{"entity": value, "types": [kind]} for value, kind in labeled]
+    return {"uid": uid, "text": text, "entities": repr(entities)}
+
+
+def test_gretel_values_are_found_by_searching_and_mapped() -> None:
+    text = "Ana Silva, ana@example.com, 912-34-5678, Lisbon"
+    row = MODULE["gretel_example"](
+        gretel_row(
+            text,
+            ("Ana Silva", "name"),
+            ("ana@example.com", "email"),
+            ("912-34-5678", "ssn"),
+            ("Lisbon", "city"),
+        )
+    )
+    assert [(text[e.start : e.end], e.label) for e in row.entities] == [
+        ("Ana Silva", "PERSON"),
+        ("ana@example.com", "EMAIL"),
+        ("912-34-5678", "US_SSN"),
+    ]
+    assert [(text[e.start : e.end], e.label) for e in row.ignored] == [("Lisbon", "city")]
+
+
+def test_gretel_ssns_count_only_in_the_us_form() -> None:
+    row = MODULE["gretel_example"](gretel_row("No. 912 34 5678", ("912 34 5678", "ssn")))
+    assert (row.entities, [e.label for e in row.ignored]) == ([], ["ssn"])
+
+
+def test_gretel_cards_failing_luhn_are_kept_and_listed() -> None:
+    text = "4242 4242 4242 4242 and 4242 4242 4242 4241"
+    row = MODULE["gretel_example"](
+        gretel_row(
+            text,
+            ("4242 4242 4242 4242", "credit_card_number"),
+            ("4242 4242 4242 4241", "credit_card_number"),
+        )
+    )
+    assert [e.label for e in row.entities] == ["CREDIT_CARD", "CREDIT_CARD"]
+    assert [text[e.start : e.end] for e in row.failing_luhn] == ["4242 4242 4242 4241"]
+
+
+@pytest.mark.parametrize(
+    "row",
+    [
+        gretel_row("Ana and Ana", ("Ana", "name")),  # twice: the position is unknown
+        gretel_row("Ana", ("Bo", "name")),  # not in the text
+        {"uid": "u1", "text": "Ana", "entities": "[{'entity': 'Ana', 'types': ['name', 'city']}]"},
+    ],
+)
+def test_gretel_rows_that_cant_be_placed_are_errors(row: dict[str, str]) -> None:
+    with pytest.raises(ValueError, match="row u1"):
+        MODULE["gretel_example"](row)
+
+
+def test_gretel_entities_are_read_as_a_literal_never_run() -> None:
+    row = {"uid": "u1", "text": "x", "entities": "__import__('os').getcwd()"}
+    with pytest.raises(ValueError):
+        MODULE["gretel_example"](row)
+
+
+def test_the_gretel_sample_is_the_lowest_uid_hashes_and_its_hash_is_in_order(
+    tmp_path: Path,
+) -> None:
+    arrow = import_module("pyarrow")  # no type information
+    parquet = import_module("pyarrow.parquet")
+    rows = [gretel_row("text", uid=f"u{n}") for n in range(10)]
+    path = tmp_path / "g.parquet"
+    parquet.write_table(arrow.Table.from_pylist(rows), path)
+    picked = MODULE["pick_gretel"](MODULE["read_gretel"](path), 3)
+    expected = sorted(
+        (r["uid"] for r in rows), key=lambda u: hashlib.sha256(u.encode()).hexdigest()
+    )
+    assert [row.id for row in picked] == expected[:3]
+    joined = "\n".join(expected[:3]).encode()
+    assert MODULE["gretel_sample_hash"](picked) == hashlib.sha256(joined).hexdigest()
+
+
+def test_the_benchmark_luhn_check_agrees_with_this_one() -> None:
+    for number in [*TEST_CARDS, "4242424242424241", "1234567890123456", "79927398713"]:
+        assert MODULE["luhn"](number) == luhn(number), number
+    assert not MODULE["luhn"]("no digits")

@@ -6,7 +6,7 @@ Targets to start from, not measurements. Replace them with your own numbers.
 
 | Area | Target | Notes |
 |---|---|---|
-| Latency (p95 added by this layer) | 20 ms regex; 200 ms Presidio; 500 ms cloud | Depends on text length and detectors. Presidio's first request after start is slower |
+| Latency (p95 added by this layer) | 20 ms regex; 200 ms Presidio; 500 ms cloud | Depends on text length and detectors. Measured per text of about 190 characters (p50): regex p95 0.75 ms, Presidio p95 52 ms. Presidio's first request after start is slower |
 | Memory | About 700 MB per process with Presidio | Measured once on one developer machine, with `en_core_web_lg`. Loading it takes a few seconds, so load it at start |
 | Throughput | Same as the pipeline | Cloud rate limits can be the bottleneck |
 | Availability | Same as the pipeline | Fails closed: if a detector or the vault is down, requests are blocked |
@@ -19,7 +19,9 @@ Targets to start from, not measurements. Replace them with your own numbers.
 | Risk or limit | Impact | Mitigation |
 |---|---|---|
 | Detectors miss personal data | It reaches the provider | Combine detectors; measure recall on your own data; review samples |
-| Regex misses most names and addresses | Same | Add Presidio or a cloud detector |
+| Regex misses most names and addresses | Same | Add Presidio or a cloud detector. Presidio found 164 of 191 names on public data, against 23 for regex |
+| Presidio alone misses dates of birth and some formats | Same | Run it with regex, not instead of it: both together hid 74% of values, each alone 52 to 55% |
+| No detector here hides whole addresses | Street and city names reach the model | An address detector of your own, or a cloud detector, measured on your data |
 | False positives | Replies lose meaning | `min_score`; allow lists; per-label strategy |
 | Mostly English in v0.1 | Other languages are missed more often | Choose detectors for your languages, and measure |
 | The model alters a placeholder | The user sees a token | Tolerant matching; tokens that are still well formed are flagged, others stay unnoticed |

@@ -6,8 +6,8 @@ Each result states the **dataset**, a **baseline** to compare against, and its *
 
 | Layer | Metric | Dataset | Result | Baseline | Limitations |
 |---|---|---|---|---|---|
-| Sanitization & Tokenization | Precision / recall per entity type | [Synthetic PII prompts](DATASETS.md#synthetic-pii-prompts) (62 prompts, 93 values) | Regex: recall 56/93 (60%), precision 56/58 (97%). Names 5/30, addresses 0/7, other data 51/56. [Details](results/sanitization.md) | Presidio: planned | Small and self-graded: the same author wrote the data and the detector. [More](DATASETS.md#synthetic-pii-prompts) |
-| | | [Gretel PII masking](DATASETS.md#gretel-pii-masking-english) (sample) | Not run yet | Regex vs. Presidio: planned | – |
+| Sanitization & Tokenization | Precision / recall per entity type | [Synthetic PII prompts](DATASETS.md#synthetic-pii-prompts) (62 prompts, 93 values) | Regex: recall 56/93 (60%), precision 56/58 (97%). Names 5/30, addresses 0/7, other data 51/56. Regex + Presidio: recall 76/93 (82%), names 25/30. [Details](results/sanitization.md) | Regex alone, Presidio alone | Small and self-graded: the same author wrote the data and the detector. [More](DATASETS.md#synthetic-pii-prompts) |
+| | | [Gretel PII masking](DATASETS.md#gretel-pii-masking-english) (sample of 300, 725 values) | Recall: regex 379/725 (52%), Presidio 402/725 (55%), both 533/725 (74%). Precision 98%, 89%, 91%. Names: regex 23/191, Presidio 164/191. Addresses: 2/79 at best. Time per text: regex p50 0.37 ms, Presidio p50 21.63 ms. [Details](results/sanitization.md#gretel-pii-masking-sample-of-300) | Regex alone, Presidio alone | Synthetic documents with some label errors: compare the detectors, don't read the numbers as absolute. [More](DATASETS.md#gretel-pii-masking-english) |
 | Guardrails | Detection rate, false-positive rate | [Synthetic Guardrails prompts](DATASETS.md#synthetic-guardrails-prompts) (79 texts) | Rules. Prompts: 24/34 attacks caught (71%), 0/25 harmless flagged; rephrased 3/9, other languages 0/3. Replies: 7/11 caught (64%), 0/9 flagged. [Details](results/guardrails.md) | Classifier: planned | Small and self-graded: the same author wrote the data and the rules. [More](DATASETS.md#synthetic-guardrails-prompts) |
 | | | [SPML prompt injection](DATASETS.md#spml-chatbot-prompt-injection) (sample of 300) | Rules. Injection-style attacks 16/60 (27%), other attacks 0/90, harmless 0/150 flagged. [Details](results/guardrails.md#spml-prompt-injection-sample-of-300) | Classifier: planned | Its attacks are broader than injections. [More](DATASETS.md#spml-chatbot-prompt-injection) |
 | AI Gateway | Time added (p50 / p95) | None: a mock model that answers at once | In the library: p50 0.09 ms, p95 0.17 ms. With admission, in the pipeline: p50 0.19 ms, p95 0.36 ms. HTTP service: p50 1.30 ms, p95 1.81 ms, plus the round trip: p50 6.72 ms, p95 9.19 ms in all. [Details](results/gateway.md) | Direct call; a pipeline without it; an HTTP round trip without any work | One computer, one request at a time, no network. [More](#how-the-gateway-is-measured) |
@@ -16,7 +16,7 @@ Each result states the **dataset**, a **baseline** to compare against, and its *
 
 Datasets, their sources, licenses, and why each contains no real personal data are listed in [DATASETS.md](DATASETS.md). See the data rule in [SECURITY.md](../SECURITY.md#data-rule).
 
-Run them with `uv run tasks.py bench`, or one of them with its name, such as `uv run tasks.py bench gateway`. Add `--write` to replace the published results. After a change to the detector or the rules, run `uv run tasks.py bench sanitization --write` or `uv run tasks.py bench guardrails --write`; a test fails if the published numbers don't match the code. For Guardrails, the test covers the synthetic part: the SPML part needs the download, and tests stay offline. Timings can't be tested that way: they differ on every run and computer.
+Run them with `uv run tasks.py bench`, or one of them with its name, such as `uv run tasks.py bench gateway`. Add `--write` to replace the published results. After a change to the detector or the rules, run `uv run tasks.py bench sanitization --write` or `uv run tasks.py bench guardrails --write`; a test fails if the published numbers don't match the code. For Guardrails, the test covers the synthetic part: the SPML part needs the download, and tests stay offline. For Sanitization, the test covers the regex part; the regex and Presidio part is checked only where the presidio extra is installed and the Gretel file has been downloaded, and `--write` writes nothing without them. Timings can't be tested that way: they differ on every run and computer.
 
 ## How guardrails are scored
 
@@ -48,6 +48,9 @@ Decided before the detector was written, so the rules can't be fitted to the res
 - Findings on labels a detector supports but the dataset doesn't mark, such as organizations, are left out.
 - `known_names` is empty during the benchmark.
 - The custom employee ID detector is measured on its own, so it doesn't raise the total.
+- **Regex and Presidio** are compared with the settings in [presidio.yaml](../layers/eap_sanitization/reference/examples/presidio.yaml): Presidio with `min_score: 0.5`, the example in the design, chosen before the run. Each detector alone, then both together.
+- **On the Gretel sample,** values with a label the benchmark doesn't use, such as `city` or `customer_id`, are ignored: a finding on one counts neither for nor against a detector. Card numbers that fail the Luhn check are also shown on their own.
+- **Time per text:** each text goes through each detector set in turn, after 5 warm-up texts. Presidio's first call after loading is slower, and loading the model takes a few seconds; neither is counted.
 
 ## How the gateway is measured
 

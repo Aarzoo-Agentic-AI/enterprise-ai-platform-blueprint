@@ -12,6 +12,7 @@ dev = [
     "httpx>=0.27",
     "mypy>=1.10",
     "pre-commit>=4",
+    "pyarrow>=18",  # reads the Gretel PII dataset in the sanitization benchmark
     "pytest>=8",
     "ruff>=0.6",
     "types-PyYAML>=6",

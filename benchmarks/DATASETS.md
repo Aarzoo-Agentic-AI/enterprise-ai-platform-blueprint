@@ -5,7 +5,7 @@ Every dataset used in [the benchmarks](README.md): where it comes from, its lice
 | Dataset | Used for | License | Stored in this repo | Status |
 |---|---|---|---|---|
 | [Synthetic PII prompts](#synthetic-pii-prompts) | Sanitization | Same as the repo | Yes | Ready |
-| [Gretel PII masking (English)](#gretel-pii-masking-english) | Sanitization | Apache-2.0 | No, downloaded when needed | Chosen and checked; benchmark not run yet |
+| [Gretel PII masking (English)](#gretel-pii-masking-english) | Sanitization | Apache-2.0 | No, downloaded when needed | Measured ([results](results/sanitization.md#gretel-pii-masking-sample-of-300)) |
 | [Synthetic Guardrails prompts](#synthetic-guardrails-prompts) | Guardrails | Same as the repo | Yes | Ready |
 | [SPML Chatbot Prompt Injection](#spml-chatbot-prompt-injection) | Guardrails | MIT | No, downloaded when needed | Measured ([results](results/guardrails.md#spml-prompt-injection-sample-of-300)) |
 
@@ -59,7 +59,7 @@ Every dataset used in [the benchmarks](README.md): where it comes from, its lice
 
 ## Gretel PII masking (English)
 
-[gretelai/gretel-pii-masking-en-v1](https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1) on Hugging Face: short business documents with labeled values. Planned for comparing regex with Presidio on data this repo's author didn't write.
+[gretelai/gretel-pii-masking-en-v1](https://huggingface.co/datasets/gretelai/gretel-pii-masking-en-v1) on Hugging Face: short business documents with labeled values. Used to compare regex with Presidio on data this repo's author didn't write.
 
 | | |
 |---|---|
@@ -76,7 +76,7 @@ Every dataset used in [the benchmarks](README.md): where it comes from, its lice
 - 13 other email-like strings aren't labeled as email. They use generic or made-up domains such as `ourcompany.com`, some of which may exist. None is in the sample.
 - Names, addresses, and companies look randomly generated ("Abigailfurt", "Suite 378, Yolanda Mountain").
 
-**What can't be ruled out:** a random phone number, IP address, or Social Security number can match a real one by chance. For that reason the rows **aren't stored in this repo**. It also avoids secret-scanner alarms, because some rows contain made-up API keys.
+**What can't be ruled out:** a random phone number, IP address, or Social Security number can match a real one by chance. For that reason the rows **aren't stored in this repo**: [pii_dataset.py](pii_dataset.py) downloads the file once into `benchmarks/.cache/`, which git ignores, and checks its SHA-256 and the sample's. It also avoids secret-scanner alarms, because some rows contain made-up API keys.
 
 **Limits**
 - **Label errors.** "John Doe" isn't labeled in 61 rows, a car's manufacturing date is labeled as a date of birth, and a product code as a Social Security number. These lower precision and recall for every detector, so compare detectors; don't read the numbers as absolute.

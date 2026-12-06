@@ -156,6 +156,8 @@ The model is loaded once, when the layer is created, which takes a few seconds. 
 
 These were the expectations before the code was written. The [measured numbers](../../benchmarks/results/sanitization.md) are broadly in line with them, on a small sample. Dates of birth are reported only after a cue such as "born on".
 
+On public data, regex and Presidio miss different things, so the recommended choice is both: each alone hid 52 to 55% of the values in the Gretel sample, both together 74%. Presidio found most names, but no dates of birth, and fully hid only 2 of 79 addresses. [Results](../../benchmarks/results/sanitization.md#regex-and-presidio-side-by-side).
+
 ## Tokens and the vault
 
 **Format.** `<LABEL_n>`, numbered in order of appearance within a scope. The same value gets the same token within a scope. Numbers start again in each scope, so `<PERSON_1>` links nothing across them.
