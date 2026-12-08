@@ -8,7 +8,7 @@ from __future__ import annotations
 
 from pathlib import Path
 
-from eap_contracts import Context, Message, Principal
+from eap_contracts import Context, Layer, Message, ModelCall, Principal
 from eap_finops import SpendStore
 from eap_finops import load_layers as load_finops
 from eap_gateway import load_gateway
@@ -35,6 +35,16 @@ def build(
 
     `store` holds the spending; without one, each pipeline starts at 0.
     """
+    layers, call = parts(first_model, store, audit_file)
+    return Pipeline(load_config(CONFIGS / "pipeline.yaml"), layers=layers, call=call)
+
+
+def parts(
+    first_model: Scenario = "normal",
+    store: SpendStore | None = None,
+    audit_file: Path = AUDIT_FILE,
+) -> tuple[list[Layer], ModelCall]:
+    """The layers and the model call that `build()` puts together, each from its config."""
     providers = {
         "primary": MockProvider(first_model, name="primary"),
         "backup": MockProvider(name="backup"),
@@ -46,20 +56,17 @@ def build(
     budget_check, meter = load_finops(CONFIGS / "finops.yaml", store=store)
     if guard_input is None or guard_output is None:
         raise ValueError("guardrails.yaml must have both input and output checks")
-    return Pipeline(
-        load_config(CONFIGS / "pipeline.yaml"),
-        layers=[
-            admit,
-            budget_check,
-            sanitize,
-            guard_input,
-            guard_output,
-            detokenize,
-            meter,
-            AuditLog(audit_file),
-        ],
-        call=gateway,
-    )
+    layers: list[Layer] = [
+        admit,
+        budget_check,
+        sanitize,
+        guard_input,
+        guard_output,
+        detokenize,
+        meter,
+        AuditLog(audit_file),
+    ]
+    return layers, gateway
 
 
 def request(request_id: str, prompt: str, route: str = "chat-standard") -> Context:

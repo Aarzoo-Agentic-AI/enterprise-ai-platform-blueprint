@@ -2,6 +2,8 @@
 
 One request's path through the v0.1 pipeline, step by step, followed by what changes when a request is blocked, a layer fails, or the reply is streamed. All data shown is synthetic.
 
+This page is written before the code and shows every layer on its own. For the same flow as it runs, with the real settings, see the [regulated chatbot](../solutions/regulated-chatbot/#architecture) and `uv run tasks.py demo`.
+
 ## The example request
 
 A user of a support chatbot (tenant `acme`) writes:

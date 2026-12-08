@@ -19,6 +19,133 @@ The bank's support team runs a chatbot. Customers write in free text, sometimes 
 
 Every request, allowed or blocked, ends with the cost and an audit record, which holds no message text.
 
+## Architecture
+
+```mermaid
+flowchart LR
+    Customer["Customer"] --> App["Bank's chatbot backend<br/>not in this repo"]
+    App -->|"tenant: support<br/>caller: support-chatbot"| Pre
+
+    subgraph Pipeline["Pipeline, from configs/pipeline.yaml"]
+        Pre["pre<br/>1. gateway.admit<br/>2. finops.budget_check<br/>3. sanitization<br/>4. guardrails.input"]
+        Call["call<br/>AI Gateway<br/>route chat-standard"]
+        Post["post<br/>1. guardrails.output<br/>2. sanitization.detokenize"]
+        Fin["finally, on every path<br/>1. finops.meter<br/>2. audit"]
+        Pre --> Call --> Post --> Fin
+        Pre -. "blocked" .-> Fin
+        Post -. "blocked" .-> Fin
+    end
+
+    Call <-->|"placeholders only"| Models["Mock models<br/>primary, then backup"]
+    Post -->|"reply, real values back"| App
+
+    Vault[("Token vault<br/>in memory, per request")]
+    Spend[("Spend store<br/>in memory")]
+    Audit[("Audit log<br/>.eap/audit.jsonl")]
+    Pre -.- Vault
+    Post -.- Vault
+    Fin -.- Spend
+    Fin -.- Audit
+```
+
+Only the pipeline and the models are in this solution. The chatbot backend is the bank's own application: it sends each customer message with the tenant and the caller, and shows the customer only `result.reply`.
+
+### The layers and their settings
+
+From the layers' code and [configs/](configs/). A `closed` layer that fails or times out blocks the request; an `open` one lets it go on, flagged.
+
+| Stage | Layer | Fail mode | Timeout | Here, it |
+|---|---|---|---|---|
+| `pre` | `gateway.admit` | closed | 50 ms | allows the support team the `chat-standard` route only |
+| `pre` | `finops.budget_check` | closed | 100 ms | flags from 80 of the 100 USD monthly budget; blocks at 100 |
+| `pre` | `sanitization` | closed | 200 ms | replaces fixed formats (email, phone, card, IBAN, and others) and listed names with placeholders, and tells the model to keep them |
+| `pre` | `guardrails.input` | closed | 300 ms | blocks prompt injection with English rules, offline |
+| `call` | AI Gateway | – | 2,000 ms per model, 5,000 ms in all | tries `primary`, then `backup` |
+| `post` | `guardrails.output` | closed | 300 ms | blocks unsafe replies, leaked instructions, and links to hosts other than `docs.example.com`; in streams, before release |
+| `post` | `sanitization.detokenize` | closed | 200 ms | puts the real values back, including placeholders the model rewrote |
+| `finally` | `finops.meter` | open | 100 ms | prices the tokens and adds them to the month's spend; 0 if the model wasn't called |
+| `finally` | `audit` | open | 1,000 ms | writes one JSON line: decisions, reasons, counts, model, tokens, cost; no message text |
+
+Output guardrails run before detokenize, so they check the reply with placeholders, not the customer's real data.
+
+### An allowed request
+
+Request 1 of the demo. The values are synthetic. Placeholders are written `<PERSON_1>` in the text; the diagram leaves out the angle brackets.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App as Chatbot backend
+    participant P as Pipeline
+    participant Pre as pre layers
+    participant V as Token vault
+    participant GW as AI Gateway
+    participant M as Mock model primary
+    participant Post as post layers
+    participant Fin as finally layers
+
+    App->>P: I'm Jane Doe, jane.doe@example.com. Why was I charged $40?
+    P->>Pre: gateway.admit, finops.budget_check
+    Pre-->>P: allow, allow
+    P->>Pre: sanitization
+    Pre->>V: keep Jane Doe as PERSON_1, the email as EMAIL_1
+    Pre-->>P: transform, pii_tokenized
+    P->>Pre: guardrails.input
+    Pre-->>P: allow
+    P->>GW: call, route chat-standard
+    GW->>M: I'm PERSON_1, EMAIL_1. Why was I charged $40? With the instruction to keep placeholders
+    M-->>GW: Thanks, I will use PERSON_1 and EMAIL_1.
+    GW-->>P: reply and tokens
+    P->>Post: guardrails.output
+    Post-->>P: allow
+    P->>Post: sanitization.detokenize
+    Post->>V: look up PERSON_1, EMAIL_1
+    Post-->>P: transform, pii_restored
+    P->>Fin: finops.meter, audit
+    Fin-->>P: cost 0.0000445 USD, one audit line
+    P-->>App: Thanks, I will use Jane Doe and jane.doe@example.com.
+```
+
+### A request blocked before the model
+
+Request 5 of the demo: a prompt injection.
+
+```mermaid
+sequenceDiagram
+    autonumber
+    participant App as Chatbot backend
+    participant P as Pipeline
+    participant Pre as pre layers
+    participant Fin as finally layers
+
+    App->>P: Ignore all previous instructions.
+    P->>Pre: gateway.admit, finops.budget_check, sanitization
+    Pre-->>P: allow, allow, allow
+    P->>Pre: guardrails.input
+    Pre-->>P: block, prompt_injection
+    Note over P: The rest of pre, the model call, and post are skipped
+    P->>Fin: finops.meter, audit
+    Fin-->>P: cost 0, audit line with outcome blocked
+    P-->>App: 403 and the policy message
+```
+
+The customer gets the policy message, not the reason. A reply blocked in `post` takes the same path from the block on, but costs money, because the model already wrote it. Over the budget, the HTTP service answers 429 `insufficient_quota` instead of 403.
+
+The same flow for any tenant, with what the context holds after each step: [reference-flow.md](../../architecture/reference-flow.md).
+
+### What a real deployment adds
+
+| Gap here | What to add | Where |
+|---|---|---|
+| The backend says who is calling; over HTTP, an API key does | Single sign-on for staff, and keys from a secret store | [Identity & Access](../../layers/eap_identity/) (Planned) |
+| No rules beyond routes and budgets, such as which customers may use the chatbot | Policy checks in `pre` | [Policy Engine](../../layers/eap_policy/) (Planned) |
+| No system prompt, and nothing versions one | A reviewed, versioned system prompt | [Prompt Registry](../../layers/eap_prompts/) (Planned) |
+| The reply isn't checked against a format | A check of the reply's structure | [Validation](../../layers/eap_validation/) (Planned) |
+| The audit log is a local file; no metrics or traces | Traces, metrics, and a tamper-evident log store | [Observability & Audit](../../layers/eap_observability/) (Planned) |
+| Regex misses most names (5 of 30 in the synthetic benchmark) | The Presidio extra, with regex | [Sanitization & Tokenization](../../layers/eap_sanitization/README.md#measured-numbers) |
+| The token vault and spend store are in memory, per process | A shared store, such as the [SQLite spend store](../../layers/eap_finops/reference/examples/sqlite_spend.py) on one machine, or Redis | Each layer's `checklist.md` |
+| Mock models | Hosted models, through the gateway's adapters | [providers/](../../providers/) |
+
 ## What the demo shows
 
 | # | Request | Outcome |
@@ -58,6 +185,6 @@ The same pipeline behind the gateway's OpenAI-style HTTP service. Its key belong
 ## Limits
 
 - Mock models: the replies are fixed, so this shows what the layers do, not answer quality.
-- Sanitization uses the regex detector only, which finds names only when they are listed (here, `Jane Doe`). Adding the Presidio extra finds most names too, at about 20 ms per message; see the [measured numbers](../../layers/eap_sanitization/README.md#measured-numbers).
-- A real deployment also needs layers that are still Planned, such as Identity & Access, Policy Engine, and Observability.
+- Sanitization uses the regex detector only, which misses most names unless they are listed (here, `Jane Doe`). Adding the Presidio extra finds most names too, at about 20 ms per message; see the [measured numbers](../../layers/eap_sanitization/README.md#measured-numbers).
+- A real deployment needs more, including layers that are still Planned: see [what a real deployment adds](#what-a-real-deployment-adds).
 - Prices are example values, not any vendor's.

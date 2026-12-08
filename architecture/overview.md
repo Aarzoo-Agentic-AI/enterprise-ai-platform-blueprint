@@ -45,7 +45,7 @@ This is the **v0.1 pipeline**: the four core layers plus a minimal audit step. L
 | **Layers** | Independent components, one concern each, depending only on the contracts | [layers/](../layers/) |
 | **Providers** | Adapters for model providers, including an offline mock | [providers/](../providers/) |
 | **Configuration** | YAML that sets which layers run, in what order, per tenant | Built on Day 4 |
-| **Reference solutions** | End-to-end scenarios that combine layers | [solutions/](../solutions/) |
+| **Reference solutions** | End-to-end scenarios that combine layers; the first is the [regulated chatbot](../solutions/regulated-chatbot/) | [solutions/](../solutions/) |
 
 ## Stages
 
@@ -121,4 +121,5 @@ pipeline:
 
 - [principles.md](principles.md): the rules every layer follows.
 - [reference-flow.md](reference-flow.md): one request's path through every layer, step by step.
+- [The regulated chatbot](../solutions/regulated-chatbot/#architecture): this pipeline as a runnable solution, with each layer's settings and its sequence diagrams.
 - [deployment-patterns.md](deployment-patterns.md): library, sidecar, central gateway, or service mesh.

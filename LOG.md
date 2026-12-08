@@ -12,10 +12,10 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Nine placeholder layers | Planned: a one-page README and an interface stub each |
-| Regulated chatbot (reference solution) | Working: the demo and the HTTP service run the four core layers. Architecture and time per layer to come |
+| Regulated chatbot (reference solution) | Working: the demo and the HTTP service run the four core layers; architecture and sequence diagrams written. Time per layer to come |
 | Governance | Not started |
 
-**Next:** Day 13B: the regulated chatbot's architecture and sequence diagrams.
+**Next:** Day 13C: time per layer, and the demo recording.
 
 ## Week 1: Foundation and first layer design
 
@@ -315,3 +315,12 @@ Turns the Day 9 design into working code.
 - New tests: personal data reaches neither the model nor the audit records, the blocked request still runs `finally`, the configs put the layers in order, and the demo takes under 30 s (it takes well under 1 s).
 - Changes from the plan: `serve.py` and `ask.py` moved too, rather than staying in `pipeline/` and pointing at the solution, so the solution is in one folder. The pipeline test that read the example config moved with it.
 - Limits: mock models; regex sanitization only; the settings are read from the repo folder, so the package doesn't work as a built wheel.
+
+**13B: Architecture and sequence diagrams** ([solutions/regulated-chatbot/](solutions/regulated-chatbot/#architecture))
+- A component diagram: the bank's backend, the four stages with their layers, the mock models, and where the token vault, spend store, and audit log sit.
+- Each layer's stage, fail mode, and timeout, read from the built pipeline rather than copied from the designs, and what it does in this scenario.
+- Two sequence diagrams from the demo: request 1, allowed, with tokenize, model, and detokenize; request 5, blocked in `pre`, then `finally`. The messages are the demo's.
+- What a real deployment adds: identity, policy, a versioned system prompt, output validation, observability, Presidio, shared stores, and hosted models, with links.
+- [overview.md](architecture/overview.md) and [reference-flow.md](architecture/reference-flow.md) link the solution; the reference flow says it was written before the code.
+- A test checks the layer table against the built pipeline and the configs, so it can't drift. `build()` now uses a new `parts()`, which gives the layers and the model call.
+- Limits: the diagrams are drawn by hand and no test checks them; a change to the configs or the layers' order needs a change there too.
