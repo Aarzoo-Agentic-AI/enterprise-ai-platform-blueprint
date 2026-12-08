@@ -1,7 +1,9 @@
 """The offline demo runs, and each case ends the way its title says."""
 
 import asyncio
+import contextlib
 import importlib.util
+import io
 import json
 import re
 import time
@@ -121,3 +123,18 @@ def test_the_demo_is_quick(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> N
     # The goal is a clone and the demo in under 5 minutes; the demo itself takes well under 1 s.
     *_, seconds = run_demo(tmp_path, monkeypatch)
     assert seconds < 30
+
+
+def test_the_saved_transcript_matches_the_demo(tmp_path: Path) -> None:
+    demo = load_demo()
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        asyncio.run(demo.main(tmp_path / "audit.jsonl"))
+    saved = demo.TRANSCRIPT.read_text(encoding="utf-8")
+    # Only the last line differs: here, the audit file is in a temporary folder.
+    ran, _, last = demo.masked(output.getvalue()).rstrip("\n").rpartition("\n")
+    assert saved.rstrip("\n") == f"{ran}\nAll 10 records: .eap/audit.jsonl", (
+        "run: uv run tasks.py demo --write"
+    )
+    assert last == "All 10 records: audit.jsonl"
+    assert not re.search(r"\d{4}-\d{2}-\d{2}T|\b20\d\d-\d\d\b", saved)  # nothing left unmasked

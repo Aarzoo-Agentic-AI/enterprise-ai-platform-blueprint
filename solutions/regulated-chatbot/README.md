@@ -161,7 +161,19 @@ The same flow for any tenant, with what the context holds after each step: [refe
 | 9 | Streamed: an unsafe reply | Held back and blocked (`unsafe_content`); the customer gets none of it |
 | 10 | Streamed: a link to a host not allowed | Held back and blocked (`untrusted_link`) |
 
-The audit records go to `.eap/audit.jsonl`, which git ignores.
+The audit records go to `.eap/audit.jsonl`, which git ignores. To read the output without running it, see [demo-output.txt](demo-output.txt): the time, the month, and the milliseconds are masked, and a test checks that it still matches the demo. After changing the demo or a config, run `uv run tasks.py demo --write`.
+
+## Time per layer
+
+With the mock model, which answers at once, so this is what the layers add. Measured on one computer, 1,000 requests of each kind; compare the order of magnitude only.
+
+| Request | All layers, p50 / p95 | Whole request, p50 / p95 |
+|---|---|---|
+| Allowed | 2.55 / 5.99 ms | 3.03 / 7.30 ms |
+| Blocked before the model | 1.80 / 4.27 ms | 1.96 / 4.69 ms |
+| Streamed, allowed | 3.67 / 8.83 ms | 4.69 / 11.31 ms |
+
+The largest are the audit line, written to a local file (1.14 ms at p50), and, in streams, output guardrails, which check each piece (1.18 ms). Sanitization takes 0.35 ms. Presidio, if added, takes about 20 ms per message on its own. Every layer, and how it is measured: [results/layers.md](../../benchmarks/results/layers.md).
 
 ## Over HTTP
 
@@ -179,6 +191,7 @@ The same pipeline behind the gateway's OpenAI-style HTTP service. Its key belong
 | [configs/](configs/) | The settings: the [pipeline order](configs/pipeline.yaml), and one file per layer |
 | [src/eap_regulated_chatbot/](src/eap_regulated_chatbot/chatbot.py) | `build()` makes the pipeline from the configs; `request()` makes one customer message |
 | [demo.py](demo.py) | The ten requests above |
+| [demo-output.txt](demo-output.txt) | The demo's output, with the changing values masked |
 | [serve.py](serve.py), [ask.py](ask.py) | The HTTP service and a small client for it |
 | [tests/](tests/) | Each request ends as its title says; personal data never reaches the model or the audit record |
 

@@ -2,12 +2,20 @@
 
 A bank's support chatbot sends each customer message through the four core layers. Ten
 requests show what they do: allowed, blocked, streamed, a model outage, and the budget.
+
+`uv run tasks.py demo --write` also saves the output to demo-output.txt, with the values that
+change on every run (the time, the month, the milliseconds) masked. A test checks that the file
+still matches the demo.
 """
 
 from __future__ import annotations
 
 import asyncio
+import contextlib
+import io
 import json
+import re
+import sys
 from datetime import UTC, datetime
 from decimal import Decimal
 from pathlib import Path
@@ -42,6 +50,12 @@ CASES = [
     Case("Streamed: a link to a host not allowed", "[mock:link] Chart my bills.", True),
 ]
 SHOWN_IN_FULL = 5  # the injection: blocked in `pre`, and still priced and audited in `finally`
+TRANSCRIPT = Path(__file__).parent / "demo-output.txt"
+CHANGING = [  # values that differ on every run, and what the transcript shows instead
+    (re.compile(r'"time": "[^"]+"'), '"time": "<when it ran>"'),
+    (re.compile(r'"month": "\d{4}-\d{2}"'), '"month": "<this month>"'),
+    (re.compile(r'"total": [\d.]+'), '"total": "<ms>"'),
+]
 
 
 def show(prompt: str, result: PipelineResult) -> None:
@@ -95,5 +109,23 @@ async def main(audit_file: Path = AUDIT_FILE) -> None:
     print(f"\nAll {len(CASES)} records: {shown_path(audit_file)}")
 
 
+def masked(output: str) -> str:
+    for pattern, shown in CHANGING:
+        output = pattern.sub(shown, output)
+    return output
+
+
+def run(args: list[str]) -> None:
+    if "--write" not in args:
+        asyncio.run(main())
+        return
+    output = io.StringIO()
+    with contextlib.redirect_stdout(output):
+        asyncio.run(main())
+    print(output.getvalue(), end="")
+    TRANSCRIPT.write_text(masked(output.getvalue()), encoding="utf-8", newline="\n")
+    print(f"Saved, with the changing values masked: {shown_path(TRANSCRIPT)}")
+
+
 if __name__ == "__main__":
-    asyncio.run(main())
+    run(sys.argv[1:])

@@ -12,10 +12,10 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Nine placeholder layers | Planned: a one-page README and an interface stub each |
-| Regulated chatbot (reference solution) | Working: the demo and the HTTP service run the four core layers; architecture and sequence diagrams written. Time per layer to come |
+| Regulated chatbot (reference solution) | Reference: the demo and the HTTP service run the four core layers, with the architecture, sequence diagrams, a checked transcript, and the time per layer measured |
 | Governance | Not started |
 
-**Next:** Day 13C: time per layer, and the demo recording.
+**Next:** Day 14: governance mapping and the threat model.
 
 ## Week 1: Foundation and first layer design
 
@@ -324,3 +324,18 @@ Turns the Day 9 design into working code.
 - [overview.md](architecture/overview.md) and [reference-flow.md](architecture/reference-flow.md) link the solution; the reference flow says it was written before the code.
 - A test checks the layer table against the built pipeline and the configs, so it can't drift. `build()` now uses a new `parts()`, which gives the layers and the model call.
 - Limits: the diagrams are drawn by hand and no test checks them; a change to the configs or the layers' order needs a change there too.
+
+**13C: Time per layer, and the demo transcript** ([benchmarks/layers.py](benchmarks/layers.py), [results](benchmarks/results/layers.md))
+- Each layer's time in the regulated chatbot, read from the request's trace: allowed, blocked before the model, and streamed, 1,000 of each, taking turns, after 100 warm-up rounds. The mock model answers at once, so the numbers are what the layers add.
+- Allowed: all layers p50 2.55 ms, p95 5.99 ms; whole request p50 3.03 ms, p95 7.30 ms. Blocked before the model: whole request p50 1.96 ms. Streamed: p50 4.69 ms. The largest are the audit line written to a local file (1.14 ms) and, in streams, output guardrails checking each piece (1.18 ms); sanitization 0.35 ms, the others under 0.3 ms when not streamed.
+- The first run was wrong: the gateway allows a tenant 60 requests a minute, so most "allowed" requests were blocked by admission. The benchmark now builds new pipelines each round, outside the timing, and stops if any request ends otherwise. A test checks that it does.
+- Tests: the published rows are the ones the code measures, each table lists the config's layers in order, and the README quotes the published numbers.
+- [demo-output.txt](solutions/regulated-chatbot/demo-output.txt): the demo's output, written by `uv run tasks.py demo --write`, with the time, the month, and the milliseconds masked. A test checks that it still matches the demo.
+- Change from the plan: a checked text transcript instead of a GIF or asciinema recording. asciinema doesn't record on Windows, and a text file can be read, searched, and tested. A GIF can still be added on Day 15.
+- Limits: one computer, one request at a time, mock models, the regex detector only; new layer objects for every request, so the times may be a little high.
+
+**Day 13 review**
+- Done as planned: the regulated chatbot as a reference solution, with its architecture, sequence diagrams, a demo that includes blocked requests, and the time per layer.
+- Changes from the plan: `serve` and `ask` moved into the solution too; a checked transcript replaces the terminal recording.
+- Found on the way: the first per-layer run measured requests blocked by the rate limit, which the new outcome check now catches. The audit records had no caller in the demo; they do now.
+- Carried forward: a GIF of the demo, if wanted (Day 15); the reference flow still uses the tenant `acme` and illustrative findings.
