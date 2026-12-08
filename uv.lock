@@ -23,6 +23,7 @@ members = [
     "eap-provider-hosted",
     "eap-provider-mock",
     "eap-redteam",
+    "eap-regulated-chatbot",
     "eap-sanitization",
     "eap-tool-gateway",
     "eap-validation",
@@ -636,6 +637,33 @@ dependencies = [
 
 [package.metadata]
 requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
+
+[[package]]
+name = "eap-regulated-chatbot"
+version = "0.1.0"
+source = { editable = "solutions/regulated-chatbot" }
+dependencies = [
+    { name = "eap-contracts" },
+    { name = "eap-finops" },
+    { name = "eap-gateway", extra = ["service"] },
+    { name = "eap-guardrails" },
+    { name = "eap-pipeline" },
+    { name = "eap-provider-mock" },
+    { name = "eap-sanitization" },
+    { name = "httpx" },
+]
+
+[package.metadata]
+requires-dist = [
+    { name = "eap-contracts", editable = "contracts" },
+    { name = "eap-finops", editable = "layers/eap_finops/reference" },
+    { name = "eap-gateway", extras = ["service"], editable = "layers/eap_gateway/reference" },
+    { name = "eap-guardrails", editable = "layers/eap_guardrails/reference" },
+    { name = "eap-pipeline", editable = "pipeline" },
+    { name = "eap-provider-mock", editable = "providers/mock" },
+    { name = "eap-sanitization", editable = "layers/eap_sanitization/reference" },
+    { name = "httpx", specifier = ">=0.27" },
+]
 
 [[package]]
 name = "eap-sanitization"

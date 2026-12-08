@@ -91,7 +91,7 @@ cd enterprise-ai-platform-blueprint
 uv run tasks.py demo
 ```
 
-The demo runs offline with no API key. It shows allowed, blocked, and streamed requests, and a model outage, with the real gateway, sanitization, and guardrails layers. To see how an organization would use it, read the [real-world example](pipeline/README.md#real-world-example). To call it over HTTP, as an application would, see [Try it over HTTP](pipeline/README.md#try-it-over-http).
+The demo is the [regulated chatbot](solutions/regulated-chatbot/) reference solution: a bank's support chatbot behind the four core layers. It runs offline with no API key. It shows allowed, blocked, and streamed requests, and a model outage, with the real gateway, sanitization, and guardrails layers. To see how an organization would use it, read the [real-world example](pipeline/README.md#real-world-example). To call it over HTTP, as an application would, see [Try it over HTTP](pipeline/README.md#try-it-over-http).
 
 ## Contributing
 

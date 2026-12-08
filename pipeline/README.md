@@ -13,9 +13,11 @@ Try it offline, with no API key:
 uv run tasks.py demo
 ```
 
+The demo is the [regulated chatbot](../solutions/regulated-chatbot/) reference solution, which builds a pipeline from the four core layers.
+
 ## Real-world example
 
-An illustration with synthetic data: a bank puts the pipeline between its support chatbot and the AI model, so no message reaches the model unchecked. A customer writes:
+An illustration with synthetic data, and the scenario of the [regulated chatbot](../solutions/regulated-chatbot/): a bank puts the pipeline between its support chatbot and the AI model, so no message reaches the model unchecked. A customer writes:
 
 > I'm Jane Doe, jane.doe@example.com. Why was I charged $40?
 
@@ -53,7 +55,6 @@ For the same kind of request in technical detail, see [reference-flow.md](../arc
 | [config.py](src/eap_pipeline/config.py) | Reads the YAML layer order; rejects unknown keys and repeated layers |
 | [call.py](src/eap_pipeline/call.py) | `DirectCall`: calls one provider, without routing or fallback. For tests and the simplest setups |
 | [audit.py](src/eap_pipeline/audit.py) | `AuditLog`: one JSON line per request, with no raw content |
-| [examples/](examples/) | The demo, its configuration, and the demo behind the gateway's HTTP service: the real gateway, FinOps, sanitization, and guardrails layers |
 
 ## Configuration
 
@@ -74,7 +75,7 @@ uv run tasks.py serve      # prints an address and a key
 uv run tasks.py ask        # in a second terminal: asks for the key and a question
 ```
 
-The service looks like the OpenAI API, so OpenAI's SDKs work with the printed address and key. It listens on your machine only, runs the demo pipeline with mock models, and makes a new key on every start. The rules are in the [gateway's design](../layers/eap_gateway/design.md#the-http-service).
+The service looks like the OpenAI API, so OpenAI's SDKs work with the printed address and key. It listens on your machine only, runs the regulated chatbot's pipeline with mock models, and makes a new key on every start. The rules are in the [gateway's design](../layers/eap_gateway/design.md#the-http-service).
 
 ## Streaming
 

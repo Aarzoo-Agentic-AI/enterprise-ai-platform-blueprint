@@ -17,7 +17,6 @@ from eap_pipeline import (
     PipelineResult,
     PipelineSetupError,
     audit_record,
-    load_config,
 )
 from eap_provider_mock import MockProvider
 
@@ -337,13 +336,6 @@ def test_a_broken_audit_log_does_not_fail_the_request(tmp_path: Path) -> None:
 
 
 # --- Configuration
-
-
-def test_load_config_reads_the_example() -> None:
-    config = load_config(Path(__file__).parents[1] / "examples" / "pipeline.yaml")
-    assert config.call == "gateway"
-    assert config.pre[1] == "finops.budget_check"
-    assert config.finally_ == ("finops.meter", "audit")
 
 
 @pytest.mark.parametrize(

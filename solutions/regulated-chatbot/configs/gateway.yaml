@@ -1,4 +1,4 @@
-# Settings of the AI Gateway in the demo.
+# The chatbot's AI Gateway settings: the support team may use chat-standard only.
 gateway:
   default_route: chat-standard
   targets:
@@ -6,5 +6,5 @@ gateway:
     backup:   { zone: internal, timeout_ms: 2000 }
     frontier: { zone: internal, timeout_ms: 2000 }
   routes:
-    chat-standard: { targets: [primary, backup], zones: [internal], tenants: [acme] }
+    chat-standard: { targets: [primary, backup], zones: [internal], tenants: [support] }
     chat-frontier: { targets: [frontier], zones: [internal], tenants: [research] }

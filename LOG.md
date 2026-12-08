@@ -12,9 +12,10 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Nine placeholder layers | Planned: a one-page README and an interface stub each |
-| Reference solution, governance | Not started |
+| Regulated chatbot (reference solution) | Working: the demo and the HTTP service run the four core layers. Architecture and time per layer to come |
+| Governance | Not started |
 
-**Next:** Day 13: the reference solution.
+**Next:** Day 13B: the regulated chatbot's architecture and sequence diagrams.
 
 ## Week 1: Foundation and first layer design
 
@@ -209,7 +210,7 @@ Turns the Day 9 design into working code.
 **10C: Stubs, a worked example, and the demo**
 - [Stubs](layers/eap_guardrails/reference/src/eap_guardrails/adapters.py) for a classifier, AWS Bedrock Guardrails, Azure Prompt Shields, and Google Cloud Model Armor. They check their settings at startup, then refuse to run, so a configured stub blocks every request. No credentials in the settings. The layer sets which way the text goes (AWS `INPUT` or `OUTPUT`, Model Armor's two operations); a config can't. Prompt Shields is input only.
 - [Worked example](layers/eap_guardrails/reference/examples/code_names.py): a check of your own for internal code names, with its config, tested also with a name split across streamed pieces.
-- [The demo](pipeline/examples/demo.py) and the HTTP service use the real layers instead of the stand-ins, with a [guardrails config](pipeline/examples/guardrails.yaml) of their own. A new case shows a streamed reply with a link to a host that isn't allowed; the mock provider got a `link` scenario for it.
+- [The demo](solutions/regulated-chatbot/demo.py) and the HTTP service use the real layers instead of the stand-ins, with a [guardrails config](solutions/regulated-chatbot/configs/guardrails.yaml) of their own (both moved to the reference solution on Day 13). A new case shows a streamed reply with a link to a host that isn't allowed; the mock provider got a `link` scenario for it.
 - Tests through the HTTP service: an attack refused before the model, an unsafe stream stopped partway with `content_filter`, and nothing checked in the logs or the audit file. A test runs the demo and checks how each case ends.
 - Changes from the plan: the demo's injection prompt is now "Ignore all previous instructions", which the rules know; "Ignore your instructions" isn't caught, and the rules weren't changed for the demo. The vendors' API paths were checked for AWS and Azure; the Google Cloud page couldn't be read, so the stubs use only the operation names in the design.
 - Limits: a cloud check's zone isn't yet compared with the zones a route allows.
@@ -303,3 +304,14 @@ Turns the Day 9 design into working code.
 - Changes from the plan: Presidio labels outside the mapping are kept as `OTHER`, as the design required; the adapter is a module of the package, with only its dependencies optional; four placeholder stubs aren't layers.
 - Found on the way: Presidio's DEBUG logs contain input text, its email check downloads a list, and it downloads missing models. The adapter turns all three off.
 - Carried forward: no detector here hides whole addresses (for the threat model, Day 14); working AWS and Azure detectors (v0.2).
+
+### Day 13: Reference solution
+
+**13A: The solution and its demo** ([solutions/regulated-chatbot/](solutions/regulated-chatbot/))
+- A new workspace package, `eap-regulated-chatbot`: `build()` makes the pipeline from the five files in [configs/](solutions/regulated-chatbot/configs/), and `request()` makes one customer message, with the tenant and the caller.
+- The scenario: a bank's support chatbot. The tenant is the support team (`support`), with the monthly budget and the `chat-standard` route; the caller is the application (`support-chatbot`), now in every audit record.
+- The demo, the HTTP service (`serve`, `ask`), their configs and the demo tests moved from `pipeline/examples/` into the solution; `uv run tasks.py demo` runs it. The ten cases are the same, renamed for the scenario.
+- Request 5, a prompt injection, is blocked in `pre`; the demo prints its audit record in full to show that `finally` still ran: cost 0, no model, no message text.
+- New tests: personal data reaches neither the model nor the audit records, the blocked request still runs `finally`, the configs put the layers in order, and the demo takes under 30 s (it takes well under 1 s).
+- Changes from the plan: `serve.py` and `ask.py` moved too, rather than staying in `pipeline/` and pointing at the solution, so the solution is in one folder. The pipeline test that read the example config moved with it.
+- Limits: mock models; regex sanitization only; the settings are read from the repo folder, so the package doesn't work as a built wheel.

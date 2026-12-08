@@ -6,7 +6,8 @@ import json
 import sys
 
 import httpx
-from demo import QUESTION
+
+from eap_regulated_chatbot import QUESTION
 
 URL = "http://127.0.0.1:8000/v1/chat/completions"
 

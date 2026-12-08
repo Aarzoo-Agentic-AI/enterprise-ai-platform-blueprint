@@ -1,4 +1,4 @@
-# Settings of the sanitization layers in the demo.
+# The chatbot's sanitization settings.
 sanitization:
   detectors:
     - type: regex

@@ -1,4 +1,4 @@
-# The layers that are built: the gateway, FinOps, sanitization, and guardrails.
+# The order of the four core layers: the gateway, FinOps, sanitization, and guardrails.
 pipeline:
   pre: [gateway.admit, finops.budget_check, sanitization, guardrails.input]
   call: gateway
