@@ -13,9 +13,9 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Nine placeholder layers | Planned: a one-page README and an interface stub each |
 | Regulated chatbot (reference solution) | Reference: the demo and the HTTP service run the four core layers, with the architecture, sequence diagrams, a checked transcript, and the time per layer measured |
-| Governance | In progress: the OWASP Top 10 for LLM Applications mapping and the platform threat model are done; the NIST AI RMF mapping is next |
+| Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 14C: the NIST AI RMF mapping and the Day 14 review.
+**Next:** Day 15: license, README polish, and the v0.1.0 release.
 
 ## Week 1: Foundation and first layer design
 
@@ -358,3 +358,17 @@ Turns the Day 9 design into working code.
 - Tests: every design note is in the model word for word, once; IDs are unique and numbered in order; the top risks link to the group that holds them; each design's notes link to the model.
 - The four designs' threat notes now link the model instead of saying "later"; the governance README links it.
 - Limits: the ranking is a judgment, not a scored method such as STRIDE or DREAD; no mitigation was tested again for this page.
+
+**14C: NIST AI RMF mapping** ([governance/nist-ai-rmf.md](governance/nist-ai-rmf.md))
+- AI RMF 1.0 (NIST AI 100-1, January 2023). NIST says it is being revised, with no draft or date yet (checked on 2026-12-08).
+- All 19 categories, under Govern, Map, Measure, and Manage, each with where this repository helps and a coverage: evidence here (7), helps (10), or organizational (2: workforce diversity, and engaging AI actors).
+- Evidence is linked: the threat model and OWASP mapping (MAP 4, MANAGE 1), the benchmarks and their scoring rules (MAP 3, MEASURE 1), third-party controls in the gateway, lockfile, and DATASETS.md (GOVERN 6, MANAGE 3), and fail modes and budgets (MANAGE 2).
+- One paragraph on the Generative AI Profile (NIST AI 600-1), not mapped action by action; one on the EU AI Act and ISO/IEC 42001, not mapped in v0.1.
+- The root README has a Governance section with the disclaimer; a test keeps it word for word the same as the governance README's, and checks that each governance page links it.
+- Tests: every category once, in order, under its function; known coverage values; "evidence here" rows link to something.
+
+**Day 14 review**
+- Done as planned: the OWASP mapping, the platform threat model assembled from the design days' notes, a short NIST AI RMF mapping, and the disclaimer in both READMEs.
+- Choices: OWASP 2025 as the main edition, because the 2026 edition isn't stated as final; its numbers are in a column. Categories of the NIST AI RMF, not its subcategories, to keep the mapping short.
+- Found on the way: the threat notes numbered 53, not 76 as the plan for the day said. Nothing for agent tools (LLM06) or retrieval (LLM08) works yet; both are Planned layers.
+- Carried forward: map the 2026 OWASP edition once it is final, and the revised AI RMF once it is published; a tamper-evident audit log and isolation between layers stay with the Planned Observability & Audit layer and the threat model's top risks.

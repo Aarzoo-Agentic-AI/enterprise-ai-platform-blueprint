@@ -93,6 +93,12 @@ uv run tasks.py demo
 
 The demo is the [regulated chatbot](solutions/regulated-chatbot/) reference solution: a bank's support chatbot behind the four core layers. It runs offline with no API key. It shows allowed, blocked, and streamed requests, and a model outage, with the real gateway, sanitization, and guardrails layers. To see how an organization would use it, read the [real-world example](pipeline/README.md#real-world-example). To call it over HTTP, as an application would, see [Try it over HTTP](pipeline/README.md#try-it-over-http).
 
+## Governance
+
+[governance/](governance/) maps the layers to the [OWASP Top 10 for LLM Applications](governance/owasp-llm-top-10.md) and the [NIST AI RMF](governance/nist-ai-rmf.md), and holds the [platform threat model](governance/threat-model.md).
+
+> The mappings in this repository show how each layer can **support** controls in frameworks such as the OWASP Top 10 for LLM Applications, NIST AI RMF, the EU AI Act, and ISO/IEC 42001. They are **guidance, not a guarantee of compliance**, and are not legal advice. Each organization must assess its own obligations with its compliance and legal teams.
+
 ## Contributing
 
 See [CONTRIBUTING.md](CONTRIBUTING.md). Outside contributions open when the license is added, before v0.1.
