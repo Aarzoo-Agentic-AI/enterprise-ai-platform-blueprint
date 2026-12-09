@@ -204,4 +204,4 @@ Public, verifiable facts only. Tools here are options to compare or plug in, not
 
 - [AI Gateway design](../eap_gateway/design.md): usage, routes, tiers, and the admission check
 - [Pipeline](../../pipeline/README.md): stages, the `finally` stage, and fail modes
-- [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/): LLM10, Unbounded Consumption (edition chosen on Day 14)
+- [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/): LLM10:2025, Unbounded Consumption (LLM06 in the 2026 edition). How every layer maps to it: [governance/owasp-llm-top-10.md](../../governance/owasp-llm-top-10.md)

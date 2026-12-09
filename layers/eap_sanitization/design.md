@@ -264,6 +264,7 @@ Public, verifiable facts only. Tools here are plug-in options behind the layer's
 - [ADR-0002: shared interface and runtime rules](../../adr/0002-shared-interface.md)
 - [ADR-0004: streaming](../../adr/0004-streaming.md)
 - [Reference flow: one request, step by step](../../architecture/reference-flow.md)
+- [OWASP Top 10 for LLM Applications mapping](../../governance/owasp-llm-top-10.md): mainly LLM02, Sensitive Information Disclosure
 - [Azure: text offsets and `stringIndexType`](https://learn.microsoft.com/en-us/azure/ai-services/language-service/concepts/multilingual-emoji-support)
 - [Azure Language data limits](https://learn.microsoft.com/en-us/azure/ai-services/language-service/concepts/data-limits)
 - [Bedrock sensitive information filters](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-sensitive-filters.html)

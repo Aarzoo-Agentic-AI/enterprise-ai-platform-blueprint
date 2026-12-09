@@ -4,7 +4,7 @@ How the layers support common AI risk and compliance frameworks.
 
 | Document | What's in it | Status |
 |---|---|---|
-| `owasp-llm-top-10.md` | OWASP Top 10 for LLM Applications → layer → control | Planned (Day 14) |
+| [owasp-llm-top-10.md](owasp-llm-top-10.md) | OWASP Top 10 for LLM Applications (2025 edition, with the 2026 numbers) → layer → control | Done |
 | `nist-ai-rmf.md` | NIST AI RMF functions → layers and controls | Planned (Day 14) |
 | `threat-model.md` | Threats to the platform itself, such as the gateway and token vault | Planned (Day 14) |
 

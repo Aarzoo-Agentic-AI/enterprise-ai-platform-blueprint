@@ -13,9 +13,9 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Nine placeholder layers | Planned: a one-page README and an interface stub each |
 | Regulated chatbot (reference solution) | Reference: the demo and the HTTP service run the four core layers, with the architecture, sequence diagrams, a checked transcript, and the time per layer measured |
-| Governance | Not started |
+| Governance | In progress: the OWASP Top 10 for LLM Applications mapping is done; the threat model and the NIST AI RMF mapping are next |
 
-**Next:** Day 14: governance mapping and the threat model.
+**Next:** Day 14B: the platform threat model.
 
 ## Week 1: Foundation and first layer design
 
@@ -339,3 +339,13 @@ Turns the Day 9 design into working code.
 - Changes from the plan: `serve` and `ask` moved into the solution too; a checked transcript replaces the terminal recording.
 - Found on the way: the first per-layer run measured requests blocked by the rate limit, which the new outcome check now catches. The audit records had no caller in the demo; they do now.
 - Carried forward: a GIF of the demo, if wanted (Day 15); the reference flow still uses the tenant `acme` and illustrative findings.
+
+### Day 14: Governance and threat model
+
+**14A: OWASP Top 10 for LLM Applications mapping** ([governance/owasp-llm-top-10.md](governance/owasp-llm-top-10.md))
+- Edition: 2025, the one OWASP publishes as a guide. The 2026 edition is listed on the OWASP site, but its page doesn't say whether it is final, and its download still opens the 2025 guide (checked on 2026-12-08). A column gives each risk's 2026 number; pairing System Prompt Leakage with 2026's Hidden Context Exposure is this repository's reading.
+- A matrix: each risk, the layers that act on it with their Reference or Planned status, and what works in v0.1: working controls for prompt injection, sensitive information, and unbounded consumption; some controls for supply chain, output handling, system prompt leakage, and misinformation; design only for excessive agency and vector weaknesses; data and model poisoning mostly outside the runtime.
+- One section per risk: the controls in this repo, linked to the code and the measured numbers; what the Planned layers will add; and what is left to the application or the platform team.
+- Tests: all ten 2025 risks once and in order, with a section each; each 2026 number used once; every layer named as layers/README.md names it, with the same status; "design only" rows name only Planned layers.
+- The governance README links the mapping; the FinOps design records the edition; the gateway, sanitization, and guardrails designs link it.
+- Limits: the mapping is read from the code and the designs, not checked by an outside reviewer. The biggest gaps are agent tools (LLM06) and retrieval (LLM08).

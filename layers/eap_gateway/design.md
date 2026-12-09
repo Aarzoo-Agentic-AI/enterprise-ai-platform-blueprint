@@ -340,4 +340,4 @@ Public, verifiable facts only. Tools here are options to use instead of, or behi
 - [Deployment patterns](../../architecture/deployment-patterns.md)
 - [OpenAI Chat Completions API](https://developers.openai.com/api/reference/resources/chat)
 - [OpenAI Python SDK: retries and timeouts](https://github.com/openai/openai-python)
-- [OWASP Top 10 for LLM applications](https://genai.owasp.org/llm-top-10/)
+- [OWASP Top 10 for LLM applications](https://genai.owasp.org/llm-top-10/); how this layer maps to it: [governance/owasp-llm-top-10.md](../../governance/owasp-llm-top-10.md)

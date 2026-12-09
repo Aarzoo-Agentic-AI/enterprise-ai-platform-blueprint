@@ -308,6 +308,7 @@ Public, verifiable facts only. Tools here are plug-in options behind the layer's
 - [ADR-0004: streaming](../../adr/0004-streaming.md)
 - [Sanitization design](../eap_sanitization/design.md): placeholders, and why tokens aren't restored inside links
 - [AI Gateway design](../eap_gateway/design.md): zones, refusals, and fallback rules
+- [OWASP Top 10 for LLM Applications mapping](../../governance/owasp-llm-top-10.md): mainly LLM01, Prompt Injection, and LLM05, Improper Output Handling
 - [Bedrock: use ApplyGuardrail without a model](https://docs.aws.amazon.com/bedrock/latest/userguide/guardrails-use-independent-api.html)
 - [Azure Prompt Shields quickstart](https://learn.microsoft.com/en-us/azure/ai-services/content-safety/quickstart-jailbreak)
 - [Model Armor: sanitize prompts and responses](https://docs.cloud.google.com/security-command-center/docs/sanitize-prompts-responses)
