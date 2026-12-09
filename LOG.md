@@ -13,9 +13,9 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Nine placeholder layers | Planned: a one-page README and an interface stub each |
 | Regulated chatbot (reference solution) | Reference: the demo and the HTTP service run the four core layers, with the architecture, sequence diagrams, a checked transcript, and the time per layer measured |
-| Governance | In progress: the OWASP Top 10 for LLM Applications mapping is done; the threat model and the NIST AI RMF mapping are next |
+| Governance | In progress: the OWASP Top 10 for LLM Applications mapping and the platform threat model are done; the NIST AI RMF mapping is next |
 
-**Next:** Day 14B: the platform threat model.
+**Next:** Day 14C: the NIST AI RMF mapping and the Day 14 review.
 
 ## Week 1: Foundation and first layer design
 
@@ -349,3 +349,12 @@ Turns the Day 9 design into working code.
 - Tests: all ten 2025 risks once and in order, with a section each; each 2026 number used once; every layer named as layers/README.md names it, with the same status; "design only" rows name only Planned layers.
 - The governance README links the mapping; the FinOps design records the edition; the gateway, sanitization, and guardrails designs link it.
 - Limits: the mapping is read from the code and the designs, not checked by an outside reviewer. The biggest gaps are agent tools (LLM06) and retrieval (LLM08).
+
+**14B: Platform threat model** ([governance/threat-model.md](governance/threat-model.md))
+- Scope, what is outside it (the providers' own systems, the application, agent tools, the host), and the assets: provider keys, caller keys, the token vault, prompts and replies, the audit log, the spend store, and the configs, code, and lockfile.
+- A trust-boundary diagram and table: application to platform, platform to providers, platform to cloud checks, and operators to configs.
+- The 53 threat notes from the Sanitization, AI Gateway, Guardrails, and FinOps designs, word for word, grouped under 10 targets with IDs and a link back. Five threats no single layer owns: the platform trusts the application's user ID; the audit trail can be changed; a layer is removed or set to fail open; a compromised layer or package sees every request; the repository, CI, or lockfile is tampered with.
+- Seven risks ranked by judgment, with their IDs: missed personal data, attacks past the input checks, stolen provider keys, a compromised layer, an audit trail that can be changed, spend counted per copy, and trusting the application's user ID.
+- Tests: every design note is in the model word for word, once; IDs are unique and numbered in order; the top risks link to the group that holds them; each design's notes link to the model.
+- The four designs' threat notes now link the model instead of saying "later"; the governance README links it.
+- Limits: the ranking is a judgment, not a scored method such as STRIDE or DREAD; no mitigation was tested again for this page.

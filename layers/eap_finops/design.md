@@ -176,7 +176,7 @@ The spend so far this month divided by the days so far, times the days in the mo
 
 ## Threat notes
 
-Collected here on the design day and assembled into `governance/threat-model.md` later.
+Collected here on the design day. The [platform threat model](../../governance/threat-model.md) groups them with the other layers' notes and ranks the ones that matter most; a test keeps the two word for word the same.
 
 | Threat | Where it applies | Mitigation in this layer | Remaining risk |
 |---|---|---|---|
