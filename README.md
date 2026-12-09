@@ -101,7 +101,7 @@ The demo is the [regulated chatbot](solutions/regulated-chatbot/) reference solu
 
 ## Contributing
 
-See [CONTRIBUTING.md](CONTRIBUTING.md). Outside contributions open when the license is added, before v0.1.
+See [CONTRIBUTING.md](CONTRIBUTING.md). Questions and feedback through issues are welcome; pull requests aren't accepted.
 
 ## Security
 
@@ -109,4 +109,6 @@ See [SECURITY.md](SECURITY.md) for how to report a vulnerability and the rules f
 
 ## License
 
-Not yet licensed; a license will be added before v0.1. Until then, all rights are reserved.
+No license is granted. Copyright 2026 Aarzoo-Agentic-AI. All rights reserved.
+
+This repository is shared to present an approach. You may read it, and view and fork it on GitHub as GitHub's Terms of Service allow, but not copy, modify, or reuse it elsewhere without written permission. It is provided as is, without warranty of any kind. The public datasets used by the benchmarks aren't included and keep their own licenses, listed in [DATASETS.md](benchmarks/DATASETS.md).

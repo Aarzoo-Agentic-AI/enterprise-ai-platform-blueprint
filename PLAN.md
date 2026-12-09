@@ -143,7 +143,7 @@ enterprise-ai-platform-blueprint/
 ├── PLAN.md                       # This file
 ├── CONTRIBUTING.md               # How to add a layer, pattern, or implementation
 ├── SECURITY.md                   # How to report issues; data rule: synthetic data or public datasets without real personal data only
-├── LICENSE                       # Added on Day 15 (launch); see "Licensing" below
+├── (no LICENSE)                  # Day 15: all rights reserved; see "Licensing" below
 ├── .env.example                  # Placeholder settings only; real keys go in .env (git-ignored)
 ├── .gitattributes                # LF line endings on every OS
 ├── templates/
@@ -234,6 +234,8 @@ Each layer folder is named after its package (`layers/eap_<name>/`), so the fold
 ### Licensing
 
 **Timing:** the license is chosen and added on **Day 15**, before launch. Until then the repo has no license, which means all rights are reserved: people can view it but not reuse it. Don't accept outside contributions before the license is in place.
+
+**Decided on Day 15:** no license. The repo stays all rights reserved, copyright 2026 `Aarzoo-Agentic-AI`: it is shared to present an approach, not for reuse, and outside pull requests aren't accepted. The two options below were considered and not chosen.
 
 **Options to decide between on Day 15:**
 

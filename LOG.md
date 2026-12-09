@@ -13,9 +13,10 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Nine placeholder layers | Planned: a one-page README and an interface stub each |
 | Regulated chatbot (reference solution) | Reference: the demo and the HTTP service run the four core layers, with the architecture, sequence diagrams, a checked transcript, and the time per layer measured |
+| License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 15: license, README polish, and the v0.1.0 release.
+**Next:** Day 15B: README polish.
 
 ## Week 1: Foundation and first layer design
 
@@ -372,3 +373,10 @@ Turns the Day 9 design into working code.
 - Choices: OWASP 2025 as the main edition, because the 2026 edition isn't stated as final; its numbers are in a column. Categories of the NIST AI RMF, not its subcategories, to keep the mapping short.
 - Found on the way: the threat notes numbered 53, not 76 as the plan for the day said. Nothing for agent tools (LLM06) or retrieval (LLM08) works yet; both are Planned layers.
 - Carried forward: map the 2026 OWASP edition once it is final, and the revised AI RMF once it is published; a tamper-evident audit log and isolation between layers stay with the Planned Observability & Audit layer and the threat model's top risks.
+
+### Day 15: License, README, and v0.1.0
+
+**15A: License** ([README](README.md#license))
+- No license: the repo stays all rights reserved, copyright 2026 `Aarzoo-Agentic-AI`. It is shared to present an approach, not as a product or for reuse. Apache-2.0 was drafted and then dropped.
+- README: the License section says what readers may do (read, and view and fork on GitHub under GitHub's terms), that the repo is provided as is, and that the public datasets keep their own licenses.
+- CONTRIBUTING: feedback through issues is welcome; pull requests aren't accepted. PLAN records the decision.

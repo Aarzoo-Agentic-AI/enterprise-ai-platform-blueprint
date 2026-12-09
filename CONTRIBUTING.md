@@ -1,16 +1,15 @@
 # Contributing
 
-Thanks for your interest. This project is still being set up for v0.1.
+Thanks for your interest. Questions and feedback through issues are welcome.
 
-> **Outside contributions open when the license is added, before v0.1.** Until then, issues with questions and feedback are welcome, but pull requests can't be accepted.
+> **Pull requests aren't accepted.** The repository isn't licensed for reuse: all rights are reserved (see [License](README.md#license)). It is shared to present an approach, and there is no promise of support or fixes.
 
-## Ways to contribute (from v0.1)
+## Useful feedback
 
-- **Improve a layer's design:** sharper decision guides, trade-offs, threat notes, or checklists.
-- **Add a plug-in:** a detector, provider, vault, or policy behind an existing interface.
-- **Add a layer:** generate it from the template (see below) and fill in the design first.
-- **Add a reference solution:** an end-to-end scenario that combines layers.
-- **Report a problem:** broken demo, wrong fact, outdated tooling information.
+- **A layer's design:** a decision guide, trade-off, threat note, or checklist that could be sharper.
+- **Something wrong:** a broken demo, a wrong fact, or outdated tooling information.
+
+The rest of this page is how the repository itself is built and checked.
 
 ## Set up
 
@@ -35,7 +34,7 @@ uv run pre-commit install
 [.github/workflows/ci.yml](.github/workflows/ci.yml) is a reference: it runs the checks above and the demo on Windows and Linux, and scans the repo and its history for secrets. Since this is a blueprint, **it doesn't run automatically**.
 
 - **Run it by hand:** on GitHub, **Actions → CI → Run workflow**.
-- **Run it on every push and pull request** (recommended if you build on this repo): uncomment the lines under `on:` in that file. In a fork, also turn on workflows in the **Actions** tab.
+- **Run it on every push:** uncomment the lines under `on:` in that file.
 
 ## Add a layer
 
