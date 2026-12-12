@@ -11,6 +11,7 @@ import pytest
 from fastapi import FastAPI
 
 from eap_contracts import (
+    AUDIT_UNAVAILABLE,
     BUDGET_EXCEEDED,
     Completion,
     Context,
@@ -415,14 +416,17 @@ class OutOfBudget:
     fail_mode: FailMode = "closed"
     timeout_ms: int = 200
 
-    def __init__(self, stage: Stage = "pre", fails: bool = False) -> None:
+    def __init__(
+        self, stage: Stage = "pre", fails: bool = False, reason: str = BUDGET_EXCEEDED
+    ) -> None:
         self.stage = stage
         self.fails = fails
+        self.reason = reason
 
     async def process(self, context: Context) -> tuple[Context, Decision]:
         if self.fails:
             raise RuntimeError("store down")
-        return context, Decision.block(BUDGET_EXCEEDED)
+        return context, Decision.block(self.reason)
 
 
 def budget_app(layer: OutOfBudget) -> FastAPI:
@@ -441,6 +445,19 @@ def test_a_used_up_budget_is_insufficient_quota(stream: bool) -> None:
     response = ask(budget_app(OutOfBudget()), stream=stream)
     assert error(response) == (429, "insufficient_quota", None)
     assert not any(digit in response.json()["error"]["message"] for digit in "0123456789")
+
+
+@pytest.mark.parametrize("stream", [False, True])
+def test_an_unwritable_audit_log_is_service_unavailable(stream: bool) -> None:
+    # The audit gate stands in the same place; the gateway doesn't depend on it either.
+    response = ask(budget_app(OutOfBudget(reason=AUDIT_UNAVAILABLE)), stream=stream)
+    assert error(response) == (503, "service_unavailable", None)
+    assert "try again later" in response.json()["error"]["message"]
+
+
+def test_audit_unavailable_after_the_model_is_a_policy_block() -> None:
+    layer = OutOfBudget(stage="post", reason=AUDIT_UNAVAILABLE)
+    assert error(ask(budget_app(layer)))[:2] == (403, "blocked")
 
 
 @pytest.mark.parametrize("layer", [OutOfBudget(stage="post"), OutOfBudget(fails=True)])

@@ -74,7 +74,7 @@ flowchart LR
 The fields of today's [minimal audit record](../../pipeline/src/eap_pipeline/audit.py), plus five: `chain`, `seq`, `prev`, `hash`, and `trace_id`. Synthetic example, shortened:
 
 ```json
-{"chain": "chatbot-01-20261211T090000Z", "seq": 42, "prev": "9f2c…e1", "time": "2026-12-11T09:00:01.234Z",
+{"chain": "chatbot-20261211t090000z-a1b2c3", "seq": 42, "prev": "9f2c…e1", "time": "2026-12-11T09:00:01.234Z",
  "request_id": "req-7d1f…", "trace_id": "4bf92f3577b34da6a3ce929d0e0e4736", "tenant": "support", "caller": "chatbot-app",
  "outcome": "blocked", "decisions": {"guardrails.input": "block", "…": "…"}, "reasons": {"guardrails.input": ["prompt_injection"]},
  "findings": [{"layer": "guardrails.input", "kind": "prompt_injection", "label": "", "count": 1, "score": 1.0}],
@@ -85,7 +85,7 @@ The fields of today's [minimal audit record](../../pipeline/src/eap_pipeline/aud
 
 | Field | Meaning |
 |---|---|
-| `chain` | Which chain the record belongs to: one per running copy of the service, named by the instance and its start time. Copies never share a chain, so they never wait for each other |
+| `chain` | Which chain the record belongs to: one per running copy of the service, named by a prefix, its start time, and a random part. Copies never share a chain, so they never wait for each other |
 | `seq` | 1, 2, 3… within the chain. Order is defined by `seq`, not by `time`, so a clock change can't reorder records |
 | `prev` | The `hash` of the record before it; for the first record of a chain, 64 zeros |
 | `hash` | SHA-256 of the record without `hash`, in its canonical form (below), as hex |
@@ -153,21 +153,23 @@ Labels are a fixed set, not whatever a layer passes. Never as labels: request ID
 # observability.yaml
 observability:
   audit:
-    directory: .eap/audit             # one folder per chain, one file per day
-    chain_prefix: chatbot             # + instance and start time
+    chain_prefix: chatbot           # + the start time and a random part
     checkpoint:
       every_records: 1000
       every_seconds: 60
-      store: .eap/audit-checkpoints   # a stand-in: put this out of the host's reach
-      key_env: EAP_AUDIT_KEY          # the NAME of the environment variable; never the key
-  trace:
-    exporter: memory                  # memory | otlp (optional extra)
-    service_name: regulated-chatbot
-  metrics:
-    exporter: memory                  # memory | otlp (optional extra)
+      key_env: EAP_AUDIT_KEY        # the NAME of the environment variable; never the key
 ```
 
-- **Unknown settings are errors**, and so is a missing key variable at startup, so a typo can't turn signing off.
+```python
+gate, audit = load_layers(
+    "observability.yaml", directory=".eap/audit", checkpoints=".eap/audit-checkpoints"
+)
+```
+
+- **Where the log and the checkpoints go is code, not config,** as with FinOps' spend store: a config change can't send the audit log somewhere else. `checkpoints` is a folder (the stand-in) or a `CheckpointStore`.
+- **Chain names** are the prefix, the start time in UTC, and a random part, such as `chatbot-20261211t090000z-a1b2c3`: lower case, because they are folder names too.
+- **Unknown settings are errors**, and so is a missing or short key (under 32 bytes) at startup, so a typo can't turn signing off.
+- **Checkpoints are checked when a record is written,** so a quiet service makes its next one with its next record; `close()` makes a last one when the service stops.
 - **The demo** sets a key that lasts one run and ends with `verify`, so the reader sees the chain checked without any setup.
 - **The OTLP endpoint** comes from OpenTelemetry's standard environment variables, not from this file.
 

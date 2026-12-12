@@ -27,6 +27,7 @@ from eap_contracts.model import (
     StreamingProvider,
 )
 from eap_contracts.stages import (
+    AUDIT_UNAVAILABLE,
     BUDGET_EXCEEDED,
     LAYER_ERROR,
     LAYER_TIMEOUT,
@@ -38,6 +39,7 @@ from eap_contracts.stages import (
 __version__ = "0.1.0"
 
 __all__ = [
+    "AUDIT_UNAVAILABLE",
     "BUDGET_EXCEEDED",
     "LAYER_ERROR",
     "LAYER_TIMEOUT",

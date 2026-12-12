@@ -1,24 +1,26 @@
 # Observability & Audit: Extension Points
 
-> Designed on Day 16; the interfaces and the defaults are built on Day 17. Until then, the code is the [interface stub](reference/src/eap_observability/layer.py).
+> The audit interfaces and their defaults are built ([chain.py](reference/src/eap_observability/chain.py), [checkpoints.py](reference/src/eap_observability/checkpoints.py)). The span exporter and metrics come in Day 17B. The worked example's S3 store is a sketch, not run against AWS.
 
 ## What you can replace or add
 
 | Extension point | Interface | Default in this repo | Examples of what to plug in |
 |---|---|---|---|
-| **Audit sink** | `AuditSink`: append a chained record; report health | Daily JSON-lines files, one folder per chain | A database table with an append-only role; a SIEM forwarder that sends a copy after the chain is written |
-| **Checkpoint store** | `CheckpointStore`: put a signed head; read the heads of a chain | A separate local folder, as a stand-in | S3 with Object Lock in compliance mode; an Azure immutable blob container; a separate service the platform's hosts can only append to; a transparency log |
+| **Audit sink** | `AuditSink`: append a chained record to a day's file; sync to disk | Daily JSON-lines files, one folder per chain | A database table with an append-only role; a SIEM forwarder that sends a copy after the chain is written |
+| **Checkpoint store** | `CheckpointStore`: put a signed head; read a chain's heads; list the chains | A separate local folder, as a stand-in | S3 with Object Lock in compliance mode; an Azure immutable blob container; a separate service the platform's hosts can only append to; a transparency log |
 | **Signer** | `Signer`: sign bytes; verify a signature | HMAC-SHA256, key from an environment variable | An asymmetric key in AWS KMS, Azure Key Vault, Google Cloud KMS, or an HSM, so verifiers need only the public key |
 | **Span exporter** | OpenTelemetry's `SpanExporter` | In memory | OTLP to a collector, then any backend that reads OpenTelemetry |
 | **Metrics** | `Metrics`: count and observe with fixed labels | In memory | OpenTelemetry metrics |
 
 ```python
 class AuditSink(Protocol):
-    def append(self, line: bytes) -> None:
-        """Append one chained record (a JSON line). Raise if it wasn't written."""
+    def append(self, day: str, line: bytes) -> None:
+        """Append one chained record to the day's file. Raise if it wasn't written."""
 
-    def healthy(self) -> bool:
-        """False after a failed write, until a write succeeds."""
+    def sync(self) -> None:
+        """Make what was appended safe on disk (fsync). Called at each checkpoint."""
+
+    def close(self) -> None: ...
 
 
 class CheckpointStore(Protocol):
@@ -27,6 +29,9 @@ class CheckpointStore(Protocol):
 
     def heads(self, chain: str) -> list[Checkpoint]:
         """All stored heads of a chain, by sequence number."""
+
+    def chains(self) -> list[str]:
+        """The chains that have heads, so a chain whose records are gone is noticed."""
 
 
 class Signer(Protocol):
@@ -37,7 +42,7 @@ class Signer(Protocol):
     def verify(self, message: bytes, signature: bytes) -> bool: ...
 ```
 
-`Checkpoint` holds `chain`, `seq`, `hash`, `time`, `key_id`, and `signature`. The chain writer, not the sink, computes hashes, so every sink gets the same chain and `verify` works the same for all of them.
+`Checkpoint` holds `chain`, `seq`, `hash`, `time`, `key_id`, and `signature`. The chain writer, not the sink, computes hashes and keeps the log's health for the gate, so every sink gets the same chain and `verify` works the same for all of them. Pass a store or a signer to `load_layers` in code.
 
 ## Worked example: checkpoints out of the host's reach
 

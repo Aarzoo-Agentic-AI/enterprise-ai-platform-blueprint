@@ -23,3 +23,7 @@ LAYER_TIMEOUT = "layer_timeout"
 BUDGET_EXCEEDED = "budget_exceeded"
 """Reason recorded when a tenant's budget is used up. Shared, so the HTTP service can answer
 429 `insufficient_quota` without depending on the layer that enforces the budget."""
+
+AUDIT_UNAVAILABLE = "audit_unavailable"
+"""Reason recorded when requests are refused because the audit log can't be written. Shared,
+so the HTTP service can answer 503 without depending on the layer that keeps the log."""

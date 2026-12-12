@@ -1,0 +1,9 @@
+# Observability & Audit settings. Every option is explained in layers/eap_observability/design.md.
+# Where the chains and the checkpoints are kept is passed in code, never named here.
+observability:
+  audit:
+    chain_prefix: example         # + the start time and a random part
+    checkpoint:
+      every_records: 1000         # sign the chain's head every 1000 records...
+      every_seconds: 60           # ...or every 60 seconds, whichever comes first
+      key_env: EAP_AUDIT_KEY      # the NAME of the environment variable; never the key

@@ -1,6 +1,6 @@
 # 07 · Observability & Audit
 
-**Maturity:** ⚪ Planned. The design is done; the code comes on Day 17.
+**Maturity:** ⚪ Planned. The design is done and the audit log is built (Day 17A); traces, metrics, and the switch in the reference solution come in Day 17B.
 
 > Traces, metrics, and a tamper-evident audit log for every request, without raw prompts.
 
@@ -61,10 +61,10 @@ The reasons and trade-offs are in [design.md](design.md).
 | [design.md](design.md) | The record, tamper evidence, traces, metrics, configuration, patterns, decision guide, failure behavior, threat notes, tooling |
 | [extension-points.md](extension-points.md) | Sinks, checkpoint stores, signers, exporters, with the worked example: checkpoints in write-once storage |
 | [checklist.md](checklist.md) | Targets, risks and limits, anti-patterns, production readiness |
-| [reference/](reference/) | Interface stub; the code comes on Day 17 |
+| [reference/](reference/) | The audit log, checkpoints, `verify`, and the gate, with tests; an [example config](reference/examples/observability.yaml) |
 
 ## Status and roadmap
 
-- **Now:** the design. The code is an interface stub and a test.
-- **Next (Day 17):** the hash-chained audit log with checkpoints and `verify`, the gate, spans and metrics with OpenTelemetry as an optional extra, the reference solution switched over, and the time added measured.
+- **Now:** the hash-chained audit log with signed checkpoints, `verify`, and the gate, tested against edits, deletions, insertions, reordering, a rewritten chain, and text that must not reach the log.
+- **Next (Day 17B):** spans and metrics with OpenTelemetry as an optional extra, the reference solution switched over, and the time added measured.
 - **Later:** a write-ahead record, an asymmetric signer, write-once checkpoint stores, and pseudonymized end-user IDs.

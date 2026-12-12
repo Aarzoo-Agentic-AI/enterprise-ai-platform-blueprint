@@ -193,6 +193,7 @@ A small FastAPI service that looks like the OpenAI Chat Completions API, so exis
 | Blocked: route not allowed | 404 | `model_not_found` |
 | Blocked: over the limit | 429 | `rate_limited` |
 | Blocked: the tenant's monthly budget is used up (a `pre` layer such as `finops.budget_check` blocked with `budget_exceeded`) | 429 | `insufficient_quota` |
+| Blocked: the audit log can't be written (a `pre` layer such as `observability.audit_gate` blocked with `audit_unavailable`) | 503 | `service_unavailable` |
 | Blocked by another layer, or refused by the model | 403 (`on_block`) | `blocked` |
 | No target answered | 502 (`on_error`) | `model_unavailable` |
 | A failure in the service itself, such as the key store | 500 | `internal_error` |

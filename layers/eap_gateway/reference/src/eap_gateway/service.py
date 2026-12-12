@@ -19,7 +19,7 @@ from starlette.requests import ClientDisconnect
 from starlette.responses import Response
 from starlette.types import Receive, Scope, Send
 
-from eap_contracts import BUDGET_EXCEEDED, Action, Context, Outcome, Principal
+from eap_contracts import AUDIT_UNAVAILABLE, BUDGET_EXCEEDED, Action, Context, Outcome, Principal
 from eap_gateway.config import GatewayConfig
 from eap_gateway.keys import Caller, KeyStore, hash_key
 from eap_gateway.layer import MODEL_NOT_ALLOWED, RATE_LIMITED, AdmitLayer
@@ -264,6 +264,10 @@ def _failure(result: Result) -> ApiError:
             if BUDGET_EXCEEDED in step.reasons:
                 message = "The monthly AI budget is used up. Ask your administrator to raise it."
                 return ApiError(429, "insufficient_quota", message)
+            if AUDIT_UNAVAILABLE in step.reasons:
+                # An outage, not a policy refusal: the request may be sent again later.
+                message = "Requests can't be recorded right now. Please try again later."
+                return ApiError(503, "service_unavailable", message)
     return ApiError(result.status, "blocked", result.reply)
 
 

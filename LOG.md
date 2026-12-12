@@ -11,13 +11,13 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
-| Observability & Audit | Planned, design done: a hash-chained audit log with signed checkpoints, an audit gate, and spans and metrics from the pipeline's trace |
+| Observability & Audit | Planned, design done; the audit log is built: a hash chain with signed checkpoints, `verify`, and the gate. Traces, metrics, and the switch in the reference solution are next |
 | Eight placeholder layers | Planned: a one-page README and an interface stub each |
 | Regulated chatbot (reference solution) | Reference: the demo and the HTTP service run the four core layers, with the architecture, sequence diagrams, a checked transcript, and the time per layer measured |
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 17: Observability & Audit code. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
+**Next:** Day 17B: traces, metrics, and the reference solution switched over. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
 
 ## Week 1: Foundation and first layer design
 
@@ -422,4 +422,18 @@ Designs the layer that replaces the minimal audit step. Documents only; the code
 - Spans are built after the request from the pipeline's trace, with OpenTelemetry GenAI attribute names (still at Development status) and never any content attributes. Metrics have a fixed set of labels, never request IDs or callers.
 - Threat notes (11) for the threat model on Day 20, and a tooling landscape checked on 2026-12-11.
 - Planned contract change: `audit_unavailable` as a shared reason name, like `budget_exceeded`.
+
+### Day 17: Observability & Audit code
+
+Turns the Day 16 design into working code.
+
+**17A: The tamper-evident audit log** ([layers/eap_observability/reference/](layers/eap_observability/reference/))
+- [Record builder](layers/eap_observability/reference/src/eap_observability/record.py): the minimal audit step's fields plus `trace_id`, built in the layer, because layers can't depend on the pipeline; a test keeps the two field lists in step. Every value a layer or a provider writes (reasons, finding kinds and labels, model names, the caller) is copied only if it has the form of an ID or a code, and replaced with `not_recorded` otherwise. The minimal step copied reasons and labels as they came.
+- [Chain writer](layers/eap_observability/reference/src/eap_observability/chain.py): sequence numbers, `prev`, and SHA-256 over canonical JSON; one chain per running copy, in daily files, never in a folder that already exists. Flushed per record, synced to disk at each checkpoint; a failed write leaves no half line. A checkpoint is also made when the day changes, so retention can delete whole days.
+- [Checkpoints](layers/eap_observability/reference/src/eap_observability/checkpoints.py): HMAC-SHA256 with a key of at least 32 bytes from the environment variable the config names, one file per head that is never overwritten. A failed checkpoint is tried again at the next interval, not on every record.
+- [`verify`](layers/eap_observability/reference/src/eap_observability/verify.py) and `python -m eap_observability verify`: one line per chain, file names but no paths and no record contents; exit 1 if a chain is broken.
+- [Gate](layers/eap_observability/reference/src/eap_observability/audit.py): blocks with `audit_unavailable` after a failed write, until a write succeeds, or after three checkpoints in a row fail. `audit_unavailable` is a new shared name in `eap_contracts`, and the gateway's HTTP service answers it with 503 `service_unavailable`.
+- Changed from the design: where the log and the checkpoints are kept is passed in code, not named in `observability.yaml`, as with FinOps' spend store; the design and extension points say so.
+- Tests (40 in the layer, 3 in the gateway): an intact chain; an edited, deleted, inserted, or swapped record; an edit or a deletion with every later hash recomputed, which only the checkpoints catch; checkpointed records deleted from the end; a forged checkpoint and another key; a deleted chain; a cut-off last line; retention by whole days, with and without the anchoring checkpoint; 400 records from eight threads; failed writes and checkpoints; marker text in the prompt, the reply, metadata, a reason, a finding, the caller, and an exception, found nowhere in the log. Each of 12 checks was broken once to confirm a test fails.
+- Limit shown by a test, as the design states: records after the last checkpoint can be deleted unnoticed; `verify` reports how many there are.
 
