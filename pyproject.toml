@@ -1,7 +1,7 @@
 [project]
 name = "enterprise-ai-platform-blueprint"
-version = "0.0.0"
-description = "Reference architecture and extensible framework for production AI systems"
+version = "0.1.0"
+description = "Reference architecture for production AI systems, shown as a working proof of concept"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = []

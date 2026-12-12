@@ -16,7 +16,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 15C: the release check, CHANGELOG, and the v0.1.0 tag.
+**Next:** run CI by hand, then tag v0.1.0 and publish the release; after that, v0.2 from the [post-v0.1 roadmap](PLAN.md#8-post-v01-roadmap).
 
 ## Week 1: Foundation and first layer design
 
@@ -387,3 +387,21 @@ Turns the Day 9 design into working code.
 - SECURITY.md: private reports are still welcome, with no promise of a response or a fix.
 - Tests (`tests/test_readme.py`): the diagram is the overview's, the demo excerpt is in the transcript word for word, every headline number is in its layer's row of the benchmarks table, and the layer table matches `layers/README.md`. Each test was checked to fail on a changed number, line, or status.
 - PLAN: the finished launch checklist items are ticked; CI on Windows and Linux and the clean-clone demo wait for 15C.
+
+**15C: Release check** ([CHANGELOG](CHANGELOG.md))
+- Clean clone from GitHub on Windows, with no `.env`, no API key, and an empty uv cache: `uv run tasks.py demo` took 58 s, installing included. Then 1571 tests passed and 7 were skipped (they need the Presidio extra); lint, types, links, and the lockfile check passed.
+- History scan of all commits: no `.env` file, no key-like strings, no local paths, and no email addresses other than synthetic ones, apart from one real domain that a test uses on purpose, to check the loader rejects it. The commit author email is public in the history; future commits can use GitHub's noreply address.
+- The root project moves to 0.1.0, with the README's tagline as its description. The Reference packages and the contracts are at 0.1.0, the Planned stubs stay at 0.0.1.
+- `CHANGELOG.md` lists what v0.1.0 includes and its known limits. The README's status line links it.
+- Left to the owner: run CI by hand, tag v0.1.0, publish the release, and the launch post.
+
+**Day 15 review**
+- Done: the license decision, the README top, and the release check. Changed from the plan: no license, all rights reserved, instead of Apache-2.0, because the repo presents an approach rather than offering code; so pull requests aren't accepted, and SECURITY.md promises no response or fix. A demo transcript replaces the recording, and the docs site was skipped.
+- Found on the way: the README still invited forking and adapting, which no longer fit the license; and commit messages written with several `-m` in Windows PowerShell lost the blank line after the title, so a message piped to `git commit -F -` is used from now on.
+
+**v0.1 review**
+- Planned and delivered in 15 days: the contracts and the pipeline, four Reference layers with designs and measured numbers, nine Planned layers, the regulated chatbot demo, benchmarks on synthetic and public synthetic data, and the governance mappings with the threat model.
+- Moved, as the plan allowed: the AWS and Azure detectors and the guardrails classifier and cloud checks are stubs; the hosted providers are tested offline only; CI is started by hand.
+- What the numbers say: regex and rules are cheap (a few milliseconds for every layer together) but miss much: about half the personal data in public synthetic documents, and most injection-style attacks there. A model-based detector is the main gap, already on the v0.2 roadmap.
+- Carried forward: OWASP 2026 and the revised AI RMF once final; a tamper-evident audit log and isolation between layers; shared stores for state; the roadmap's "community contributions" no longer fit while pull requests aren't accepted.
+

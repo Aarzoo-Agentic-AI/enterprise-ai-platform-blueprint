@@ -576,7 +576,7 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 - [x] Presidio adapter working as an optional extra, benchmarked against the regex detector (may move to v0.2)
 - [x] Altered-token test passing for detokenizing
 - [x] Remaining 9 layers with README + interface stub (generated), marked "Planned"
-- [ ] `solutions/regulated-chatbot/` runs offline with `uv run tasks.py demo` in under 5 minutes, including one blocked request (ticked after the clean-clone check on Day 15C)
+- [x] `solutions/regulated-chatbot/` runs offline with `uv run tasks.py demo` in under 5 minutes, including one blocked request (clean clone on Windows, Day 15C: 58 s with nothing cached)
 - [x] `benchmarks/` results table (PII precision/recall, injection detection and false-positive rates, latency per layer) on synthetic + public data, with `DATASETS.md` listing sources, licenses, and why each dataset contains no real personal data
 - [x] Governance mapping (OWASP LLM Top 10, NIST AI RMF) with disclaimer, plus platform threat model
 - [x] License decided on Day 15: none, all rights reserved, stated in the README's License section; CONTRIBUTING, SECURITY.md
