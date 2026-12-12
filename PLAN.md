@@ -568,7 +568,7 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 - [x] Root README with a demo transcript excerpt (instead of a recording), main diagram, and benchmark table at the top; vision, audience, "Start here" by role, "why this repo", layer map, maturity table, quickstart
 - [x] Architecture overview, principles, reference flow, deployment patterns, main diagram
 - [x] ADR-0001 (structure + package naming), ADR-0002 (interface + runtime rules), ADR-0003 (tech stack), ADR-0004 (streaming)
-- [ ] `contracts/` (async, semver `0.1.0`) with streaming hooks + pipeline (timeouts, fail modes, `finally` stage) + streaming mock provider + minimal audit step (JSON lines, no raw PII) + CI passing on Windows and Linux (ticked after the CI run on Day 15C)
+- [x] `contracts/` (async, semver `0.1.0`) with streaming hooks + pipeline (timeouts, fail modes, `finally` stage) + streaming mock provider + minimal audit step (JSON lines, no raw PII) + CI passing on Windows and Linux (run by hand on Day 15C)
 - [x] `tasks.py` task runner (`uv run tasks.py demo` / `test` / `bench` / `lint`); no Makefile
 - [x] 4 core layers with the template (design + minimal reference code + tests + at least one measured number); FinOps forecasting/routing code may move to v0.2, meter and budget check stay
 - [x] Hosted providers (OpenAI, Groq, Anthropic, Gemini) tested offline, with the mock still the default (may move to v0.2)

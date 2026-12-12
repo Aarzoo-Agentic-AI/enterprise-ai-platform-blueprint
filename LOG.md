@@ -16,7 +16,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** run CI by hand, then tag v0.1.0 and publish the release; after that, v0.2 from the [post-v0.1 roadmap](PLAN.md#8-post-v01-roadmap).
+**Next:** tag v0.1.0 and publish the release; after that, v0.2 from the [post-v0.1 roadmap](PLAN.md#8-post-v01-roadmap).
 
 ## Week 1: Foundation and first layer design
 
@@ -393,7 +393,8 @@ Turns the Day 9 design into working code.
 - History scan of all commits: no `.env` file, no key-like strings, no local paths, and no email addresses other than synthetic ones, apart from one real domain that a test uses on purpose, to check the loader rejects it. The commit author email is public in the history; future commits can use GitHub's noreply address.
 - The root project moves to 0.1.0, with the README's tagline as its description. The Reference packages and the contracts are at 0.1.0, the Planned stubs stay at 0.0.1.
 - `CHANGELOG.md` lists what v0.1.0 includes and its known limits. The README's status line links it.
-- Left to the owner: run CI by hand, tag v0.1.0, publish the release, and the launch post.
+- CI, run by hand on GitHub, passed on Windows and Linux, with the secret scan over the full history.
+- Left to the owner: tag v0.1.0, publish the release, and the launch post.
 
 **Day 15 review**
 - Done: the license decision, the README top, and the release check. Changed from the plan: no license, all rights reserved, instead of Apache-2.0, because the repo presents an approach rather than offering code; so pull requests aren't accepted, and SECURITY.md promises no response or fix. A demo transcript replaces the recording, and the docs site was skipped.
