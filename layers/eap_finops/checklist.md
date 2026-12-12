@@ -20,9 +20,9 @@ Targets to start from. Where this repo has measured something, the number is in 
 | Example prices in this repo | Costs are wrong until real prices are entered | Enter your vendor's prices and `prices_as_of`; review them monthly |
 | In-memory spend store | Each copy of the service counts on its own; a restart forgets the month | A shared store for anything beyond one process |
 | Requests at the same time | A tenant can go slightly over its budget | Reservations (designed); a lower budget than the real limit |
-| Failed fallback attempts aren't counted | Costs are a little low during outages | Count attempts in the gateway (v0.2) |
-| Cloud guardrail and detector calls aren't counted | Their cost is missing | Their own bills; v0.2 |
-| Cached input tokens priced as normal input | Costs are a little high | Prices per kind of token (v0.2) |
+| Failed fallback attempts aren't counted | Costs are a little low during outages | Count attempts in the gateway (v0.3) |
+| Cloud guardrail and detector calls aren't counted | Their cost is missing | Their own bills; v0.3 |
+| Cached input tokens priced as normal input | Costs are a little high | Prices per kind of token (v0.3) |
 | Streams cut off before usage arrives | Tokens of that request are missing | Providers that report usage per chunk; compare with the bill |
 | Budget resets at the month in UTC | Tenants in other time zones see it reset in their day | State it to tenants |
 

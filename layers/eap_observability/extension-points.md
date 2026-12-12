@@ -1,0 +1,81 @@
+# Observability & Audit: Extension Points
+
+> Designed on Day 16; the interfaces and the defaults are built on Day 17. Until then, the code is the [interface stub](reference/src/eap_observability/layer.py).
+
+## What you can replace or add
+
+| Extension point | Interface | Default in this repo | Examples of what to plug in |
+|---|---|---|---|
+| **Audit sink** | `AuditSink`: append a chained record; report health | Daily JSON-lines files, one folder per chain | A database table with an append-only role; a SIEM forwarder that sends a copy after the chain is written |
+| **Checkpoint store** | `CheckpointStore`: put a signed head; read the heads of a chain | A separate local folder, as a stand-in | S3 with Object Lock in compliance mode; an Azure immutable blob container; a separate service the platform's hosts can only append to; a transparency log |
+| **Signer** | `Signer`: sign bytes; verify a signature | HMAC-SHA256, key from an environment variable | An asymmetric key in AWS KMS, Azure Key Vault, Google Cloud KMS, or an HSM, so verifiers need only the public key |
+| **Span exporter** | OpenTelemetry's `SpanExporter` | In memory | OTLP to a collector, then any backend that reads OpenTelemetry |
+| **Metrics** | `Metrics`: count and observe with fixed labels | In memory | OpenTelemetry metrics |
+
+```python
+class AuditSink(Protocol):
+    def append(self, line: bytes) -> None:
+        """Append one chained record (a JSON line). Raise if it wasn't written."""
+
+    def healthy(self) -> bool:
+        """False after a failed write, until a write succeeds."""
+
+
+class CheckpointStore(Protocol):
+    def put(self, checkpoint: Checkpoint) -> None:
+        """Keep one signed head. Must never overwrite or delete one."""
+
+    def heads(self, chain: str) -> list[Checkpoint]:
+        """All stored heads of a chain, by sequence number."""
+
+
+class Signer(Protocol):
+    key_id: str
+
+    def sign(self, message: bytes) -> bytes: ...
+
+    def verify(self, message: bytes, signature: bytes) -> bool: ...
+```
+
+`Checkpoint` holds `chain`, `seq`, `hash`, `time`, `key_id`, and `signature`. The chain writer, not the sink, computes hashes, so every sink gets the same chain and `verify` works the same for all of them.
+
+## Worked example: checkpoints out of the host's reach
+
+The default checkpoint store is on the same disk as the log, so it only catches mistakes. A store the host can't change makes the checkpoints evidence. The shape, for S3 with Object Lock (built and tested only as the local stand-in in this repo; the S3 calls are a sketch, not run against AWS):
+
+1. **Create the bucket** with Object Lock and a default retention in compliance mode, longer than the audit log's retention. Give the platform's hosts permission to put objects only, not to delete them or change retention.
+2. **Write each head as its own object,** named by chain and sequence number, so a head is never overwritten:
+
+   ```python
+   class S3Checkpoints:
+       def __init__(self, client: Any, bucket: str) -> None:
+           self._s3, self._bucket = client, bucket
+
+       def put(self, checkpoint: Checkpoint) -> None:
+           self._s3.put_object(
+               Bucket=self._bucket,
+               Key=f"{checkpoint.chain}/{checkpoint.seq:012d}.json",
+               Body=checkpoint.to_json(),
+               IfNoneMatch="*",  # fail if the name exists, instead of adding a new version
+               ChecksumAlgorithm="SHA256",  # uploads to a locked bucket need an integrity check
+           )
+   ```
+
+   The bucket's default retention locks every new object; the code doesn't set it, so a host can't shorten it. Versioning, which Object Lock needs, would otherwise keep a second put with the same name as a newer version, so the conditional write makes it fail.
+3. **Read the heads for `verify`** by listing the chain's prefix. Verification needs read access only, so auditors can run it without being able to write.
+4. **Test it** against the same contract tests as the local store: a head is kept, a second put with the same name fails, and `verify` finds a rewritten chain.
+
+## Adding a sink
+
+1. Write the line exactly as given, in order. A sink that reorders or rewrites lines breaks the chain on purpose.
+2. Raise if the write didn't happen. The layer counts it and marks the log unhealthy; a sink that swallows errors hides missing records.
+3. Keep one chain per running copy of the service. Never let two copies append to one chain.
+4. A copy sent onward (to a SIEM, for example) is for search. The chain is verified where it was written.
+
+## Rules for plug-ins
+
+- Depend only on `eap_contracts` and this package, never on another layer's package.
+- Never add a field to the record or an attribute to a span outside the allowlist in this package. New fields are a change to the allowlist, reviewed on purpose.
+- Never put text in a metric label.
+- Respect the timeout; the pipeline applies the fail mode when it runs out. Exporters must queue and batch, never wait on the network in the request.
+- Keep keys out of config files and out of logs.

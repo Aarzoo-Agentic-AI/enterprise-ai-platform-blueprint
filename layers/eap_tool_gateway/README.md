@@ -43,4 +43,4 @@ To be settled in the design. The options are a starting list, not a choice.
 ## Status and roadmap
 
 - **Now:** an interface stub (`ToolGateway`, with an allowlist stub) and a test.
-- **Next:** design and code in v0.4, with an agentic reference solution.
+- **Next:** design in v0.2, with MCP; code in v0.3, with an agentic reference solution.

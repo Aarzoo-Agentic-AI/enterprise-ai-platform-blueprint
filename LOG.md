@@ -11,12 +11,13 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
-| Nine placeholder layers | Planned: a one-page README and an interface stub each |
+| Observability & Audit | Planned, design done: a hash-chained audit log with signed checkpoints, an audit gate, and spans and metrics from the pipeline's trace |
+| Eight placeholder layers | Planned: a one-page README and an interface stub each |
 | Regulated chatbot (reference solution) | Reference: the demo and the HTTP service run the four core layers, with the architecture, sequence diagrams, a checked transcript, and the time per layer measured |
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** tag v0.1.0 and publish the release; after that, v0.2 from the [post-v0.1 roadmap](PLAN.md#8-post-v01-roadmap).
+**Next:** Day 17: Observability & Audit code. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
 
 ## Week 1: Foundation and first layer design
 
@@ -405,4 +406,20 @@ Turns the Day 9 design into working code.
 - Moved, as the plan allowed: the AWS and Azure detectors and the guardrails classifier and cloud checks are stubs; the hosted providers are tested offline only; CI is started by hand.
 - What the numbers say: regex and rules are cheap (a few milliseconds for every layer together) but miss much: about half the personal data in public synthetic documents, and most injection-style attacks there. A model-based detector is the main gap, already on the v0.2 roadmap.
 - Carried forward: OWASP 2026 and the revised AI RMF once final; a tamper-evident audit log and isolation between layers; shared stores for state; the roadmap's "community contributions" no longer fit while pull requests aren't accepted.
+
+## Weeks 4–5: v0.2
+
+### Day 16: Observability & Audit design
+
+Designs the layer that replaces the minimal audit step. Documents only; the code is a stub. See [layers/eap_observability/](layers/eap_observability/).
+
+- Roadmap first: [PLAN](PLAN.md#8-post-v01-roadmap) narrows v0.2 to observability and audit, a guardrails classifier, evaluation as regression checks, and the Agent / Tool Gateway design with MCP, in seven milestones (Days 16 to 22). The cloud adapters and FinOps forecasting move to v0.3, and the layer docs that named v0.2 for them now say v0.3.
+- [README](layers/eap_observability/README.md), [design](layers/eap_observability/design.md), [extension points](layers/eap_observability/extension-points.md), and [checklist](layers/eap_observability/checklist.md).
+- Three layers: `observability.audit_gate` (`pre`, closed), `observability.trace` and `observability.audit` (`finally`, open).
+- The audit record keeps today's allowlisted fields and adds `chain`, `seq`, `prev`, `hash`, and `trace_id`. One chain per running copy of the service; order by sequence number, not time.
+- Tamper evidence: a hash chain finds edits, deletions, insertions, and reordering, but whoever can write the file can recompute it. So signed checkpoints of the chain's head go to a store the host can't change: a local stand-in with an HMAC key in the reference, write-once storage and a KMS key in production. Records after the last checkpoint can still vanish; the design says so.
+- A `finally` layer can't block, so a failed audit write can't stop that reply. The gate blocks the next requests with 503 `audit_unavailable` until a write succeeds; a write-ahead record, for "not even one", is designed and not built.
+- Spans are built after the request from the pipeline's trace, with OpenTelemetry GenAI attribute names (still at Development status) and never any content attributes. Metrics have a fixed set of labels, never request IDs or callers.
+- Threat notes (11) for the threat model on Day 20, and a tooling landscape checked on 2026-12-11.
+- Planned contract change: `audit_unavailable` as a shared reason name, like `budget_exceeded`.
 

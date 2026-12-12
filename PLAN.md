@@ -487,12 +487,26 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 
 ## 8. Post-v0.1 Roadmap
 
+**Changed after v0.1 (decided 2026-12-11):** v0.2 is narrowed to what closes gaps the threat model and the OWASP mapping point to, and the Agent / Tool Gateway's design, with MCP, moves up from v0.4. The cloud adapters move to v0.3: making them work means real calls to AWS, Azure, and Google Cloud, with accounts, credentials, and paid usage, which the owner decides on. "Community contributions" is dropped, because pull requests aren't accepted.
+
 | Week | Release | Focus |
 |---|---|---|
-| 4 | v0.2 | Evaluation + Observability & Audit in depth (replacing the minimal audit step); **working AWS and Azure detector adapters**; FinOps forecasting/routing code, hosted providers, Presidio adapter, or public benchmarks if they moved; guardrails classifier plug-in (e.g. a small open prompt-injection classifier) and **working AWS, Azure, and Google Cloud guardrail adapters**, benchmarked against the rules; deep-dive blog post |
-| 5 | v0.3 | Policy Engine + Validation in depth; switch the reference solution to the target pipeline config |
-| 6 | v0.4 | Agent / Tool Gateway + 2nd reference solution (agentic workflow) |
-| 7+ | v0.5+ | Remaining layers, 3rd reference solution (internal RAG assistant), community contributions, blog series |
+| 4–5 | v0.2 | Observability & Audit in depth, with a tamper-evident audit log replacing the minimal audit step; guardrails classifier plug-in (a small open prompt-injection classifier), benchmarked against the rules; Evaluation as offline regression checks; Agent / Tool Gateway design, with MCP |
+| 6 | v0.3 | Agent / Tool Gateway code + 2nd reference solution (agentic workflow); Policy Engine + Validation in depth; FinOps forecasting and cost-aware routing; cloud detector and guardrail adapters (AWS, Azure, Google Cloud) if the owner chooses to run them |
+| 7 | v0.4 | Switch the reference solution to the target pipeline config; online evals |
+| 8+ | v0.5+ | Remaining layers, 3rd reference solution (internal RAG assistant), blog series |
+
+### v0.2 milestones
+
+| Day | Milestone | What you deliver |
+|---|---|---|
+| 16 | Observability & Audit design | README, design, extension points, checklist: traces, metrics, the tamper-evident audit log, what is never recorded, threat notes, tooling landscape |
+| 17 | Observability & Audit code | Hash-chained audit log with signed checkpoints and a `verify` command, replacing the minimal audit step in the reference solution; spans per layer with OpenTelemetry export as an optional extra; tests that edits, deletions, and reordering are detected; time added measured; demo transcript updated |
+| 18 | Guardrails classifier plug-in | A small open classifier as an optional extra, chosen for its license, documented training data, and size; weights downloaded and pinned by hash, not stored; benchmarked against the rules on the same data. If no model passes the checks: the plug-in interface and a design note |
+| 19 | Evaluation: design and code | Offline runner that replays the benchmark sets as regression checks, with thresholds fixed before the run; online and model-graded evals designed, not built |
+| 20 | Week review and governance update | OWASP coverage, threat model, and NIST evidence updated; README numbers; LOG |
+| 21 | Agent / Tool Gateway design, with MCP | Tool allowlists per role and tenant, argument checks against each tool's schema, approval by a person, MCP servers allowlisted and pinned, tool results checked by guardrails, sandbox options, threat notes, tooling landscape |
+| 22 | Release v0.2.0 | Clean clone, CI by hand, CHANGELOG, tag commands and release notes for the owner |
 
 ---
 

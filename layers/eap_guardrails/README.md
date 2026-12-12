@@ -103,4 +103,4 @@ To add your own check, see [extension-points.md](extension-points.md).
 
 - **Now:** both layers work in the pipeline and the demo: rules for input and output, denied topics, JSON schemas, check-then-release for streams, and the config file. The classifier, AWS, Azure, and Google Cloud are stubs. Measured on synthetic and public data.
 - **Next, for v0.1:** the known misses go into the threat model on Day 14. They aren't fixed on the benchmark data; a fix needs new data to be measured on.
-- **Later (v0.2):** a small open classifier and working AWS, Azure, and Google Cloud adapters, measured against the rules.
+- **Later:** a small open classifier in v0.2, and working AWS, Azure, and Google Cloud adapters in v0.3, each measured against the rules.

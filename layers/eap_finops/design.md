@@ -12,7 +12,7 @@
 - Invoices or chargeback reports. The audit log has the data; reports are a tool of their own.
 - The vendor's bill. This layer estimates from tokens and the operator's prices; the bill is what counts, and the two should be compared each month.
 - Rate limits per minute. That is the gateway's admission check (`gateway.admit`).
-- Forecasting and cost-aware routing code. Both are designed here; the code comes in v0.2.
+- Forecasting and cost-aware routing code. Both are designed here; the code comes in v0.3.
 
 ## Where it sits
 
@@ -131,8 +131,8 @@ The check writes `metadata["finops.budget_check"]`: `spent`, `budget`, and `mont
 | Blocked in `post`, also partway through a stream | The tokens generated | Paid for, though the user didn't see it |
 | The client leaves a stream early | The tokens up to then | The provider may bill a few more before it stops |
 | A model fails and the gateway falls back | The model that answered | **Not counted:** tokens a failed first try may have used. A limit of v0.1 |
-| Cloud guardrail or detector calls | Not counted | Their own bills. A v0.2 item |
-| Cached input tokens | As normal input | Some vendors price them lower, so the cost is overestimated. A v0.2 item |
+| Cloud guardrail or detector calls | Not counted | Their own bills. A v0.3 item |
+| Cached input tokens | As normal input | Some vendors price them lower, so the cost is overestimated. A v0.3 item |
 
 ## Cost-aware routing (designed, not built)
 
@@ -141,11 +141,11 @@ The gateway's routes already have tiers (light, standard, frontier). Two pattern
 - **Cheapest first within a tier.** Order the targets of a route by price, so fallback goes to dearer ones only when needed.
 - **Step down near the budget.** Past `warn_at`, send a tenant's requests to the route's lighter tier instead of blocking. Cheaper, but quality changes without the user knowing; the audit log must show it.
 
-Both belong in the gateway's router hook, with prices from this layer's catalog. v0.2.
+Both belong in the gateway's router hook, with prices from this layer's catalog. v0.3.
 
 ## Forecasting (designed, not built)
 
-The spend so far this month divided by the days so far, times the days in the month, is a simple forecast. Alert when it passes the budget, days before the budget is reached. Weekly patterns and growth make it wrong; a forecast is a warning, not a limit. v0.2.
+The spend so far this month divided by the days so far, times the days in the month, is a simple forecast. Alert when it passes the budget, days before the budget is reached. Weekly patterns and growth make it wrong; a forecast is a warning, not a limit. v0.3.
 
 ## Patterns and trade-offs
 

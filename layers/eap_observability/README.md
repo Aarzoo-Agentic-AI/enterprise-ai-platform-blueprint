@@ -1,46 +1,70 @@
 # 07 · Observability & Audit
 
-**Maturity:** ⚪ Planned
+**Maturity:** ⚪ Planned. The design is done; the code comes on Day 17.
 
 > Traces, metrics, and a tamper-evident audit log for every request, without raw prompts.
 
 ## Problem
 
-Without it, nobody can answer "why was this request blocked" or "which layer is slow" across many services, and an auditor can't trust a log file that anyone could edit. The pipeline's minimal audit step writes JSON lines to a local file; that is enough for a demo, not for an investigation.
+Without it, nobody can answer "why was this request blocked" or "which layer is slow" across many services, and an auditor can't trust a log file that anyone with access to the host could edit. The pipeline's minimal audit step writes JSON lines to a local file; that is enough for a demo, not for an investigation. And the usual way to debug, logging the prompt, turns the log into the most sensitive store the platform has.
 
-## Where it sits
+## How it works
 
-| | |
-|---|---|
-| **Stage** | `finally` |
-| **Typical position** | Before `audit`, after `finops.meter` |
-| **Default fail mode** | `open`: losing a trace must never cost a user their reply |
-| **Default timeout** | 100 ms |
+| | Example (synthetic) | Result |
+|---|---|---|
+| A request is blocked by guardrails | Prompt injection | One audit record with the decisions, reasons, and finding counts, chained to the record before it; spans per layer; `eap.layer.decisions` counts the block |
+| Someone edits record 42 in the log | `"outcome": "allowed"` | `verify` reports that record 42's hash doesn't match |
+| Someone rewrites the log from record 42 on, hashes included | | `verify` reports that the stored checkpoint for record 1000 doesn't match |
+| The disk is full | The audit write fails | The request was answered and flagged; the gate blocks the next requests with 503 until a write succeeds |
+| A prompt contains a name | | It appears in no record, span, or metric: none of them copy text |
 
-## Decisions to make
+## Where it sits in the pipeline
 
-To be settled in the design. The options are a starting list, not a choice.
+The package provides three layers:
 
-| Decision | Options |
-|---|---|
-| Trace format | OpenTelemetry spans per layer; vendor agents |
-| Tamper evidence | Hash chain over records; write-once storage; both |
-| What a record may hold | Codes, counts, timings, and IDs only, as today; never prompts or replies |
-| Retention | Per tenant and per legal duty; erasure by request ID |
+| | `observability.audit_gate` | `observability.trace` | `observability.audit` |
+|---|---|---|---|
+| **Stage** | `pre`, first | `finally` | `finally`, last |
+| **Default fail mode** | `closed` | `open` | `open` (a `finally` layer can't block) |
+| **Default timeout** | 50 ms | 100 ms | 1000 ms |
+| **Role** | Blocks while the audit log can't be written | Spans and metrics from the request's trace | The hash-chained audit record |
+
+## Key decisions
+
+| Decision | Choice | Why | Alternatives |
+|---|---|---|---|
+| Tamper evidence | Hash chain, plus signed checkpoints kept out of the host's reach | A chain alone proves nothing against whoever can write the file | Write-once storage for every record; a transparency log |
+| Signing in the reference | HMAC-SHA256, key from an environment variable | Runs offline with the standard library | An asymmetric KMS or HSM key (production) |
+| What a record holds | IDs, codes, counts, and timings, copied from an allowlist | A new field can't leak until it's added on purpose | Remove known-sensitive fields (a denylist) |
+| Order of records | A sequence number per chain | Clocks jump | Timestamps |
+| Several copies of the service | One chain each | No copy waits for another | One shared chain, with a lock |
+| Failed audit write | The next requests are blocked, if the gate is on | "No audit, no answer" for regulated work | Count and alert only; a write-ahead record |
+| Traces | Built after the request from the pipeline's trace, with OpenTelemetry GenAI attribute names | No change to the pipeline; one place sets every attribute | Live spans opened by the pipeline |
+| Content in spans | Never | Traces go to tools with their own access and retention | Opt-in capture |
+
+The reasons and trade-offs are in [design.md](design.md).
+
+## What it can't do
+
+**It shows changes; it doesn't prevent them.** Records after the last checkpoint can be deleted unnoticed, and in the reference the checkpoints sit on the same host, so they only catch mistakes. Evidence for an auditor needs write-once storage and a key in a KMS. See [Limits](checklist.md#risks-and-limits).
 
 ## Related layers
 
-- The [pipeline's audit step](../../pipeline/src/eap_pipeline/audit.py) is the minimal version that runs today; this layer replaces it.
+- The [pipeline's audit step](../../pipeline/src/eap_pipeline/audit.py) is the minimal version that runs today; this layer replaces it in the reference solution.
 - [FinOps](../eap_finops/) writes the cost block that the audit record carries.
-- [Evaluation](../eap_evaluation/) reads samples that this layer can point to.
+- [Evaluation](../eap_evaluation/) reads samples that this layer can point to by request ID.
 
 ## In this folder
 
 | File | What's in it |
 |---|---|
-| [reference/](reference/) | Interface stub only; design docs come later |
+| [design.md](design.md) | The record, tamper evidence, traces, metrics, configuration, patterns, decision guide, failure behavior, threat notes, tooling |
+| [extension-points.md](extension-points.md) | Sinks, checkpoint stores, signers, exporters, with the worked example: checkpoints in write-once storage |
+| [checklist.md](checklist.md) | Targets, risks and limits, anti-patterns, production readiness |
+| [reference/](reference/) | Interface stub; the code comes on Day 17 |
 
 ## Status and roadmap
 
-- **Now:** an interface stub and a test, so the layer has a place in the code and its interface can be discussed. It isn't in any pipeline config.
-- **Next:** design and code in v0.2, replacing the minimal audit step.
+- **Now:** the design. The code is an interface stub and a test.
+- **Next (Day 17):** the hash-chained audit log with checkpoints and `verify`, the gate, spans and metrics with OpenTelemetry as an optional extra, the reference solution switched over, and the time added measured.
+- **Later:** a write-ahead record, an asymmetric signer, write-once checkpoint stores, and pseudonymized end-user IDs.
