@@ -565,19 +565,19 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 
 ## 12. Definition of Done for v0.1
 
-- [ ] Root README with demo recording, main diagram, and benchmark table at the top; vision, audience, "Start here" by role, "why this repo", layer map, maturity table, quickstart
-- [ ] Architecture overview, principles, reference flow, deployment patterns, main diagram
-- [ ] ADR-0001 (structure + package naming), ADR-0002 (interface + runtime rules), ADR-0003 (tech stack), ADR-0004 (streaming)
-- [ ] `contracts/` (async, semver `0.1.0`) with streaming hooks + pipeline (timeouts, fail modes, `finally` stage) + streaming mock provider + minimal audit step (JSON lines, no raw PII) + CI passing on Windows and Linux
-- [ ] `tasks.py` task runner (`uv run tasks.py demo` / `test` / `bench` / `lint`); no Makefile
-- [ ] 4 core layers with the template (design + minimal reference code + tests + at least one measured number); FinOps forecasting/routing code may move to v0.2, meter and budget check stay
-- [ ] Hosted providers (OpenAI, Groq, Anthropic, Gemini) tested offline, with the mock still the default (may move to v0.2)
-- [ ] Custom detector plug-in working as the worked extension example
-- [ ] Presidio adapter working as an optional extra, benchmarked against the regex detector (may move to v0.2)
-- [ ] Altered-token test passing for detokenizing
-- [ ] Remaining 9 layers with README + interface stub (generated), marked "Planned"
-- [ ] `solutions/regulated-chatbot/` runs offline with `uv run tasks.py demo` in under 5 minutes, including one blocked request
-- [ ] `benchmarks/` results table (PII precision/recall, injection detection and false-positive rates, latency per layer) on synthetic + public data, with `DATASETS.md` listing sources, licenses, and why each dataset contains no real personal data
-- [ ] Governance mapping (OWASP LLM Top 10, NIST AI RMF) with disclaimer, plus platform threat model
-- [ ] License chosen and added on Day 15 (`LICENSE`, `NOTICE` if Apache-2.0, README footer); CONTRIBUTING, SECURITY.md
+- [x] Root README with a demo transcript excerpt (instead of a recording), main diagram, and benchmark table at the top; vision, audience, "Start here" by role, "why this repo", layer map, maturity table, quickstart
+- [x] Architecture overview, principles, reference flow, deployment patterns, main diagram
+- [x] ADR-0001 (structure + package naming), ADR-0002 (interface + runtime rules), ADR-0003 (tech stack), ADR-0004 (streaming)
+- [ ] `contracts/` (async, semver `0.1.0`) with streaming hooks + pipeline (timeouts, fail modes, `finally` stage) + streaming mock provider + minimal audit step (JSON lines, no raw PII) + CI passing on Windows and Linux (ticked after the CI run on Day 15C)
+- [x] `tasks.py` task runner (`uv run tasks.py demo` / `test` / `bench` / `lint`); no Makefile
+- [x] 4 core layers with the template (design + minimal reference code + tests + at least one measured number); FinOps forecasting/routing code may move to v0.2, meter and budget check stay
+- [x] Hosted providers (OpenAI, Groq, Anthropic, Gemini) tested offline, with the mock still the default (may move to v0.2)
+- [x] Custom detector plug-in working as the worked extension example
+- [x] Presidio adapter working as an optional extra, benchmarked against the regex detector (may move to v0.2)
+- [x] Altered-token test passing for detokenizing
+- [x] Remaining 9 layers with README + interface stub (generated), marked "Planned"
+- [ ] `solutions/regulated-chatbot/` runs offline with `uv run tasks.py demo` in under 5 minutes, including one blocked request (ticked after the clean-clone check on Day 15C)
+- [x] `benchmarks/` results table (PII precision/recall, injection detection and false-positive rates, latency per layer) on synthetic + public data, with `DATASETS.md` listing sources, licenses, and why each dataset contains no real personal data
+- [x] Governance mapping (OWASP LLM Top 10, NIST AI RMF) with disclaimer, plus platform threat model
+- [x] License decided on Day 15: none, all rights reserved, stated in the README's License section; CONTRIBUTING, SECURITY.md
 - [ ] Tagged `v0.1.0` release + launch post

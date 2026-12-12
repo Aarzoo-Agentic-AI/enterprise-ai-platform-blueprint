@@ -16,7 +16,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 15B: README polish.
+**Next:** Day 15C: the release check, CHANGELOG, and the v0.1.0 tag.
 
 ## Week 1: Foundation and first layer design
 
@@ -380,3 +380,10 @@ Turns the Day 9 design into working code.
 - No license: the repo stays all rights reserved, copyright 2026 `Aarzoo-Agentic-AI`. It is shared to present an approach, not as a product or for reuse. Apache-2.0 was drafted and then dropped.
 - README: the License section says what readers may do (read, and view and fork on GitHub under GitHub's terms), that the repo is provided as is, and that the public datasets keep their own licenses.
 - CONTRIBUTING: feedback through issues is welcome; pull requests aren't accepted. PLAN records the decision.
+
+**15B: README** ([README](README.md))
+- At the top: a status line (v0.1, proof of concept: no support, no promise of fixes, not for production), the main diagram from the architecture overview, requests 1 and 5 from the demo transcript, and a table of headline numbers with their datasets and limits.
+- "Start here" points each role to one first document. The tagline and "What this is, and isn't" now describe an approach to study, not code to fork, to match 15A.
+- SECURITY.md: private reports are still welcome, with no promise of a response or a fix.
+- Tests (`tests/test_readme.py`): the diagram is the overview's, the demo excerpt is in the transcript word for word, every headline number is in its layer's row of the benchmarks table, and the layer table matches `layers/README.md`. Each test was checked to fail on a changed number, line, or status.
+- PLAN: the finished launch checklist items are ticked; CI on Windows and Linux and the clean-clone demo wait for 15C.

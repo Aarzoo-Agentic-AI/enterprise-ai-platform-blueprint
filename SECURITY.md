@@ -10,7 +10,7 @@ Please report security problems **privately**, not in a public issue:
 
 - Use GitHub's **private vulnerability reporting**: the repository's **Security** tab → **Report a vulnerability**.
 
-Include what you found, where (file and line, or the scenario), and how to reproduce it. You'll get an acknowledgement, and fixes will be credited unless you prefer otherwise.
+Include what you found, where (file and line, or the scenario), and how to reproduce it. This is a proof of concept, so there's no promise of a response or a fix. Reports are read, and if something is fixed, the reporter is credited unless they prefer otherwise.
 
 Examples of what to report:
 - A way to bypass a guardrail or sanitization step in the reference code.
