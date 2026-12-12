@@ -1,7 +1,7 @@
 [project]
 name = "eap-regulated-chatbot"
 version = "0.1.0"
-description = "Reference solution: a bank's support chatbot behind the four core layers"
+description = "Reference solution: a bank's support chatbot behind the four core layers, with an audit log"
 requires-python = ">=3.12"
 # A solution combines layers, so unlike a layer it depends on them.
 dependencies = [
@@ -9,6 +9,7 @@ dependencies = [
     "eap-finops",
     "eap-gateway[service]",
     "eap-guardrails",
+    "eap-observability",
     "eap-pipeline",
     "eap-provider-mock",
     "eap-sanitization",
@@ -20,6 +21,7 @@ eap-contracts = { workspace = true }
 eap-finops = { workspace = true }
 eap-gateway = { workspace = true }
 eap-guardrails = { workspace = true }
+eap-observability = { workspace = true }
 eap-pipeline = { workspace = true }
 eap-provider-mock = { workspace = true }
 eap-sanitization = { workspace = true }

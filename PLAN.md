@@ -91,7 +91,7 @@ Existing tools appear as **plug-in options** behind the shared interfaces, not a
 | 04 | **Guardrails** | Prompt injection, jailbreaks, topic control, output safety, leak prevention | 🟢 In depth |
 | 05 | **Policy Engine** | Rules per tenant/role/data class (OPA / Cedar) | ⚪ Planned |
 | 06 | **Evaluation** | Offline/online evals, LLM-as-judge, regression checks in CI | ⚪ Planned |
-| 07 | **Observability & Audit** | OTel tracing, metrics, tamper-evident audit log | ⚪ Planned (a **minimal audit step** that writes JSON lines to a local file is in v0.1, so the `finally` stage has something to record to) |
+| 07 | **Observability & Audit** | OTel tracing, metrics, tamper-evident audit log | 🟢 Reference since v0.2 (v0.1 had a **minimal audit step** that writes JSON lines to a local file, so the `finally` stage had something to record to) |
 | 08 | **FinOps** | Metering, pricing catalog, cost allocation, budgets, cost-aware routing, forecasting | 🟢 In depth (meter + budget check in v0.1; forecasting and cost-aware routing code may move to v0.2) |
 | 09 | **Semantic Cache** | Reuses answers to similar prompts, kept separate per tenant | ⚪ Planned |
 | 10 | **Prompt Registry** | Versioned prompt templates, A/B testing | ⚪ Planned |

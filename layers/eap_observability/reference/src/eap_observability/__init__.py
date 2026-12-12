@@ -1,10 +1,11 @@
-"""Observability & Audit: a tamper-evident audit log, and a gate for when it can't be written."""
+"""Observability & Audit: traces and metrics, a tamper-evident audit log, and a gate for it."""
 
 from __future__ import annotations
 
 import secrets
 from datetime import UTC, datetime
 from pathlib import Path
+from typing import NamedTuple
 
 from eap_observability.audit import AUDIT, AUDIT_GATE, AuditGateLayer, AuditLayer
 from eap_observability.chain import ZERO, AuditSink, ChainWriter, DailyFiles, record_hash
@@ -17,9 +18,27 @@ from eap_observability.checkpoints import (
     canonical,
 )
 from eap_observability.config import ObservabilityConfig, load_config
-from eap_observability.layer import ObservabilityLayer
 from eap_observability.record import NOT_RECORDED, build_record
+from eap_observability.trace import (
+    TRACE,
+    InMemoryMetrics,
+    InMemorySpans,
+    Metrics,
+    SpanExporter,
+    SpanRecord,
+    TraceLayer,
+    build_spans,
+    record_metrics,
+)
 from eap_observability.verify import ChainReport, Problem, verify
+
+
+class Layers(NamedTuple):
+    """The three layers: `gate` first in `pre`; `trace`, then `audit` last, in `finally`."""
+
+    gate: AuditGateLayer
+    trace: TraceLayer
+    audit: AuditLayer
 
 
 def new_chain_name(prefix: str) -> str:
@@ -32,12 +51,15 @@ def load_layers(
     directory: str | Path,
     checkpoints: str | Path | CheckpointStore,
     signer: Signer | None = None,
-) -> tuple[AuditGateLayer, AuditLayer]:
-    """The gate and the audit layer from one file, sharing one new chain.
+    spans: SpanExporter | None = None,
+    metrics: Metrics | None = None,
+) -> Layers:
+    """The three layers from one file; the gate and the audit layer share one new chain.
 
     `directory` holds the chains and `checkpoints` the signed heads (a folder, as a stand-in,
     or a store). Both are passed in code, never named in the file. Without a `signer`, the
     key comes from the environment variable the file names; a missing key is an error.
+    `spans` and `metrics` default to memory; `eap_observability.otel` has OpenTelemetry's.
     """
     config = load_config(path).audit
     settings = config.checkpoint
@@ -54,7 +76,8 @@ def load_layers(
         every_records=settings.every_records,
         every_seconds=settings.every_seconds,
     )
-    return AuditGateLayer(writer), AuditLayer(writer)
+    trace = TraceLayer(spans, metrics)
+    return Layers(AuditGateLayer(writer), trace, AuditLayer(writer, trace.metrics))
 
 
 __all__ = [
@@ -71,16 +94,25 @@ __all__ = [
     "CheckpointStore",
     "DailyFiles",
     "HmacSigner",
+    "InMemoryMetrics",
+    "InMemorySpans",
+    "Layers",
     "LocalCheckpoints",
+    "Metrics",
     "ObservabilityConfig",
-    "ObservabilityLayer",
     "Problem",
     "Signer",
+    "SpanExporter",
+    "SpanRecord",
+    "TRACE",
+    "TraceLayer",
     "build_record",
+    "build_spans",
     "canonical",
     "load_config",
     "load_layers",
     "new_chain_name",
     "record_hash",
+    "record_metrics",
     "verify",
 ]

@@ -1,6 +1,6 @@
 # 07 · Observability & Audit
 
-**Maturity:** ⚪ Planned. The design is done and the audit log is built (Day 17A); traces, metrics, and the switch in the reference solution come in Day 17B.
+**Maturity:** 🟢 Reference
 
 > Traces, metrics, and a tamper-evident audit log for every request, without raw prompts.
 
@@ -48,9 +48,52 @@ The reasons and trade-offs are in [design.md](design.md).
 
 **It shows changes; it doesn't prevent them.** Records after the last checkpoint can be deleted unnoticed, and in the reference the checkpoints sit on the same host, so they only catch mistakes. Evidence for an auditor needs write-once storage and a key in a KMS. See [Limits](checklist.md#risks-and-limits).
 
+## Measured numbers
+
+In the [regulated chatbot](../../solutions/regulated-chatbot/), with a mock model that answers at once ([details](../../benchmarks/results/layers.md)):
+
+| Layer | p50 | p95 |
+|---|---|---|
+| `observability.audit_gate` | 0.05 ms | 0.12 ms |
+| `observability.trace`, spans and metrics in memory | 0.19 ms | 0.43 ms |
+| `observability.audit`, the hash-chained record | 0.51 ms | 1.02 ms |
+
+About 0.75 ms per allowed request in all; the checklist's target was 2 ms at p95. Checkpoints come every 1000 records, so a run of 3,300 requests made three. An OpenTelemetry exporter adds its own work in the background. One computer, one request at a time; compare the order of magnitude only.
+
+What the tests show:
+
+| Tested | Result |
+|---|---|
+| A record edited, deleted, inserted, or moved; records deleted from the end, up to a checkpoint | `verify` reports each one, with the record where the chain breaks |
+| The whole chain rewritten with every hash recomputed | Found by the signed checkpoints, as designed; records after the last checkpoint are reported as unprotected, not as safe |
+| Marker text in the prompt, the caller, metadata, findings, reasons, and an exception | Appears in no audit record, span, or metric, nor in what OpenTelemetry exports |
+| 400 records from 8 threads | One unbroken chain |
+| A failed write | The request is answered and flagged; the next ones are blocked with 503 until a write succeeds; `eap.audit.failures` counts it |
+
+## Use it
+
+```python
+from eap_observability import load_layers
+
+gate, trace, audit = load_layers(
+    "observability.yaml", directory=".eap/audit", checkpoints=".eap/audit-checkpoints"
+)  # the signing key from the environment variable the file names
+# In the pipeline config: the gate first in `pre`; trace, then audit, last in `finally`.
+...
+audit.writer.close()  # when the service stops: the last checkpoint
+```
+
+```
+python -m eap_observability verify .eap/audit --checkpoints .eap/audit-checkpoints
+```
+
+It exits with 1 if a chain is broken. `--chain NAME` checks chosen chains only, for example those signed with one key; a chain named and not found fails too.
+
+Spans and metrics stay in memory by default. For a trace backend, install the extra (`uv sync --extra otel`) and pass `spans=OtelSpans(...)` and `metrics=OtelMetrics(...)` from [otel.py](reference/src/eap_observability/otel.py). The [regulated chatbot](../../solutions/regulated-chatbot/) wires all three layers.
+
 ## Related layers
 
-- The [pipeline's audit step](../../pipeline/src/eap_pipeline/audit.py) is the minimal version that runs today; this layer replaces it in the reference solution.
+- The [pipeline's audit step](../../pipeline/src/eap_pipeline/audit.py) is the minimal version from v0.1; this layer replaces it in the reference solution.
 - [FinOps](../eap_finops/) writes the cost block that the audit record carries.
 - [Evaluation](../eap_evaluation/) reads samples that this layer can point to by request ID.
 
@@ -61,10 +104,9 @@ The reasons and trade-offs are in [design.md](design.md).
 | [design.md](design.md) | The record, tamper evidence, traces, metrics, configuration, patterns, decision guide, failure behavior, threat notes, tooling |
 | [extension-points.md](extension-points.md) | Sinks, checkpoint stores, signers, exporters, with the worked example: checkpoints in write-once storage |
 | [checklist.md](checklist.md) | Targets, risks and limits, anti-patterns, production readiness |
-| [reference/](reference/) | The audit log, checkpoints, `verify`, and the gate, with tests; an [example config](reference/examples/observability.yaml) |
+| [reference/](reference/) | The audit log, checkpoints, `verify`, the gate, spans, metrics, and the OpenTelemetry adapters, with tests; an [example config](reference/examples/observability.yaml) |
 
 ## Status and roadmap
 
-- **Now:** the hash-chained audit log with signed checkpoints, `verify`, and the gate, tested against edits, deletions, insertions, reordering, a rewritten chain, and text that must not reach the log.
-- **Next (Day 17B):** spans and metrics with OpenTelemetry as an optional extra, the reference solution switched over, and the time added measured.
+- **Now:** the hash-chained audit log with signed checkpoints, `verify`, and the gate; spans and metrics, with OpenTelemetry as an optional extra; all three in the reference solution, measured.
 - **Later:** a write-ahead record, an asymmetric signer, write-once checkpoint stores, and pseudonymized end-user IDs.

@@ -21,7 +21,7 @@ from gateway import percentile
 
 from eap_contracts import Context
 from eap_pipeline import Pipeline
-from eap_regulated_chatbot import QUESTION, build, request
+from eap_regulated_chatbot import QUESTION, build, observability, request, throwaway_signer
 
 RESULTS = Path(__file__).resolve().parent / "results" / "layers.md"
 ROUNDS = 1000
@@ -74,18 +74,20 @@ async def measure(rounds: int, warm_up: int, folder: Path) -> dict[str, Times]:
     """Each round runs every case once, so a busy moment on the computer hits them all.
 
     Each round builds new pipelines, outside the timing: the gateway allows a tenant 60
-    requests a minute, and the benchmark sends far more.
+    requests a minute, and the benchmark sends far more. They share one audit chain, as the
+    pipelines of one running service do, so checkpoints come every 1000 records.
     """
     results: dict[str, Times] = {case.title: {} for case in CASES}
-    audit = folder / "audit.jsonl"
+    recorder = observability(folder, throwaway_signer())
     for number in range(warm_up + rounds):
         for case in CASES:
-            pipeline = build(audit_file=audit)
+            pipeline = build(recorder=recorder)
             done, whole = await once(pipeline, request(f"b-{number}", case.prompt), case.streamed)
             if done.outcome != case.outcome:
                 raise RuntimeError(f"{case.title}: ended {done.outcome}, {done.trace}")
             if number >= warm_up:
                 record(results[case.title], done, whole)
+    recorder.audit.writer.close()
     return results
 
 

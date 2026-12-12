@@ -65,7 +65,7 @@ flowchart LR
 | **Checkpoint store** | Keeps the signed heads somewhere the writing host can't change. In the reference: a separate local file, as a stand-in. In production: write-once storage or a separate service |
 | **Health** | Set unhealthy by a failed write or checkpoint; read by the gate |
 | **Span builder** | After the request, turns `context.trace` into one span per request, one per layer, and one for the model call, with fixed attributes |
-| **Span exporter** | In memory by default; OpenTelemetry (OTLP) as an optional extra, batched so the request never waits on the network |
+| **Span exporter** | In memory by default; with the `otel` extra, any OpenTelemetry span processor and exporter, such as OTLP, batched so the request never waits on the network |
 | **Metrics** | Counters and histograms with a fixed set of labels; in memory by default, OpenTelemetry as the optional extra |
 | **Verify command** | Reads segments and checkpoints and reports the first record where the chain breaks, or that it is intact |
 
@@ -124,14 +124,16 @@ Built after the request, in `finally`, from what the pipeline recorded:
 
 | Span | Attributes |
 |---|---|
-| **The request** (root) | `eap.request_id`, `eap.tenant`, `eap.outcome`, `eap.stream_complete`; status error if the outcome is `error` |
+| **The request** (root) | `eap.request_id`, `eap.tenant`, `eap.outcome`, `eap.stream_complete` and `eap.error` when set; status error if the outcome is `error` |
 | **One per layer** | `eap.layer`, `eap.stage`, `eap.action`, `eap.reasons`, `eap.failed` |
-| **The model call** | From the OpenTelemetry GenAI conventions: `gen_ai.operation.name` (`chat`), `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.response.finish_reasons`; and `eap.attempts` |
+| **The model call** | From the OpenTelemetry GenAI conventions: `gen_ai.operation.name` (`chat`), `gen_ai.provider.name`, `gen_ai.request.model`, `gen_ai.response.model`, `gen_ai.usage.input_tokens`, `gen_ai.usage.output_tokens`, `gen_ai.response.finish_reasons`, and `error.type` if the call failed; and `eap.attempts` |
 
-- **Durations are exact; start times are worked out.** The trace records each layer's duration, and layers in a stage run one after another, so each span starts where the one before ended. No change to the contracts is needed. The alternative, live spans opened by the pipeline itself, is in [Patterns and trade-offs](#patterns-and-trade-offs).
-- **The GenAI conventions are still at Development status**, and have moved to their own repository. The attribute names are set in one function, with the version of the conventions they follow, so a rename is one change.
+- **Durations are exact; start times are worked out.** The trace records each layer's duration, and layers in a stage run one after another, so each span starts where the one before ended. No change to the contracts is needed. For a streamed reply, `post` layers really ran while the model streamed; their spans are placed after the model's, with their summed time. The alternative, live spans opened by the pipeline itself, is in [Patterns and trade-offs](#patterns-and-trade-offs).
+- **The trace layer sees the layers before it,** not itself or `observability.audit`. It makes a random trace ID per request and puts it in the metadata, where the audit record copies it.
+- **The model's name** is the one the provider reports, for both `gen_ai.request.model` and `gen_ai.response.model`: the client asks for a route, not a model, and the gateway chooses. `gen_ai.provider.name` is the gateway's target name.
+- **The GenAI conventions are still at Development status**, and have moved to their own repository. The attribute names are set in one module ([trace.py](reference/src/eap_observability/trace.py)), checked against the conventions on 2026-12-11, so a rename is one change.
 - **No content attributes, ever:** `gen_ai.input.messages`, `gen_ai.output.messages`, and `gen_ai.system_instructions` are never set. OpenTelemetry's own GenAI instrumentation leaves content out by default too; an application that installs extra instrumentation must keep it that way.
-- **Sampling:** every request is traced by default. Sampling is a setting of the exporter; the audit log is never sampled.
+- **Sampling:** every request is traced. The spans are finished when they reach OpenTelemetry, so its SDK sampler doesn't apply; sample in the collector instead (tail sampling). The audit log is never sampled.
 
 ## Metrics
 
@@ -145,7 +147,7 @@ Built after the request, in `finally`, from what the pipeline recorded:
 | `eap.cost` | Counter | `tenant`, `currency` |
 | `eap.audit.failures` | Counter | `kind` (write, checkpoint) |
 
-Labels are a fixed set, not whatever a layer passes. Never as labels: request IDs, callers, trace IDs, or any text, because each value creates a new series (cost and memory in the monitoring tool), and because a caller ID per series tracks people. Reasons are short codes from a known list.
+Labels are a fixed set, not whatever a layer passes. Never as labels: request IDs, callers, trace IDs, or any text, because each value creates a new series (cost and memory in the monitoring tool), and because a caller ID per series tracks people. Every label value is checked for the form of an ID or a code, as in the audit record; anything else becomes `not_recorded`. A decision with several reasons is counted once, under its first. The trace layer records all but `eap.audit.failures`, which the audit layer counts.
 
 ## Configuration
 
@@ -161,12 +163,12 @@ observability:
 ```
 
 ```python
-gate, audit = load_layers(
+gate, trace, audit = load_layers(
     "observability.yaml", directory=".eap/audit", checkpoints=".eap/audit-checkpoints"
 )
 ```
 
-- **Where the log and the checkpoints go is code, not config,** as with FinOps' spend store: a config change can't send the audit log somewhere else. `checkpoints` is a folder (the stand-in) or a `CheckpointStore`.
+- **Where the log and the checkpoints go is code, not config,** as with FinOps' spend store: a config change can't send the audit log somewhere else. `checkpoints` is a folder (the stand-in) or a `CheckpointStore`. The span exporter and the metrics are passed in code too (`spans=`, `metrics=`); both default to memory.
 - **Chain names** are the prefix, the start time in UTC, and a random part, such as `chatbot-20261211t090000z-a1b2c3`: lower case, because they are folder names too.
 - **Unknown settings are errors**, and so is a missing or short key (under 32 bytes) at startup, so a typo can't turn signing off.
 - **Checkpoints are checked when a record is written,** so a quiet service makes its next one with its next record; `close()` makes a last one when the service stops.

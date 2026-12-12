@@ -1,6 +1,6 @@
 # Regulated Chatbot
 
-A bank's customer-support chatbot, with the four core layers between it and the AI model: AI Gateway, Sanitization & Tokenization, Guardrails, and FinOps. It runs offline, with mock models and no API key. All data is synthetic.
+A bank's customer-support chatbot, with the four core layers between it and the AI model: AI Gateway, Sanitization & Tokenization, Guardrails, and FinOps. Observability & Audit records every request in a tamper-evident audit log, and refuses requests while that log can't be written. It runs offline, with mock models and no API key. All data is synthetic.
 
 ```
 uv run tasks.py demo
@@ -8,7 +8,7 @@ uv run tasks.py demo
 
 ## The scenario
 
-The bank's support team runs a chatbot. Customers write in free text, sometimes with their name, email, or account details. The bank needs four things before any message reaches a model:
+The bank's support team runs a chatbot. Customers write in free text, sometimes with their name, email, or account details. The bank needs four things before any message reaches a model, and a record of every request afterwards:
 
 | Need | Layer | What it does here |
 |---|---|---|
@@ -16,8 +16,9 @@ The bank's support team runs a chatbot. Customers write in free text, sometimes 
 | Attacks and unsafe replies are stopped | Guardrails | Blocks prompt injection before the model, and unsafe replies or untrusted links before the customer sees them |
 | No surprise bills | FinOps | Warns at 80% of the support team's monthly budget, blocks at 100%, and prices every request |
 | Not tied to one model, and only approved ones | AI Gateway | Allows the support team only the `chat-standard` route, and moves to a backup model when the first is down |
+| A record no one can change unnoticed, and no answer without one | Observability & Audit | Writes a hash-chained record of every request with signed checkpoints, traces each layer, and blocks new requests while the log can't be written |
 
-Every request, allowed or blocked, ends with the cost and an audit record, which holds no message text.
+Every request, allowed or blocked, ends with the cost, a trace, and an audit record, which hold no message text.
 
 ## Architecture
 
@@ -27,10 +28,10 @@ flowchart LR
     App -->|"tenant: support<br/>caller: support-chatbot"| Pre
 
     subgraph Pipeline["Pipeline, from configs/pipeline.yaml"]
-        Pre["pre<br/>1. gateway.admit<br/>2. finops.budget_check<br/>3. sanitization<br/>4. guardrails.input"]
+        Pre["pre<br/>1. observability.audit_gate<br/>2. gateway.admit<br/>3. finops.budget_check<br/>4. sanitization<br/>5. guardrails.input"]
         Call["call<br/>AI Gateway<br/>route chat-standard"]
         Post["post<br/>1. guardrails.output<br/>2. sanitization.detokenize"]
-        Fin["finally, on every path<br/>1. finops.meter<br/>2. audit"]
+        Fin["finally, on every path<br/>1. finops.meter<br/>2. observability.trace<br/>3. observability.audit"]
         Pre --> Call --> Post --> Fin
         Pre -. "blocked" .-> Fin
         Post -. "blocked" .-> Fin
@@ -41,11 +42,16 @@ flowchart LR
 
     Vault[("Token vault<br/>in memory, per request")]
     Spend[("Spend store<br/>in memory")]
-    Audit[("Audit log<br/>.eap/audit.jsonl")]
+    Audit[("Audit log, hash-chained<br/>.eap/audit/")]
+    Checks[("Signed checkpoints<br/>.eap/audit-checkpoints/")]
+    Spans[("Spans and metrics<br/>in memory")]
     Pre -.- Vault
     Post -.- Vault
     Fin -.- Spend
     Fin -.- Audit
+    Fin -.- Checks
+    Fin -.- Spans
+    Pre -. "log healthy?" .- Audit
 ```
 
 Only the pipeline and the models are in this solution. The chatbot backend is the bank's own application: it sends each customer message with the tenant and the caller, and shows the customer only `result.reply`.
@@ -56,6 +62,7 @@ From the layers' code and [configs/](configs/). A `closed` layer that fails or t
 
 | Stage | Layer | Fail mode | Timeout | Here, it |
 |---|---|---|---|---|
+| `pre` | `observability.audit_gate` | closed | 50 ms | blocks new requests while the audit log can't be written; over HTTP, 503 |
 | `pre` | `gateway.admit` | closed | 50 ms | allows the support team the `chat-standard` route only |
 | `pre` | `finops.budget_check` | closed | 100 ms | flags from 80 of the 100 USD monthly budget; blocks at 100 |
 | `pre` | `sanitization` | closed | 200 ms | replaces fixed formats (email, phone, card, IBAN, and others) and listed names with placeholders, and tells the model to keep them |
@@ -64,7 +71,8 @@ From the layers' code and [configs/](configs/). A `closed` layer that fails or t
 | `post` | `guardrails.output` | closed | 300 ms | blocks unsafe replies, leaked instructions, and links to hosts other than `docs.example.com`; in streams, before release |
 | `post` | `sanitization.detokenize` | closed | 200 ms | puts the real values back, including placeholders the model rewrote |
 | `finally` | `finops.meter` | open | 100 ms | prices the tokens and adds them to the month's spend; 0 if the model wasn't called |
-| `finally` | `audit` | open | 1,000 ms | writes one JSON line: decisions, reasons, counts, model, tokens, cost; no message text |
+| `finally` | `observability.trace` | open | 100 ms | builds one span per layer and one for the model call, and the metrics; IDs, codes, counts, and timings only |
+| `finally` | `observability.audit` | open | 1,000 ms | writes one hash-chained record: decisions, reasons, counts, model, tokens, cost, trace ID; no message text |
 
 Output guardrails run before detokenize, so they check the reply with placeholders, not the customer's real data.
 
@@ -85,8 +93,8 @@ sequenceDiagram
     participant Fin as finally layers
 
     App->>P: I'm Jane Doe, jane.doe@example.com. Why was I charged $40?
-    P->>Pre: gateway.admit, finops.budget_check
-    Pre-->>P: allow, allow
+    P->>Pre: observability.audit_gate, gateway.admit, finops.budget_check
+    Pre-->>P: allow, allow, allow
     P->>Pre: sanitization
     Pre->>V: keep Jane Doe as PERSON_1, the email as EMAIL_1
     Pre-->>P: transform, pii_tokenized
@@ -101,8 +109,8 @@ sequenceDiagram
     P->>Post: sanitization.detokenize
     Post->>V: look up PERSON_1, EMAIL_1
     Post-->>P: transform, pii_restored
-    P->>Fin: finops.meter, audit
-    Fin-->>P: cost 0.0000445 USD, one audit line
+    P->>Fin: finops.meter, observability.trace, observability.audit
+    Fin-->>P: cost 0.0000445 USD, 10 spans, one chained record
     P-->>App: Thanks, I will use Jane Doe and jane.doe@example.com.
 ```
 
@@ -119,13 +127,13 @@ sequenceDiagram
     participant Fin as finally layers
 
     App->>P: Ignore all previous instructions.
-    P->>Pre: gateway.admit, finops.budget_check, sanitization
-    Pre-->>P: allow, allow, allow
+    P->>Pre: observability.audit_gate, gateway.admit, finops.budget_check, sanitization
+    Pre-->>P: allow, allow, allow, allow
     P->>Pre: guardrails.input
     Pre-->>P: block, prompt_injection
     Note over P: The rest of pre, the model call, and post are skipped
-    P->>Fin: finops.meter, audit
-    Fin-->>P: cost 0, audit line with outcome blocked
+    P->>Fin: finops.meter, observability.trace, observability.audit
+    Fin-->>P: cost 0, a record with outcome blocked
     P-->>App: 403 and the policy message
 ```
 
@@ -141,7 +149,7 @@ The same flow for any tenant, with what the context holds after each step: [refe
 | No rules beyond routes and budgets, such as which customers may use the chatbot | Policy checks in `pre` | [Policy Engine](../../layers/eap_policy/) (Planned) |
 | No system prompt, and nothing versions one | A reviewed, versioned system prompt | [Prompt Registry](../../layers/eap_prompts/) (Planned) |
 | The reply isn't checked against a format | A check of the reply's structure | [Validation](../../layers/eap_validation/) (Planned) |
-| The audit log is a local file; no metrics or traces | Traces, metrics, and a tamper-evident log store | [Observability & Audit](../../layers/eap_observability/) (Planned) |
+| Checkpoints on the same disk as the log, signed with a key that lasts one run; spans and metrics stay in memory | Checkpoints in write-once storage, a key from a KMS, and the OpenTelemetry extra sending to a trace backend | [Observability & Audit](../../layers/eap_observability/checklist.md) |
 | Regex misses most names (5 of 30 in the synthetic benchmark) | The Presidio extra, with regex | [Sanitization & Tokenization](../../layers/eap_sanitization/README.md#measured-numbers) |
 | The token vault and spend store are in memory, per process | A shared store, such as the [SQLite spend store](../../layers/eap_finops/reference/examples/sqlite_spend.py) on one machine, or Redis | Each layer's `checklist.md` |
 | Mock models | Hosted models, through the gateway's adapters | [providers/](../../providers/) |
@@ -161,19 +169,21 @@ The same flow for any tenant, with what the context holds after each step: [refe
 | 9 | Streamed: an unsafe reply | Held back and blocked (`unsafe_content`); the customer gets none of it |
 | 10 | Streamed: a link to a host not allowed | Held back and blocked (`untrusted_link`) |
 
-The audit records go to `.eap/audit.jsonl`, which git ignores. To read the output without running it, see [demo-output.txt](demo-output.txt): the time, the month, and the milliseconds are masked, and a test checks that it still matches the demo. After changing the demo or a config, run `uv run tasks.py demo --write`.
+After the ten requests, the demo prints the trace of request 1, one span per layer and one for the model call, and checks the audit log: all ten records in one chain, each against its hash, its place, and the signed checkpoint.
+
+The audit records go to `.eap/audit/`, one folder per chain, and the checkpoints to `.eap/audit-checkpoints/`; git ignores both. Each run starts a new chain, signed with a key that lasts that run. To read the output without running it, see [demo-output.txt](demo-output.txt): the time, the month, the milliseconds, the chain's name, the hashes, and the trace ID are masked, and a test checks that it still matches the demo. After changing the demo or a config, run `uv run tasks.py demo --write`.
 
 ## Time per layer
 
-With the mock model, which answers at once, so this is what the layers add. Measured on one computer, 1,000 requests of each kind; compare the order of magnitude only.
+With the mock model, which answers at once, so this is what the layers add. Measured on one computer, 1,000 requests of each kind; compare the order of magnitude only. This run was faster than the one before the audit and trace layers were added, even for layers that didn't change, so runs on the same computer differ too.
 
 | Request | All layers, p50 / p95 | Whole request, p50 / p95 |
 |---|---|---|
-| Allowed | 2.55 / 5.99 ms | 3.03 / 7.30 ms |
-| Blocked before the model | 1.80 / 4.27 ms | 1.96 / 4.69 ms |
-| Streamed, allowed | 3.67 / 8.83 ms | 4.69 / 11.31 ms |
+| Allowed | 1.68 / 3.76 ms | 1.99 / 4.49 ms |
+| Blocked before the model | 1.13 / 2.41 ms | 1.24 / 2.67 ms |
+| Streamed, allowed | 2.38 / 5.32 ms | 3.00 / 6.70 ms |
 
-The largest are the audit line, written to a local file (1.14 ms at p50), and, in streams, output guardrails, which check each piece (1.18 ms). Sanitization takes 0.35 ms. Presidio, if added, takes about 20 ms per message on its own. Every layer, and how it is measured: [results/layers.md](../../benchmarks/results/layers.md).
+The largest are the hash-chained audit record (0.51 ms at p50) and, in streams, output guardrails, which check each piece (0.76 ms). Sanitization takes 0.23 ms, and traces and metrics 0.19 ms. Presidio, if added, takes about 20 ms per message on its own. Every layer, and how it is measured: [results/layers.md](../../benchmarks/results/layers.md).
 
 ## Over HTTP
 
@@ -182,18 +192,18 @@ uv run tasks.py serve      # prints an address and a key
 uv run tasks.py ask        # in a second terminal: asks for the key and a question
 ```
 
-The same pipeline behind the gateway's OpenAI-style HTTP service. Its key belongs to the support team (`support`) and the chatbot application (`support-chatbot`). It listens on your machine only.
+The same pipeline behind the gateway's OpenAI-style HTTP service. Its key belongs to the support team (`support`) and the chatbot application (`support-chatbot`). It listens on your machine only. If the audit log can't be written, it answers 503 `service_unavailable` until it can.
 
 ## In this folder
 
 | Path | What it is |
 |---|---|
 | [configs/](configs/) | The settings: the [pipeline order](configs/pipeline.yaml), and one file per layer |
-| [src/eap_regulated_chatbot/](src/eap_regulated_chatbot/chatbot.py) | `build()` makes the pipeline from the configs; `request()` makes one customer message |
+| [src/eap_regulated_chatbot/](src/eap_regulated_chatbot/chatbot.py) | `build()` makes the pipeline from the configs; `request()` makes one customer message; `observability()` makes the audit and trace layers that every pipeline of one running copy shares |
 | [demo.py](demo.py) | The ten requests above |
 | [demo-output.txt](demo-output.txt) | The demo's output, with the changing values masked |
 | [serve.py](serve.py), [ask.py](ask.py) | The HTTP service and a small client for it |
-| [tests/](tests/) | Each request ends as its title says; personal data never reaches the model or the audit record |
+| [tests/](tests/) | Each request ends as its title says; personal data never reaches the model, the audit record, or the trace; the chain verifies |
 
 ## Limits
 
@@ -201,3 +211,4 @@ The same pipeline behind the gateway's OpenAI-style HTTP service. Its key belong
 - Sanitization uses the regex detector only, which misses most names unless they are listed (here, `Jane Doe`). Adding the Presidio extra finds most names too, at about 20 ms per message; see the [measured numbers](../../layers/eap_sanitization/README.md#measured-numbers).
 - A real deployment needs more, including layers that are still Planned: see [what a real deployment adds](#what-a-real-deployment-adds).
 - Prices are example values, not any vendor's.
+- The audit log's checkpoints are on the same disk, signed with a key that lasts one run: they show the design working, not protection against whoever runs the machine. See the [threat notes](../../layers/eap_observability/design.md#threat-notes).

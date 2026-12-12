@@ -16,12 +16,14 @@ The rest of this page is how the repository itself is built and checked.
 Requires [uv](https://docs.astral.sh/uv/) and Python 3.12+.
 
 ```
-uv sync --all-packages
+uv sync --all-packages --extra otel
 uv run tasks.py test
 uv run tasks.py lint
 uv run tasks.py links
 uv run tasks.py bench
 ```
+
+The `otel` extra (OpenTelemetry's SDK) is needed for the type check of Observability & Audit's adapter; without it, its tests are skipped. Add `--extra presidio` for the Presidio detector, as CI doesn't.
 
 To catch formatting problems and secrets before each commit, turn on pre-commit once per machine:
 

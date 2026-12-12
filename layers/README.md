@@ -16,7 +16,7 @@ Placeholder ("Planned") layers have only `README.md` and an interface stub in `r
 
 Each folder is named after its layer's package. The number is for navigation only; the pipeline configuration sets the order layers run in. The Planned layers were generated with [scripts/new_layer.py](../scripts/new_layer.py).
 
-| # | Layer | Folder (= package) | v0.1 scope |
+| # | Layer | Folder (= package) | Maturity |
 |---|---|---|---|
 | 01 | AI Gateway | [`eap_gateway/`](eap_gateway/) | Reference |
 | 02 | Validation | [`eap_validation/`](eap_validation/) | Planned |
@@ -24,7 +24,7 @@ Each folder is named after its layer's package. The number is for navigation onl
 | 04 | Guardrails | [`eap_guardrails/`](eap_guardrails/) | Reference |
 | 05 | Policy Engine | [`eap_policy/`](eap_policy/) | Planned |
 | 06 | Evaluation | [`eap_evaluation/`](eap_evaluation/) | Planned |
-| 07 | Observability & Audit | [`eap_observability/`](eap_observability/) | Planned (minimal audit step in v0.1) |
+| 07 | Observability & Audit | [`eap_observability/`](eap_observability/) | Reference (since v0.2; v0.1 had the minimal audit step only) |
 | 08 | FinOps | [`eap_finops/`](eap_finops/) | Reference |
 | 09 | Semantic Cache | [`eap_cache/`](eap_cache/) | Planned |
 | 10 | Prompt Registry | [`eap_prompts/`](eap_prompts/) | Planned |

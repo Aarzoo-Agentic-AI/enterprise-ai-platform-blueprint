@@ -6,6 +6,7 @@ the repo (as the workspace installs it), not from a built wheel.
 
 from __future__ import annotations
 
+import secrets
 from pathlib import Path
 
 from eap_contracts import Context, Layer, Message, ModelCall, Principal
@@ -13,36 +14,68 @@ from eap_finops import SpendStore
 from eap_finops import load_layers as load_finops
 from eap_gateway import load_gateway
 from eap_guardrails import load_layers as load_guardrails
-from eap_pipeline import AuditLog, Pipeline, load_config
+from eap_observability import HmacSigner, Layers, Signer
+from eap_observability import load_layers as load_observability
+from eap_pipeline import Pipeline, load_config
 from eap_provider_mock import MockProvider, Scenario
 from eap_sanitization import load_layers as load_sanitization
 
 SOLUTION = Path(__file__).resolve().parents[2]
 CONFIGS = SOLUTION / "configs"
-AUDIT_FILE = SOLUTION.parents[1] / ".eap" / "audit.jsonl"  # git-ignored
+EAP = SOLUTION.parents[1] / ".eap"  # git-ignored
+AUDIT_DIR = EAP / "audit"  # one folder per chain
+CHECKPOINTS_DIR = EAP / "audit-checkpoints"  # a stand-in: in production, write-once storage
 
 TENANT = "support"  # the bank's support team: one budget, and the routes it may use
 CALLER = "support-chatbot"  # the application; over HTTP, its API key says so
 QUESTION = "I'm Jane Doe, jane.doe@example.com. Why was I charged $40?"  # synthetic
 
 
+def throwaway_signer() -> HmacSigner:
+    """A signing key that lasts as long as this process, for the demo and the local service.
+
+    A chain signed with it can be verified only while the process runs. In production the key
+    comes from the environment variable that `observability.yaml` names, or from a KMS.
+    """
+    return HmacSigner(secrets.token_bytes(32))
+
+
+def observability(
+    folder: Path = EAP,
+    signer: Signer | None = None,
+) -> Layers:
+    """The audit gate, trace, and audit layers, sharing one new chain in `folder`.
+
+    Build it once and pass it to every `build()`, so every request goes into the same chain.
+    Without a `signer`, the key comes from the environment variable the config names.
+    """
+    return load_observability(
+        CONFIGS / "observability.yaml",
+        directory=folder / "audit",
+        checkpoints=folder / "audit-checkpoints",
+        signer=signer,
+    )
+
+
 def build(
     first_model: Scenario = "normal",
     store: SpendStore | None = None,
-    audit_file: Path = AUDIT_FILE,
+    recorder: Layers | None = None,
 ) -> Pipeline:
     """The pipeline, with mock models: `first_model` chooses how the first one behaves.
 
-    `store` holds the spending; without one, each pipeline starts at 0.
+    `store` holds the spending; without one, each pipeline starts at 0. `recorder` is from
+    `observability()`; without one, the pipeline starts its own chain under `.eap/`, signed
+    with a throwaway key.
     """
-    layers, call = parts(first_model, store, audit_file)
+    layers, call = parts(first_model, store, recorder)
     return Pipeline(load_config(CONFIGS / "pipeline.yaml"), layers=layers, call=call)
 
 
 def parts(
     first_model: Scenario = "normal",
     store: SpendStore | None = None,
-    audit_file: Path = AUDIT_FILE,
+    recorder: Layers | None = None,
 ) -> tuple[list[Layer], ModelCall]:
     """The layers and the model call that `build()` puts together, each from its config."""
     providers = {
@@ -56,7 +89,9 @@ def parts(
     budget_check, meter = load_finops(CONFIGS / "finops.yaml", store=store)
     if guard_input is None or guard_output is None:
         raise ValueError("guardrails.yaml must have both input and output checks")
+    gate, trace, audit = recorder or observability(signer=throwaway_signer())
     layers: list[Layer] = [
+        gate,
         admit,
         budget_check,
         sanitize,
@@ -64,7 +99,8 @@ def parts(
         guard_output,
         detokenize,
         meter,
-        AuditLog(audit_file),
+        trace,
+        audit,
     ]
     return layers, gateway
 

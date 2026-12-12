@@ -34,7 +34,8 @@ def test_each_table_lists_the_configs_layers_in_order() -> None:
     config = load_config(CONFIGS / "pipeline.yaml")
     stages = {"pre": config.pre, "post": config.post, "finally": config.finally_}
     every = [f"`{stage}` `{name}`" for stage, names in stages.items() for name in names]
-    before_the_model = [f"`pre` `{name}`" for name in config.pre] + every[-2:]
+    finally_ = [f"`finally` `{name}`" for name in config.finally_]
+    before_the_model = [f"`pre` `{name}`" for name in config.pre] + finally_
     published = RESULTS.read_text(encoding="utf-8").split("\n## ")[1:]
     measured = [[row for row in rows(part) if row.startswith("`")] for part in published]
     assert measured == [every, before_the_model, every]

@@ -12,6 +12,9 @@ dependencies = [
 
 [project.optional-dependencies]
 # Optional plug-ins are installed as extras, e.g. `uv sync --extra <name>`.
+# OpenTelemetry's SDK, for eap_observability.otel. The exporter (OTLP or another) is the
+# operator's choice and is installed separately.
+otel = ["opentelemetry-sdk>=1.30,<2"]
 
 [tool.uv.sources]
 eap-contracts = { workspace = true }

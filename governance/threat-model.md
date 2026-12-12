@@ -79,7 +79,7 @@ Ranked by judgment, not scored: how likely each is in a typical deployment, and 
 2. **Attacks that get past the input checks** ([CHK-01](#attacks-on-the-checks), [CHK-02](#attacks-on-the-checks)). The rules catch 71% of the synthetic attacks and 27% of the public sample's injection attacks. Treat every reply as untrusted ([OUT-01](#replies)).
 3. **Stolen provider keys** ([ACC-01](#access-and-keys)). One process holds them all. Use short-lived credentials where the provider offers them, and block direct access to providers at the network ([ACC-02](#access-and-keys)).
 4. **A compromised layer or package** ([SUP-04](#dependencies-and-configuration)). Every layer sees the whole request, and nothing isolates one from another. Review layers like the gateway's own code.
-5. **An audit trail that can be changed** ([LOG-05](#logs-and-the-audit-trail)). The reference writes a local file. Send it to append-only storage; Observability & Audit is Planned.
+5. **An audit trail that can be changed** ([LOG-05](#logs-and-the-audit-trail)). The reference chains its records and signs checkpoints, but keeps both on the same host. Put the checkpoints in write-once storage and the key in a KMS ([Observability & Audit](../layers/eap_observability/design.md#tamper-evidence)).
 6. **Spend counted by each copy of the service** ([FIN-02](#budgets-and-spend)). With the in-memory store, budgets don't hold across copies. Use a shared store.
 7. **The platform trusts the application's user ID** ([ACC-07](#access-and-keys)). The vault's scopes and any per-user rule depend on it. Identity & Access is Planned.
 
@@ -177,7 +177,7 @@ What the platform writes down, and who can read or change it.
 | LOG-02 | Prompts in logs, traces, or errors | [AI Gateway](../layers/eap_gateway/design.md#threat-notes) | Service, providers | Error kinds only; access log has no bodies; provider error text is never passed on | HTTP libraries with debug logging; the provider's own logs and retention |
 | LOG-03 | The matched attack or harmful text ends up in logs | [Guardrails](../layers/eap_guardrails/design.md#threat-notes) | Whole layer | Findings hold categories and scores only | Cloud services that log requests in the account |
 | LOG-04 | Cost data reveals what users do | [FinOps](../layers/eap_finops/design.md#threat-notes) | Audit | Numbers only: tokens, cost, model; never the text | Token counts hint at reply length |
-| LOG-05 | The audit trail is changed or deleted | Platform | Audit log | Append-only lines with no message text, so a copy reveals little | **High** in the reference: a local file that anyone with access to the host can edit. A tamper-evident log is Planned (Observability & Audit) |
+| LOG-05 | The audit trail is changed or deleted | Platform | Audit log | Append-only lines with no message text, so a copy reveals little; a hash chain and signed checkpoints, checked by `verify` | **High** in the reference: the hash chain and signed checkpoints show changes, but both are on the same host, so whoever controls it can rewrite them. Checkpoints in write-once storage lower it ([Observability & Audit](../layers/eap_observability/design.md#threat-notes)) |
 
 ### Budgets and spend
 

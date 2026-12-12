@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import json
+from collections.abc import Collection
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
@@ -64,17 +65,29 @@ class ChainReport:
         return not self.problems
 
 
-def verify(directory: str | Path, store: CheckpointStore, signer: Signer) -> list[ChainReport]:
-    """One report per chain: every chain folder, and every chain the store has heads for."""
+def verify(
+    directory: str | Path,
+    store: CheckpointStore,
+    signer: Signer,
+    chains: Collection[str] | None = None,
+) -> list[ChainReport]:
+    """One report per chain: every chain folder, and every chain the store has heads for.
+
+    `chains` limits the check to those chains, for example the ones signed with one key.
+    """
     folder = Path(directory)
     on_disk = (
         sorted(p.name for p in folder.iterdir() if p.is_dir() and CHAIN.fullmatch(p.name))
         if folder.is_dir()
         else []
     )
-    reports = [_verify_chain(folder / chain, store, signer) for chain in on_disk]
+
+    def wanted(chain: str) -> bool:
+        return chains is None or chain in chains
+
+    reports = [_verify_chain(folder / chain, store, signer) for chain in on_disk if wanted(chain)]
     for chain in store.chains():
-        if chain not in on_disk:
+        if wanted(chain) and chain not in on_disk:
             reports.append(ChainReport(chain, problems=[Problem("chain_missing")]))
     return sorted(reports, key=lambda report: report.chain)
 

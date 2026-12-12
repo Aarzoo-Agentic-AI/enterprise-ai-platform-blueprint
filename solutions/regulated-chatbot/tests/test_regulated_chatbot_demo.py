@@ -38,9 +38,10 @@ def run_demo(
         "builtins.print", lambda *args, **_: output.append(" ".join(map(str, args)))
     )
     start = time.perf_counter()
-    asyncio.run(demo.main(tmp_path / "audit.jsonl"))
+    asyncio.run(demo.main(tmp_path))
     seconds = time.perf_counter() - start
-    lines = (tmp_path / "audit.jsonl").read_text(encoding="utf-8").splitlines()
+    [chain] = (tmp_path / "audit").iterdir()
+    lines = [line for path in sorted(chain.glob("*.jsonl")) for line in path.open()]
     return "\n".join(output), [json.loads(line) for line in lines], seconds
 
 
@@ -104,7 +105,26 @@ def test_a_request_blocked_before_the_model_still_runs_finally(
     # The demo's trace for that request lists both finally layers after the block.
     case = output.split("--- 5.", 1)[1].split("--- 6.", 1)[0]
     assert re.search(r"pre +guardrails\.input +block", case)
-    assert re.search(r"finally +finops\.meter", case) and re.search(r"finally +audit", case)
+    assert re.search(r"finally +finops\.meter", case)
+    assert re.search(r"finally +observability\.audit", case)
+
+
+def test_every_request_is_in_one_chain_that_verifies(ran: tuple[str, list[dict[str, Any]]]) -> None:
+    output, records = ran
+    assert [record["seq"] for record in records] == list(range(1, 11))
+    assert len({record["chain"] for record in records}) == 1
+    assert re.search(r"chatbot-\S+: intact, 10 records, 1 checkpoint, 0 after", output)
+
+
+def test_the_trace_of_request_1_has_every_layer_and_the_model(
+    ran: tuple[str, list[dict[str, Any]]],
+) -> None:
+    output, records = ran
+    trace = output.split("as a trace backend gets it ---", 1)[1].split("---", 1)[0]
+    assert "chat mock-1" in trace and "primary, tokens" in trace
+    assert "pre observability.audit_gate" in trace and "finally finops.meter" in trace
+    assert len({record["trace_id"] for record in records}) == 10  # one per request
+    assert not any(value in trace for value in PERSONAL)
 
 
 def test_every_request_is_priced_and_the_budget_stops_the_model(
@@ -129,12 +149,13 @@ def test_the_saved_transcript_matches_the_demo(tmp_path: Path) -> None:
     demo = load_demo()
     output = io.StringIO()
     with contextlib.redirect_stdout(output):
-        asyncio.run(demo.main(tmp_path / "audit.jsonl"))
+        asyncio.run(demo.main(tmp_path))
     saved = demo.TRANSCRIPT.read_text(encoding="utf-8")
-    # Only the last line differs: here, the audit file is in a temporary folder.
+    # Only the last line differs: here, the audit log is in a temporary folder.
     ran, _, last = demo.masked(output.getvalue()).rstrip("\n").rpartition("\n")
-    assert saved.rstrip("\n") == f"{ran}\nAll 10 records: .eap/audit.jsonl", (
+    chain = "chatbot-<start time>-<random>"
+    assert saved.rstrip("\n") == f"{ran}\nAll 10 records: .eap/audit/{chain}", (
         "run: uv run tasks.py demo --write"
     )
-    assert last == "All 10 records: audit.jsonl"
+    assert last == f"All 10 records: {chain}"
     assert not re.search(r"\d{4}-\d{2}-\d{2}T|\b20\d\d-\d\d\b", saved)  # nothing left unmasked

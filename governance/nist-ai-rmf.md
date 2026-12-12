@@ -49,7 +49,7 @@ Methods and metrics, and tracking them over time.
 |---|---|---|---|
 | MEASURE 1 | Methods and metrics are identified and applied | Scoring rules decided before the code, for [guardrails](../benchmarks/README.md#how-guardrails-are-scored) and [sanitization](../benchmarks/README.md#how-sanitization-is-scored); synthetic and public datasets in [DATASETS.md](../benchmarks/DATASETS.md) | Evidence here |
 | MEASURE 2 | The system is evaluated for trustworthy characteristics | Detection and false-positive rates for [guardrails](../benchmarks/results/guardrails.md), precision and recall for [sanitization](../benchmarks/results/sanitization.md), time added by each layer. Answer quality needs the Planned [Evaluation](../layers/eap_evaluation/) layer | Helps |
-| MEASURE 3 | Identified risks are tracked over time | The audit records which layer decided what, for every request; tests fail if the published numbers no longer match the code. Dashboards and alerts need the Planned [Observability & Audit](../layers/eap_observability/) layer | Helps |
+| MEASURE 3 | Identified risks are tracked over time | The audit records which layer decided what, for every request; tests fail if the published numbers no longer match the code. [Observability & Audit](../layers/eap_observability/) exports the metrics; dashboards and alerts are set up in the monitoring tool | Helps |
 | MEASURE 4 | Feedback on how well the measurement works | Each benchmark states its limits; the [progress log](../LOG.md) records measurements that were wrong and how they were fixed | Helps |
 
 ## Manage

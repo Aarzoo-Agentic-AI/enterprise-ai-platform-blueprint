@@ -9,21 +9,23 @@ flowchart LR
     App["Client applications<br/>chatbots, agents, internal tools"]
 
     subgraph Pipeline["Pipeline, configured per tenant"]
-        Pre["pre<br/>1. Gateway: admit<br/>2. FinOps: budget check<br/>3. Sanitization: tokenize<br/>4. Guardrails: input"]
+        Pre["pre<br/>1. Audit: gate<br/>2. Gateway: admit<br/>3. FinOps: budget check<br/>4. Sanitization: tokenize<br/>5. Guardrails: input"]
         Call["call<br/>AI Gateway<br/>routing, fallback, streaming"]
         Post["post<br/>1. Guardrails: output<br/>2. Sanitization: detokenize"]
-        Fin["finally, on every path<br/>1. FinOps: meter<br/>2. Audit"]
+        Fin["finally, on every path<br/>1. FinOps: meter<br/>2. Observability: trace<br/>3. Audit: chained record"]
         Pre --> Call --> Post --> Fin
         Pre -. "blocked" .-> Fin
     end
 
     Providers["Model providers<br/>mock (default), hosted APIs, self-hosted"]
-    State[("Shared state<br/>tenant config, token vault,<br/>pricing and budgets, audit log")]
+    State[("Shared state<br/>tenant config, token vault,<br/>pricing and budgets,<br/>audit log and checkpoints")]
+    Traces["Trace backend<br/>OpenTelemetry, optional"]
 
     App -->|"request"| Pre
     Call <-->|"model call"| Providers
     Post -->|"response"| App
     Pipeline -.- State
+    Fin -->|"spans, metrics"| Traces
 ```
 
 | Shared state | Used by | v0.1 | Production options |
@@ -32,9 +34,9 @@ flowchart LR
 | Token vault | Sanitization (tokenize, detokenize) | In memory, per tenant and request (or session) | Redis with KMS envelope encryption, HashiCorp Vault |
 | Pricing catalog and budgets | FinOps (budget check, meter) | YAML + in memory | Database, FinOps platform |
 | Request limits | AI Gateway (admit) | In memory, per instance | Shared limiter such as Redis |
-| Audit log | Audit step | JSON lines, local file | Tamper-evident log store, SIEM |
+| Audit log | Observability & Audit | Hash-chained JSON lines in daily files, signed checkpoints in a separate local folder | Checkpoints in write-once storage, a key in a KMS; a copy to a SIEM for search |
 
-This is the **v0.1 pipeline**: the four core layers plus a minimal audit step. Later layers (validation, policy, observability, and others) slot into the same stages.
+This is the **v0.2 pipeline**: the four core layers, with Observability & Audit around them. Later layers (validation, policy, and others) slot into the same stages.
 
 ## Building blocks
 
@@ -56,7 +58,7 @@ Every request moves through four stages. Each layer declares the stage it belong
 | `pre` | Before the model is called | Gateway admission, budget check, sanitization, input guardrails, validation, policy | The model is never called; a policy message is returned |
 | `call` | The model call itself | AI Gateway (routing, fallback, streaming) | – |
 | `post` | After the model replies, before the user sees it | Output guardrails, detokenize, output validation | The reply is withheld; a policy message is returned |
-| `finally` | On **every** path: allowed, blocked, or error | FinOps metering, audit, observability | – (these layers record; they don't block) |
+| `finally` | On **every** path: allowed, blocked, or error | FinOps metering, traces and metrics, the audit record | – (these layers record; they don't block) |
 
 The `finally` stage matters because every request needs an audit record, blocked ones most of all, and many blocked requests still cost money: a reply blocked in `post` was already generated, and model-based checks (such as an LLM judge) use tokens even when they block in `pre`.
 
@@ -96,19 +98,19 @@ The name is used in two ways, and it helps to keep them apart:
 "Pipeline" here means the request pipeline, not CI/CD. The code is in [pipeline/](../pipeline/).
 
 ```yaml
-# v0.1
+# v0.2
 pipeline:
-  pre:     [gateway.admit, finops.budget_check, sanitization, guardrails.input]
+  pre:     [observability.audit_gate, gateway.admit, finops.budget_check, sanitization, guardrails.input]
   call:    gateway
   post:    [guardrails.output, sanitization.detokenize]
-  finally: [finops.meter, audit]
+  finally: [finops.meter, observability.trace, observability.audit]
 
 # Target, once the planned layers exist
 pipeline:
-  pre:     [gateway.admit, validation, policy, finops.budget_check, sanitization, guardrails.input]
+  pre:     [observability.audit_gate, gateway.admit, validation, policy, finops.budget_check, sanitization, guardrails.input]
   call:    gateway
   post:    [guardrails.output, sanitization.detokenize, validation.output]
-  finally: [finops.meter, observability, audit]
+  finally: [finops.meter, observability.trace, observability.audit]
 ```
 
 ## Out of scope

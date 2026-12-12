@@ -1,0 +1,10 @@
+# The chatbot's Observability & Audit settings. Every option is explained in
+# layers/eap_observability/design.md. Where the chains and the checkpoints are kept is set in
+# code (src/eap_regulated_chatbot/chatbot.py), never here.
+observability:
+  audit:
+    chain_prefix: chatbot         # + the start time and a random part
+    checkpoint:
+      every_records: 1000         # sign the chain's head every 1000 records...
+      every_seconds: 60           # ...or every 60 seconds, whichever comes first
+      key_env: EAP_AUDIT_KEY      # the NAME of the environment variable; never the key

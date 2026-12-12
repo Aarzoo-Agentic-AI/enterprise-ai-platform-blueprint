@@ -42,45 +42,46 @@ def build_record(context: Context, now: datetime) -> dict[str, Any]:
     usage = context.usage
     return {
         "time": now.isoformat(timespec="milliseconds").replace("+00:00", "Z"),
-        "request_id": _form(context.request_id, ID),
+        "request_id": checked(context.request_id, ID),
         "trace_id": _trace_id(context.metadata.get(TRACE_KEY)),
-        "tenant": _form(context.tenant_id, ID),
-        "caller": _form(context.principal.id, ID) if context.principal else None,
+        "tenant": checked(context.tenant_id, ID),
+        "caller": checked(context.principal.id, ID) if context.principal else None,
         "outcome": context.outcome,
-        "error": _form(run.get("error"), CODE, missing=None),
+        "error": checked(run.get("error"), CODE, missing=None),
         "stream_complete": _bool(run.get("stream_complete")),
-        "decisions": {_form(step.layer, CODE): step.action.value for step in context.trace},
+        "decisions": {checked(step.layer, CODE): step.action.value for step in context.trace},
         "reasons": {
-            _form(step.layer, CODE): [_form(reason, CODE) for reason in step.reasons]
+            checked(step.layer, CODE): [checked(reason, CODE) for reason in step.reasons]
             for step in context.trace
             if step.reasons
         },
         "findings": [
             {
-                "layer": _form(finding.layer, CODE),
-                "kind": _form(finding.kind, CODE),
-                "label": _form(finding.label, LABEL),
+                "layer": checked(finding.layer, CODE),
+                "kind": checked(finding.kind, CODE),
+                "label": checked(finding.label, LABEL),
                 "count": finding.count,
                 "score": finding.score,
             }
             for finding in context.findings
         ],
         "model": {
-            "provider": _form(usage.provider, ID, missing=None),
-            "name": _form(usage.model, ID, missing=None),
+            "provider": checked(usage.provider, ID, missing=None),
+            "name": checked(usage.model, ID, missing=None),
             "attempts": usage.attempts,
             "finish_reason": context.finish_reason,
         },
         "tokens": {"input": usage.input_tokens, "output": usage.output_tokens},
-        "cost": _cost(context.metadata.get("finops.meter")),
+        "cost": cost_record(context.metadata.get("finops.meter")),
         "latency_ms": {
-            "total": _number(run.get("total_ms")),
-            "model": _number(run.get("model_ms")),
+            "total": number(run.get("total_ms")),
+            "model": number(run.get("model_ms")),
         },
     }
 
 
-def _form(value: Any, form: re.Pattern[str], missing: str | None = NOT_RECORDED) -> str | None:
+def checked(value: Any, form: re.Pattern[str], missing: str | None = NOT_RECORDED) -> str | None:
+    """The value if it is a string of this form; `missing` if it is None; else NOT_RECORDED."""
     if value is None:
         return missing
     return value if isinstance(value, str) and form.fullmatch(value) else NOT_RECORDED
@@ -95,13 +96,13 @@ def _bool(value: Any) -> bool | None:
     return value if isinstance(value, bool) else None
 
 
-def _number(value: Any) -> float | None:
+def number(value: Any) -> float | None:
     if isinstance(value, bool) or not isinstance(value, int | float):
         return None
     return round(float(value), 2)
 
 
-def _cost(meter: Any) -> dict[str, Any] | None:
+def cost_record(meter: Any) -> dict[str, Any] | None:
     """Cost, currency, whether the model had a price, route, and month; None if not metered."""
     if not isinstance(meter, dict):
         return None

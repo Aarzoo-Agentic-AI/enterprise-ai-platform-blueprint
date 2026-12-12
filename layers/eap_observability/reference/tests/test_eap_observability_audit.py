@@ -195,8 +195,8 @@ def test_the_gate_blocks_while_the_log_cant_be_written(tmp_path: Path) -> None:
 
 def test_load_layers_shares_one_new_chain(tmp_path: Path, monkeypatch: pytest.MonkeyPatch) -> None:
     monkeypatch.setenv("EAP_AUDIT_KEY", "k" * 32)
-    gate, audit = load_layers(EXAMPLE, tmp_path / "chains", tmp_path / "checkpoints")
-    other_gate, _ = load_layers(EXAMPLE, tmp_path / "chains", tmp_path / "checkpoints")
+    gate, _, audit = load_layers(EXAMPLE, tmp_path / "chains", tmp_path / "checkpoints")
+    other_gate, _, _ = load_layers(EXAMPLE, tmp_path / "chains", tmp_path / "checkpoints")
     assert gate._writer is audit._writer
     chain = gate._writer.chain
     assert chain.startswith("example-") and chain != other_gate._writer.chain

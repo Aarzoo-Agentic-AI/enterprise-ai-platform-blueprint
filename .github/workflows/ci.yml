@@ -38,7 +38,9 @@ jobs:
         with:
           version: "0.12.15"
       - name: Install
-        run: uv sync --all-packages
+        # The OpenTelemetry extra is small and pure Python, so its adapter is type-checked and
+        # tested here too. Presidio isn't installed: its tests are skipped.
+        run: uv sync --all-packages --extra otel
       - name: Lint and types
         run: uv run tasks.py lint
       - name: Links

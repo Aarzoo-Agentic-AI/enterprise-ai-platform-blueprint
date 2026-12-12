@@ -389,6 +389,26 @@ def test_a_chain_folder_is_never_reused(tmp_path: Path) -> None:
         DailyFiles(tmp_path, CHAIN)
 
 
+def test_verify_can_check_chosen_chains_only(tmp_path: Path) -> None:
+    write(tmp_path)
+    other = HmacSigner(b"o" * 32)  # another run, signed with its own key
+    old = ChainWriter(
+        DailyFiles(tmp_path / "chains", "old-chain"),
+        "old-chain",
+        other,
+        LocalCheckpoints(tmp_path / "checkpoints"),
+    )
+    old.append(record(1))
+    old.close()
+    assert {r.chain: r.intact for r in check(tmp_path)} == {CHAIN: True, "old-chain": False}
+    store = LocalCheckpoints(tmp_path / "checkpoints")
+    [report] = verify(tmp_path / "chains", store, SIGNER, chains=[CHAIN])
+    assert (report.chain, report.intact) == (CHAIN, True)
+    [gone] = verify(tmp_path / "chains", store, other, chains=["old-chain"])
+    assert gone.intact
+    assert verify(tmp_path / "chains", store, SIGNER, chains=["no-such-chain"]) == []
+
+
 # The command
 
 
@@ -409,6 +429,21 @@ def test_the_command_reports_without_paths_or_contents(
     out = capsys.readouterr().out
     assert out.startswith(f"{CHAIN}: BROKEN at record 5 (2026-12-11.jsonl line 5)")
     assert str(tmp_path) not in out and "req-" not in out
+
+
+def test_the_command_checks_chosen_chains(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch, capsys: pytest.CaptureFixture[str]
+) -> None:
+    monkeypatch.setenv("EAP_AUDIT_KEY", KEY.decode())
+    write(tmp_path)
+    args = ["verify", str(tmp_path / "chains"), "--checkpoints", str(tmp_path / "checkpoints")]
+    assert main([*args, "--chain", CHAIN]) == 0
+    assert capsys.readouterr().out.startswith(f"{CHAIN}: intact")
+    assert main([*args, "--chain", "no-such-chain"]) == 1  # not found is not a pass
+    assert (
+        capsys.readouterr().out
+        == "no-such-chain: not found, neither its records nor its checkpoints\n"
+    )
 
 
 def test_the_command_needs_the_key(

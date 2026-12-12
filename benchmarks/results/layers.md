@@ -13,44 +13,50 @@ pipeline, so a layer shown as 0.00 ms took under 0.005 ms.
 
 | Layer | p50 | p95 |
 |---|---|---|
-| `pre` `gateway.admit` | 0.09 ms | 0.22 ms |
-| `pre` `finops.budget_check` | 0.10 ms | 0.27 ms |
-| `pre` `sanitization` | 0.35 ms | 0.88 ms |
-| `pre` `guardrails.input` | 0.20 ms | 0.52 ms |
-| `post` `guardrails.output` | 0.28 ms | 0.72 ms |
-| `post` `sanitization.detokenize` | 0.21 ms | 0.55 ms |
-| `finally` `finops.meter` | 0.18 ms | 0.44 ms |
-| `finally` `audit` | 1.14 ms | 2.52 ms |
-| **All layers** | 2.55 ms | 5.99 ms |
-| **The rest: gateway, model, pipeline** | 0.48 ms | 1.21 ms |
-| **Whole request** | 3.03 ms | 7.30 ms |
+| `pre` `observability.audit_gate` | 0.05 ms | 0.12 ms |
+| `pre` `gateway.admit` | 0.05 ms | 0.11 ms |
+| `pre` `finops.budget_check` | 0.06 ms | 0.15 ms |
+| `pre` `sanitization` | 0.23 ms | 0.53 ms |
+| `pre` `guardrails.input` | 0.14 ms | 0.32 ms |
+| `post` `guardrails.output` | 0.19 ms | 0.44 ms |
+| `post` `sanitization.detokenize` | 0.14 ms | 0.32 ms |
+| `finally` `finops.meter` | 0.12 ms | 0.27 ms |
+| `finally` `observability.trace` | 0.19 ms | 0.43 ms |
+| `finally` `observability.audit` | 0.51 ms | 1.02 ms |
+| **All layers** | 1.68 ms | 3.76 ms |
+| **The rest: gateway, model, pipeline** | 0.32 ms | 0.74 ms |
+| **Whole request** | 1.99 ms | 4.49 ms |
 
 ## Blocked before the model (prompt injection)
 
 | Layer | p50 | p95 |
 |---|---|---|
-| `pre` `gateway.admit` | 0.08 ms | 0.22 ms |
-| `pre` `finops.budget_check` | 0.10 ms | 0.26 ms |
-| `pre` `sanitization` | 0.24 ms | 0.61 ms |
-| `pre` `guardrails.input` | 0.17 ms | 0.44 ms |
-| `finally` `finops.meter` | 0.13 ms | 0.33 ms |
-| `finally` `audit` | 1.07 ms | 2.37 ms |
-| **All layers** | 1.80 ms | 4.27 ms |
-| **The rest: gateway, model, pipeline** | 0.17 ms | 0.42 ms |
-| **Whole request** | 1.96 ms | 4.69 ms |
+| `pre` `observability.audit_gate` | 0.05 ms | 0.11 ms |
+| `pre` `gateway.admit` | 0.05 ms | 0.11 ms |
+| `pre` `finops.budget_check` | 0.06 ms | 0.15 ms |
+| `pre` `sanitization` | 0.16 ms | 0.35 ms |
+| `pre` `guardrails.input` | 0.12 ms | 0.26 ms |
+| `finally` `finops.meter` | 0.08 ms | 0.19 ms |
+| `finally` `observability.trace` | 0.15 ms | 0.33 ms |
+| `finally` `observability.audit` | 0.46 ms | 0.91 ms |
+| **All layers** | 1.13 ms | 2.41 ms |
+| **The rest: gateway, model, pipeline** | 0.11 ms | 0.26 ms |
+| **Whole request** | 1.24 ms | 2.67 ms |
 
 ## Streamed, allowed
 
 | Layer | p50 | p95 |
 |---|---|---|
-| `pre` `gateway.admit` | 0.08 ms | 0.22 ms |
-| `pre` `finops.budget_check` | 0.10 ms | 0.26 ms |
-| `pre` `sanitization` | 0.34 ms | 0.87 ms |
-| `pre` `guardrails.input` | 0.20 ms | 0.52 ms |
-| `post` `guardrails.output` | 1.18 ms | 2.94 ms |
-| `post` `sanitization.detokenize` | 0.43 ms | 1.08 ms |
-| `finally` `finops.meter` | 0.18 ms | 0.47 ms |
-| `finally` `audit` | 1.14 ms | 2.52 ms |
-| **All layers** | 3.67 ms | 8.83 ms |
-| **The rest: gateway, model, pipeline** | 1.01 ms | 2.52 ms |
-| **Whole request** | 4.69 ms | 11.31 ms |
+| `pre` `observability.audit_gate` | 0.05 ms | 0.11 ms |
+| `pre` `gateway.admit` | 0.05 ms | 0.11 ms |
+| `pre` `finops.budget_check` | 0.06 ms | 0.15 ms |
+| `pre` `sanitization` | 0.22 ms | 0.53 ms |
+| `pre` `guardrails.input` | 0.14 ms | 0.32 ms |
+| `post` `guardrails.output` | 0.76 ms | 1.72 ms |
+| `post` `sanitization.detokenize` | 0.30 ms | 0.65 ms |
+| `finally` `finops.meter` | 0.12 ms | 0.26 ms |
+| `finally` `observability.trace` | 0.19 ms | 0.42 ms |
+| `finally` `observability.audit` | 0.50 ms | 0.99 ms |
+| **All layers** | 2.38 ms | 5.32 ms |
+| **The rest: gateway, model, pipeline** | 0.63 ms | 1.41 ms |
+| **Whole request** | 3.00 ms | 6.70 ms |

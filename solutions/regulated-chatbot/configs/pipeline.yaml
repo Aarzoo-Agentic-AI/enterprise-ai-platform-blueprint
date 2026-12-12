@@ -1,8 +1,8 @@
-# The order of the four core layers: the gateway, FinOps, sanitization, and guardrails.
+# The order of the layers: the audit gate, then the four core layers, then the record.
 pipeline:
-  pre: [gateway.admit, finops.budget_check, sanitization, guardrails.input]
+  pre: [observability.audit_gate, gateway.admit, finops.budget_check, sanitization, guardrails.input]
   call: gateway
   post: [guardrails.output, sanitization.detokenize]
-  finally: [finops.meter, audit]
+  finally: [finops.meter, observability.trace, observability.audit]
   call_timeout_ms: 5000
   on_block: { status: 403, message_template: policy_violation }
