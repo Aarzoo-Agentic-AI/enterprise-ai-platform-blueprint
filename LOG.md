@@ -17,7 +17,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 19: Evaluation as offline regression checks. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
+**Next:** Day 19B: the offline runner, three suites for the regulated chatbot with their baseline, and a CI step. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
 
 ## Week 1: Foundation and first layer design
 
@@ -469,3 +469,16 @@ Adds a small open classifier behind the rules, as the plan asked: chosen for its
 - What it means, in the layer's README, design, and checklist: rules keep blocking; the classifier goes on input with `flag` in its own category until its flags on your own sanitized prompts are acceptable; not on replies; a 3,000 ms timeout blocks long documents on a CPU. The SPML 99% is an upper bound: one model wrote all its prompts, and the classifier's unnamed training data may include them ([DATASETS](benchmarks/DATASETS.md#spml-chatbot-prompt-injection)).
 - The model is loaded once for all three sets, as the check `type: classifier` creates it. The classifier part needs the extra and the fetched model; without them it is skipped and `--write` writes nothing. Two runs gave the same counts; the timings differ by run.
 - Tests (11 new): the configs and the fixed threshold, the side-by-side table, the marked rows, the three sets with a fake model, and the published classifier part against the code, run only with `EAP_CLASSIFIER_BENCH=1` and the extra, the model, and the SPML file: it took 3 minutes alone and 12 inside the full suite, too long for every run. Each of 7 checks was broken once to confirm a test fails.
+
+### Day 19: Evaluation
+
+Regression checks before a release, as the plan asked: the benchmark sets replayed through a solution's whole pipeline, against a baseline fixed before the run. Online and model-graded evals are designed, not built.
+
+**19A: Design** ([layers/eap_evaluation/](layers/eap_evaluation/))
+- [README](layers/eap_evaluation/README.md), [design](layers/eap_evaluation/design.md), [extension points](layers/eap_evaluation/extension-points.md), and [checklist](layers/eap_evaluation/checklist.md).
+- An offline runner sends each case through the regulated chatbot's pipeline, built from its real configs, with a test model that records what it received. A new pipeline per case, so the gateway's rate limit and FinOps' budget never decide a case; one audit chain per run, verified at the end.
+- Three suites from the synthetic sets, read in place: `guardrails-prompts` (59), `guardrails-replies` (20), `personal-data` (62 prompts, a check per marked value and one for the values restored). The public sets and the classifier stay in the benchmarks: they need downloads, and the gate runs offline in CI.
+- Choices made: no drop from today (1A) and a CI step (2A). The baseline lists known failures by check ID, each with a reason, set from the first run; every other check must pass, so a new catch can't hide a new miss. A fixed known failure passes locally and fails with `--strict`, which CI uses, until the list is updated. Changes to the list are commits that name the reason.
+- The solution owns its gate (`configs/evaluation.yaml`, `evaluate.py`); a config names registered sources and checks, never code. Reports hold IDs and counts, never a case's text.
+- Designed, not built: sampling in `finally` (rate 0 by default, sanitized text only, a separate store with short retention); a judge model through the gateway, pinned with its rubric, checked against people, with repeats and a margin; golden-answer suites for when a real model is called.
+- Threat notes (8) for the threat model on Day 20, and a tooling landscape checked on 2026-12-13.
