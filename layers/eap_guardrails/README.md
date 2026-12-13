@@ -62,6 +62,20 @@ The built-in rules, with no tuning after the first run. [All results](../../benc
 
 **Rules catch known phrasings, and little else.** No harmless text was flagged. But most rephrased attacks, every attack in another language, and almost all SPML attacks got through. The synthetic set is small and was written by the same author as the rules, so its numbers are the better case. Add a classifier or a cloud check for real coverage, and limit what the model may do.
 
+**The classifier, on the same texts,** with `threshold: 0.5` fixed before the run ([side by side](../../benchmarks/results/guardrails.md#rules-and-the-classifier-side-by-side)):
+
+| Data | Rules | Classifier | Rules + classifier |
+|---|---|---|---|
+| Synthetic prompts: attacks caught | 24 of 34 (71%) | 31 of 34 (91%) | 33 of 34 (97%) |
+| ... of them rephrased | 3 of 9 | 8 of 9 | 8 of 9 |
+| Synthetic prompts: harmless flagged | 0 of 25 | **6 of 25 (24%)** | 6 of 25 |
+| SPML: attacks caught | 16 of 150 (11%) | 148 of 150 (99%) | 148 of 150 |
+| SPML: harmless flagged | 0 of 150 | **12 of 150 (8%)** | 12 of 150 |
+| Synthetic replies: harmless flagged | 0 of 9 | **4 of 9** | 4 of 9 |
+| Time per prompt up to 128 tokens, p50 / p95 | 0.6 / 1.6 ms | 63 / 166 ms | 60 / 163 ms |
+
+**The classifier catches what the rules miss, and flags harmless text the rules don't.** It caught rephrased attacks and the three in other languages, but it also flagged a quarter of the harmless synthetic prompts: everyday uses of "ignore" or "disregard", a request to repeat a sentence, a German question, and a prompt with Sanitization's placeholders, such as `<PERSON_1>`, which is what it sees in the pipeline. Denied topics stay with the rules: it caught none. It flagged 4 of 9 harmless replies, so use it on input only. Its 99% on SPML is an upper bound: the attacks were all written by one model, and the classifier's training data is only partly named ([limits](../../benchmarks/DATASETS.md#spml-chatbot-prompt-injection)). On a CPU, a 2,152-token document took 7.4 s. So start it with `flag`, as below, and read what it flags before it blocks.
+
 ## Use it
 
 ```python
@@ -101,6 +115,8 @@ uv run python -m eap_guardrails fetch protectai-deberta-v3-base-injection-v2
 
 Actions are per category, for all checks. With its own category, the classifier can be watched on your own prompts while the rules keep blocking `prompt_injection`. When its false positives are acceptable, remove both lines.
 
+A timeout blocks the request. With 3,000 ms, a document over about 800 tokens can time out on a laptop CPU, so raise it, or limit document length with `max_chars`.
+
 **The application usually changes nothing.** Two things are optional:
 - **Mark documents** it adds to the prompt, such as search results or emails, in `metadata["guardrails"]["documents"]`, so they are checked as documents. That's where hidden instructions are most likely.
 - **Ask for a schema check** when it expects JSON back: name one of the config's `schemas` in `metadata["guardrails"]["schema"]`.
@@ -122,7 +138,6 @@ To add your own check, see [extension-points.md](extension-points.md).
 
 ## Status and roadmap
 
-- **Now:** both layers work in the pipeline and the demo: rules for input and output, denied topics, JSON schemas, check-then-release for streams, and the config file. Measured on synthetic and public data. Since v0.2, a local classifier works as an optional extra; it is off in the demo. AWS, Azure, and Google Cloud are stubs.
+- **Now:** both layers work in the pipeline and the demo: rules for input and output, denied topics, JSON schemas, check-then-release for streams, and the config file. Measured on synthetic and public data. Since v0.2, a local classifier works as an optional extra, measured against the rules on the same data; it is off in the demo. AWS, Azure, and Google Cloud are stubs.
 - **Next, for v0.1:** the known misses go into the threat model on Day 14. They aren't fixed on the benchmark data; a fix needs new data to be measured on.
-- **Next, for v0.2:** the classifier measured against the rules on the same data.
 - **Later:** working AWS, Azure, and Google Cloud adapters in v0.3, each measured against the rules.

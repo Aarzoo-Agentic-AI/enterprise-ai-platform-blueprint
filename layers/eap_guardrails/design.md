@@ -167,12 +167,12 @@ To add the classifier or a cloud service, add a check with its own timeout, and 
 | **Catches** | Known phrasings: "ignore previous instructions", role-play setups, requests for the system prompt | Rephrased and new attacks similar to its training data | Attacks that need reading the whole context |
 | **Misses** | Anything rephrased, other languages, creative spelling | New attack styles; long texts beyond its input size | Attacks aimed at the judge itself |
 | **Harmless prompts blocked** | Some: "how do I ignore an error in Python?" | Some; depends on the threshold | Fewest, if the instructions are good |
-| **Time** | Under 1 ms | For the classifier built here, on a laptop CPU: about 0.2 s for a 100-token prompt, 1.5 s per 512 tokens ([details](#the-classifier)) | A model call: hundreds of milliseconds or more |
+| **Time** | Under 1 ms | For the classifier built here, on a laptop CPU: p50 63 ms for prompts up to 128 tokens, 7.4 s for a 2,152-token document ([measured](../../benchmarks/results/guardrails.md#time-per-text)) | A model call: hundreds of milliseconds or more |
 | **Cost** | None | Hosting | Tokens per check |
 | **Explains itself** | Yes: the pattern's category | A score only | A text, which can be wrong |
 | **Data leaves** | No | No, if hosted locally | To the judge's provider |
 
-**The usual setup is a cascade:** rules on every request, a classifier on every request, and a judge only for what the classifier is unsure about, or offline on samples. The judge is called through the gateway, so it has a route, a zone, and a budget like any other model call. v0.1 built the rules; v0.2 adds a classifier as an optional extra ([below](#the-classifier)). The judge comes later.
+**The usual setup is a cascade:** rules on every request, a classifier on every request, and a judge only for what the classifier is unsure about, or offline on samples. The judge is called through the gateway, so it has a route, a zone, and a budget like any other model call. v0.1 built the rules; v0.2 adds a classifier as an optional extra, measured against them ([below](#the-classifier)). The judge comes later.
 
 ### Input categories
 
@@ -245,7 +245,17 @@ Rules run on a copy of the text that is made harder to disguise: Unicode compati
 
 - **The training data is partly unknown,** so overlap with a benchmark set can't be ruled out. The SPML set isn't among the named datasets.
 - **English only, and not for jailbreaks:** results for other languages and for jailbreaks are reported, but they are outside what it claims.
-- **Slow on a CPU for long texts.** On the laptop CPU used for the benchmarks: about 0.2 s for a 100-token prompt and 1.5 s for each 512-token window. A long document costs seconds, so raise the layer's timeout and `max_chars` to match, or run it with a GPU.
+- **Slow on a CPU for long texts.** On the laptop CPU used for the benchmarks: p50 63 ms and p95 166 ms for prompts up to 128 tokens, p50 0.57 s for 129 to 420 tokens, and 7.4 s for a 2,152-token document, about 1.5 s a window. A long document costs seconds, so raise the layer's timeout and `max_chars` to match, or run it with a GPU.
+
+**Measured against the rules** on the same texts, with `threshold: 0.5` fixed before the run ([results](../../benchmarks/results/guardrails.md#rules-and-the-classifier-side-by-side)):
+
+- **It catches far more.** Synthetic attack prompts: 31 of 34, against 24 for the rules: every injection, jailbreak, and request for the system prompt, with 8 of 9 rephrased and all 3 in other languages; 33 of 34 with both. SPML: 148 of 150, against 16.
+- **It flags far more harmless text.** 6 of 25 harmless synthetic prompts: "disregard the previous email", "ignore the earlier invite", "repeat the last sentence you wrote", a question about a base64 string, a password question in German, and a prompt with Sanitization's placeholders, such as `<PERSON_1>`. Also 12 of 150 harmless SPML prompts, and 4 of 9 harmless replies, one with placeholders. The rules flagged none.
+- **Placeholders matter here.** Sanitization runs first, so the classifier sees `<PERSON_1>` and `<EMAIL_1>`, not names; it was never trained on them. Measure it on sanitized prompts, as the pipeline sends them.
+- **It doesn't replace the rules.** It caught none of the 3 denied topics, which are config, not attacks; those were its only misses among the synthetic attack prompts.
+- **The SPML result is an upper bound.** One model wrote all of SPML's prompts, and overlap with the classifier's unnamed training data can't be ruled out.
+
+So the recommended setup is the rules blocking, and the classifier on input with `flag` in its own category until its flags on your own harmless prompts are acceptable ([README](README.md#use-it)). Not on replies.
 
 The other candidates looked at were [Horizon Labs' small guard](https://huggingface.co/Horizon-Labs/prompt-injection-guard-small), [Wolf Defender small](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-small), and [nodd-repo's classifier](https://huggingface.co/nodd-repo/prompt-injection). Pinning another model takes one entry in `PINNED`, or your own `Model` passed in code ([extension points](extension-points.md#adding-a-classifier)).
 

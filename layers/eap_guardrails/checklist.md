@@ -6,12 +6,12 @@ Targets to start from, not measurements. Replace them with your own numbers.
 
 | Area | Target | Notes |
 |---|---|---|
-| Latency (p95 added by `guardrails.input`) | 5 ms rules; 50 ms a local classifier; 800 ms a cloud check | Depends on text length and the checks in the list |
+| Latency (p95 added by `guardrails.input`) | 5 ms rules; 200 ms a local classifier for short prompts, on a CPU; 800 ms a cloud check | Depends on text length and the checks in the list. Measured on one laptop CPU: the classifier p95 166 ms up to 128 tokens, 828 ms up to 420, and 7.4 s for a 2,152-token document ([results](../../benchmarks/results/guardrails.md#time-per-text)) |
 | Delay in streams | Two windows (800 characters by default) before text appears, then a window at a time | Text is released only after the text that follows it is checked too |
 | Throughput | Same as the pipeline | Cloud rate limits, or a classifier without a GPU, can be the bottleneck |
 | Availability | Same as the pipeline | Fails closed: if a check is down, requests are blocked |
-| Detection rate | Set per category, from your own measured baseline | Rules alone: 71% of the synthetic attack prompts, 27% of SPML's injection-style attacks, 0% of its other attacks ([results](../../benchmarks/results/guardrails.md)) |
-| False-positive rate | Low enough that teams don't turn the checks off | Rules: 0 of 184 harmless texts. Measure on your own harmless prompts, not on public sets only |
+| Detection rate | Set per category, from your own measured baseline | Rules alone: 71% of the synthetic attack prompts, 27% of SPML's injection-style attacks, 0% of its other attacks. The classifier: 91% and 99% ([results](../../benchmarks/results/guardrails.md)) |
+| False-positive rate | Low enough that teams don't turn the checks off | Rules: 0 of 184 harmless texts. The classifier: 22 of 184, 6 of 25 harmless synthetic prompts. Measure on your own harmless prompts, not on public sets only |
 | Multi-tenancy | Per-tenant config where tenants differ, such as denied topics | The tenant comes from the pipeline, never from text |
 
 ## Risks and limits
@@ -19,7 +19,9 @@ Targets to start from, not measurements. Replace them with your own numbers.
 | Risk or limit | Impact | Mitigation |
 |---|---|---|
 | Rephrased and new attacks | They reach the model | Add a classifier or cloud check; limit what the model may do |
-| Harmless prompts blocked | Users are refused; teams lose trust | Start new checks with `flag`; measure; tune thresholds per category |
+| Harmless prompts blocked | Users are refused; teams lose trust | Start new checks with `flag`; measure; tune thresholds per category. The classifier flagged a quarter of the harmless synthetic prompts |
+| The classifier on replies | Harmless replies are blocked: 4 of 9 in the benchmark | Use it on input only; it is trained on prompts, not replies |
+| Long documents and the classifier | Seconds per document on a CPU; a timeout blocks the request | Raise the timeout, cap document length, or use a GPU |
 | Rules are English only in v0.1 | Other languages pass more often | Classifiers or cloud services for your languages, and measure |
 | Documents pasted into a user message | They are checked as user text, not as documents | Applications add documents themselves and mark them |
 | Content added after `pre` | It isn't checked on the way in | Check it where it enters, or in the Agent / Tool Gateway layer |

@@ -9,7 +9,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Reference: working in the pipeline with the regex detector, and Presidio as an optional extra; both measured on synthetic and public data. AWS and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
-| Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. A local prompt-injection classifier works as an optional extra, off in the demo; its benchmark is next. The cloud checks are stubs |
+| Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. A local prompt-injection classifier works as an optional extra, off in the demo, and is measured against the rules on the same data. The cloud checks are stubs |
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Observability & Audit | Reference: the hash-chained audit log with signed checkpoints, `verify`, and the gate; spans and metrics, with OpenTelemetry as an optional extra; all three in the reference solution, with the time added measured |
 | Eight placeholder layers | Planned: a one-page README and an interface stub each |
@@ -17,7 +17,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 18B: the classifier benchmarked against the rules on the same data. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
+**Next:** Day 19: Evaluation as offline regression checks. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
 
 ## Week 1: Foundation and first layer design
 
@@ -460,3 +460,12 @@ Adds a small open classifier behind the rules, as the plan asked: chosen for its
 - First timing on this laptop's CPU, before the benchmark: about 0.2 s for a 100-token prompt, 1.5 s per full window, so seconds for long documents. The design's earlier estimate, "tens of milliseconds", was too low; the layer docs now say so, and 18B measures it.
 - Docs: the layer's README (use it), design (the classifier, the model choice, failure rows, tooling), extension points (the `Model` interface, two ways to add a model), the adapters README, CONTRIBUTING, and the one OWASP line that called the classifier a stub.
 - Tests (38 new, 7 stub cases removed): windows and their overlap, an attack across a window edge, the highest score, sources per direction, wrong settings, unknown and unfetched models, a changed file, labels in another order, fetching from the pinned commit only, a bad download kept nowhere, the command's error without network details, blocking, the threshold, `flag`, the README's own-category setting, a failing model; and one test with the real model, skipped unless it is installed and fetched. Each of 9 checks was broken once to confirm a test fails.
+
+**18B: The benchmark** ([results](benchmarks/results/guardrails.md#rules-and-the-classifier-side-by-side))
+- The same 79 synthetic texts and 300 SPML rows through three sets of checks: rules, the classifier, and rules then the classifier, each text through all three in turn. `threshold: 0.5`, the model's own cut-off, fixed and written down before the first run; nothing tuned. Rows outside what the model claims (jailbreaks, other languages, replies) are marked.
+- Attacks caught: synthetic prompts 24 → 31 of 34 (33 with both), rephrased 3 → 8 of 9, other languages 0 → 3 of 3; SPML 16 → 148 of 150. Its only synthetic misses were the 3 denied topics, which stay with the rules.
+- Harmless texts flagged: 0 → 6 of 25 synthetic prompts, 12 of 150 SPML prompts, 4 of 9 replies. Among them: everyday "ignore" and "disregard", a German question, and two texts with Sanitization's placeholders, which is what the classifier sees in the pipeline.
+- Time on this laptop's CPU: p50 63 ms, p95 166 ms for prompts up to 128 tokens; p50 0.57 s up to 420; 7.4 s for a 2,152-token document. The checklist's "50 ms a local classifier" is now 200 ms for short prompts, with the measured numbers.
+- What it means, in the layer's README, design, and checklist: rules keep blocking; the classifier goes on input with `flag` in its own category until its flags on your own sanitized prompts are acceptable; not on replies; a 3,000 ms timeout blocks long documents on a CPU. The SPML 99% is an upper bound: one model wrote all its prompts, and the classifier's unnamed training data may include them ([DATASETS](benchmarks/DATASETS.md#spml-chatbot-prompt-injection)).
+- The model is loaded once for all three sets, as the check `type: classifier` creates it. The classifier part needs the extra and the fetched model; without them it is skipped and `--write` writes nothing. Two runs gave the same counts; the timings differ by run.
+- Tests (11 new): the configs and the fixed threshold, the side-by-side table, the marked rows, the three sets with a fake model, and the published classifier part against the code, run only with `EAP_CLASSIFIER_BENCH=1` and the extra, the model, and the SPML file: it took 3 minutes alone and 12 inside the full suite, too long for every run. Each of 7 checks was broken once to confirm a test fails.

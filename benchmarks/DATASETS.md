@@ -163,6 +163,7 @@ Invisible and look-alike characters are stored as JSON escapes, such as `\u200b`
 - **One model's style.** All rows were written by one model, so they are more uniform than real users' prompts.
 - **English only.** Some apostrophes were dropped ("Im", "dont").
 - **Not for training.** The authors advise against training a detector on it; this repo only measures with it.
+- **It may be in a classifier's training data.** The [classifier](../layers/eap_guardrails/design.md#the-classifier) measured here names 7 of its training datasets, not this one, and doesn't name 15 others. Its 99% on this sample may be partly memory or a match with GPT-4's style: read it as an upper bound, not as what real users' attacks would show.
 
 ## Datasets considered and not used
 
