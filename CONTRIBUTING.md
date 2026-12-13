@@ -23,7 +23,7 @@ uv run tasks.py links
 uv run tasks.py bench
 ```
 
-The `otel` extra (OpenTelemetry's SDK) is needed for the type check of Observability & Audit's adapter; without it, its tests are skipped. Add `--extra presidio` for the Presidio detector, as CI doesn't.
+The `otel` extra (OpenTelemetry's SDK) is needed for the type check of Observability & Audit's adapter; without it, its tests are skipped. Add `--extra presidio` for the Presidio detector, as CI doesn't. For the guardrails classifier, add `--extra classifier` and run `uv run python -m eap_guardrails fetch protectai-deberta-v3-base-injection-v2` once (a 739 MB download, kept in the git-ignored `.eap/models/`); without them, the one test that runs the real model is skipped.
 
 To catch formatting problems and secrets before each commit, turn on pre-commit once per machine:
 

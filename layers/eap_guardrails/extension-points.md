@@ -1,13 +1,13 @@
 # Guardrails: Extension Points
 
-> The check interface and the worked example run. The classifier and the cloud checks are stubs: they check their settings, then refuse to run, so the layer blocks.
+> The check interface, the worked example, and the classifier run. The cloud checks are stubs: they check their settings, then refuse to run, so the layer blocks.
 
 ## What you can replace or add
 
 | Extension point | Interface | Default in this repo | Examples of what to plug in |
 |---|---|---|---|
 | **Check** | `Check.check(parts)` returns verdicts | `rules`, `denied_topics` (input); `rules` (output); JSON schemas by name | Your own rules, such as internal code names |
-| **Classifier** | A `Check` that returns scores | Stub | A small prompt-injection model, hosted locally |
+| **Classifier** | `type: classifier`, with a `Model`: `tokens(text)` and `scores(windows)` | Off; the `classifier` extra runs one pinned model | Another model pinned by hash, or your own `Model` |
 | **Cloud check** | A `Check` that calls a service | Stubs | AWS Bedrock Guardrails, Azure Prompt Shields, Google Cloud Model Armor |
 | **Judge** | A `Check` that calls a model through the gateway | Not built | A model on its own route, asked to rate the text |
 | **Actions per category** | Config: `actions` | `block` | `flag` while you watch a new check |
@@ -79,11 +79,30 @@ Extra settings in the config, such as `names`, are passed to the check when it i
 
 ## Adding a classifier
 
+The `classifier` check already does the parts every model needs: windows with an overlap, the highest score, a thread, the sources, and a verdict without text ([classifier.py](reference/src/eap_guardrails/classifier.py)). A model only turns text into tokens, and windows of tokens into scores:
+
+```python
+class Model(Protocol):
+    @property
+    def window(self) -> int: ...  # text tokens per window, without special tokens
+
+    def tokens(self, text: str) -> list[int]: ...
+
+    def scores(self, windows: Sequence[Sequence[int]]) -> list[float]: ...  # 0 to 1 each
+```
+
+There are two ways to add one:
+
+- **Another ONNX model with two labels:** add an entry to `PINNED`, with its repository, one commit, the SHA-256 of each file, and its labels in order. Fetch it, and name it in the config. The labels are checked against the model's own config when it loads.
+- **Any other model:** write a `Model`, and register it in code as a custom check, `{"my_classifier": lambda **settings: Classifier(MyModel(), **settings)}`. The config can then name `my_classifier`; it can't name a model file or address.
+
+Either way:
+
 1. Install the model's libraries as an optional extra, so the core never depends on them.
-2. Run the model in a thread or its own process: the pipeline is async, and a model blocks it.
-3. Split text over the model's input size, with an overlap. The highest score counts.
-4. Return a verdict with the score for every text that scores above zero, and let the config set the threshold. Don't decide in the check.
-5. Measure on your own harmless prompts before it blocks: start with `flag`.
+2. Pin the files by hash, and never download while requests run.
+3. Return scores; let the config set the threshold. Don't decide in the model.
+4. Measure on your own harmless prompts before it blocks: start with `flag`.
+5. Set the timeouts from measured time on your hardware, for your longest texts.
 
 ## Adding a cloud check
 

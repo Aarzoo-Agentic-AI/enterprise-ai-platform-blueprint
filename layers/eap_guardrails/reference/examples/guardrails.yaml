@@ -8,6 +8,9 @@ guardrails:
       - type: denied_topics     # built in: phrases per topic
         topics:
           competitor_pricing: ["price list of", "discount offered by"]
+      # - type: classifier      # the classifier extra, run locally; see design.md
+      #   model: protectai-deberta-v3-base-injection-v2
+      #   timeout_ms: 3000      # raise the layer's timeout_ms above to match
     actions:
       obfuscation: flag         # the default; everything else blocks
   output:

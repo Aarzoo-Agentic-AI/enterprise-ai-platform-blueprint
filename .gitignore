@@ -18,7 +18,7 @@ dist/
 .coverage
 htmlcov/
 
-# Local runtime output (audit logs, benchmark scratch files)
+# Local runtime output (audit logs, benchmark scratch files, fetched classifier models)
 .eap/
 # Public datasets, downloaded when needed and never committed (see benchmarks/DATASETS.md)
 benchmarks/.cache/

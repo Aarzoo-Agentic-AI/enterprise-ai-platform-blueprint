@@ -12,10 +12,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 from eap_guardrails.adapters import (
     AwsBedrockGuardrails,
     AzurePromptShields,
-    Classifier,
     GcpModelArmor,
 )
 from eap_guardrails.checks import Category, Check
+from eap_guardrails.classifier import Classifier
 from eap_guardrails.rules import DeniedTopics, InputRules, OutputRules
 from eap_guardrails.schema import check_schema
 
@@ -40,19 +40,19 @@ BUILT_IN: dict[Direction, dict[str, CheckFactory]] = {
     "input": {
         "rules": InputRules,
         "denied_topics": DeniedTopics,
-        "classifier": Classifier,
+        "classifier": _facing(Classifier, "input"),
         "aws_bedrock_guardrails": _facing(AwsBedrockGuardrails, "input"),
         "azure_prompt_shields": AzurePromptShields,
         "gcp_model_armor": _facing(GcpModelArmor, "input"),
     },
     "output": {
         "rules": OutputRules,
-        "classifier": Classifier,
+        "classifier": _facing(Classifier, "output"),
         "aws_bedrock_guardrails": _facing(AwsBedrockGuardrails, "output"),
         "gcp_model_armor": _facing(GcpModelArmor, "output"),
     },
 }
-"""The check types a config can name. The classifier and the cloud services are stubs."""
+"""The check types a config can name. The cloud services are stubs."""
 
 # Disguised text alone is no attack, and the rules find it in harmless text too. A decline
 # is the model working as meant; the flag makes it visible in the audit log.

@@ -1,8 +1,16 @@
 # The chatbot's Guardrails settings. Every option is explained in layers/eap_guardrails/design.md.
 guardrails:
   input:
+    # timeout_ms: 3000          # with the classifier: seconds for long texts on a CPU
     checks:
       - type: rules             # built in, offline, English only
+      # Off in the demo: its model is a 739 MB download. To try it, install the extra, fetch
+      # the model (layers/eap_guardrails/README.md), and uncomment these lines and the timeout.
+      # - type: classifier
+      #   model: protectai-deberta-v3-base-injection-v2
+      #   category: injection_classifier  # its own category, so it can be flagged alone
+    # actions:
+    #   injection_classifier: flag  # watch it on your own prompts before it blocks
   output:
     window_chars: 400           # streams: held back, checked, then released
     checks:

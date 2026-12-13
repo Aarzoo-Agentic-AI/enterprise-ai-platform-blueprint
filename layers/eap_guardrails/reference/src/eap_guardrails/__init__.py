@@ -3,11 +3,11 @@
 from eap_guardrails.adapters import (
     AwsBedrockGuardrails,
     AzurePromptShields,
-    Classifier,
     GcpModelArmor,
     NotBuilt,
 )
 from eap_guardrails.checks import Category, Check, Part, Source, Verdict
+from eap_guardrails.classifier import PINNED, Classifier, Model, OnnxModel, Pinned, fetch, split
 from eap_guardrails.config import (
     CheckConfig,
     CheckFactory,
@@ -37,6 +37,12 @@ __all__ = [
     "Classifier",
     "GcpModelArmor",
     "NotBuilt",
+    "PINNED",
+    "Model",
+    "OnnxModel",
+    "Pinned",
+    "fetch",
+    "split",
     "INPUT",
     "OUTPUT",
     "SCHEMA_MISMATCH",

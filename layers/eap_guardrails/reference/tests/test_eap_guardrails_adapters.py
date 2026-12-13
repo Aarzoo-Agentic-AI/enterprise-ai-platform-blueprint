@@ -1,4 +1,4 @@
-"""The classifier and cloud stubs, and the worked example of a check of your own."""
+"""The cloud stubs, and the worked example of a check of your own."""
 
 import asyncio
 import importlib.util
@@ -13,7 +13,6 @@ from eap_contracts import Action, Context, Message
 from eap_guardrails import (
     AwsBedrockGuardrails,
     AzurePromptShields,
-    Classifier,
     DirectionConfig,
     GcpModelArmor,
     InputLayer,
@@ -43,7 +42,6 @@ GCP = {
     "location": "europe-west4",
     "template": "example-template",
 }
-CLASSIFIER = {"model": "models/injection-small"}
 
 
 def checks(direction: str, *items: dict[str, Any]) -> list[Any]:
@@ -55,14 +53,12 @@ def checks(direction: str, *items: dict[str, Any]) -> list[Any]:
 
 
 def test_the_design_settings_are_valid() -> None:
-    first, second, third, fourth = checks(
+    second, third, fourth = checks(
         "input",
-        {"type": "classifier", **CLASSIFIER},
         {"type": "aws_bedrock_guardrails", **AWS},
         {"type": "azure_prompt_shields", **AZURE},
         {"type": "gcp_model_armor", **GCP},
     )
-    assert isinstance(first, Classifier) and first.categories == ("prompt_injection",)
     assert isinstance(second, AwsBedrockGuardrails) and second.source == "INPUT"
     assert isinstance(third, AzurePromptShields) and third.api_version == "2024-09-01"
     assert isinstance(fourth, GcpModelArmor) and fourth.operation == "sanitizeUserPrompt"
@@ -112,12 +108,6 @@ def test_unknown_or_missing_settings_are_errors(item: dict[str, Any]) -> None:
         (GcpModelArmor, {**GCP, "project": "Example"}),
         (GcpModelArmor, {**GCP, "location": "Europe West"}),
         (GcpModelArmor, {**GCP, "template": "a/b"}),
-        (Classifier, {"model": ""}),
-        (Classifier, {**CLASSIFIER, "categories": []}),
-        (Classifier, {**CLASSIFIER, "categories": "prompt_injection"}),
-        (Classifier, {**CLASSIFIER, "categories": ["Prompt Injection"]}),
-        (Classifier, {**CLASSIFIER, "sources": ["email"]}),
-        (Classifier, {**CLASSIFIER, "sources": "user"}),
     ],
 )
 def test_wrong_values_are_errors(factory: Any, settings: dict[str, Any]) -> None:
@@ -136,7 +126,6 @@ def test_a_valid_draft_version_and_a_trailing_slash() -> None:
 @pytest.mark.parametrize(
     "item",
     [
-        {"type": "classifier", **CLASSIFIER},
         {"type": "aws_bedrock_guardrails", **AWS},
         {"type": "azure_prompt_shields", **AZURE},
         {"type": "gcp_model_armor", **GCP},
@@ -249,5 +238,5 @@ def test_the_example_runs(capsys: pytest.CaptureFixture[str]) -> None:
 
 
 def test_output_config_with_a_stub_loads() -> None:
-    config = OutputConfig.model_validate({"checks": [{"type": "classifier", **CLASSIFIER}]})
+    config = OutputConfig.model_validate({"checks": [{"type": "gcp_model_armor", **GCP}]})
     assert isinstance(OutputLayer(config), OutputLayer)

@@ -9,7 +9,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Contracts, pipeline, streaming, mock model, demo, checks | Working |
 | Sanitization & Tokenization | Reference: working in the pipeline with the regex detector, and Presidio as an optional extra; both measured on synthetic and public data. AWS and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
-| Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. The classifier and cloud checks are stubs |
+| Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. A local prompt-injection classifier works as an optional extra, off in the demo; its benchmark is next. The cloud checks are stubs |
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Observability & Audit | Reference: the hash-chained audit log with signed checkpoints, `verify`, and the gate; spans and metrics, with OpenTelemetry as an optional extra; all three in the reference solution, with the time added measured |
 | Eight placeholder layers | Planned: a one-page README and an interface stub each |
@@ -17,7 +17,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 18: the guardrails classifier plug-in. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
+**Next:** Day 18B: the classifier benchmarked against the rules on the same data. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
 
 ## Week 1: Foundation and first layer design
 
@@ -447,3 +447,16 @@ Turns the Day 16 design into working code.
 - Docs: the root README and the overview's diagram and demo excerpt; the layer table (Reference); the layer's README (measured numbers, use it), design, extension points, and checklist; the reference flow. Governance: only statements that had become wrong (the layer's status, LOG-05's text, with its rating still High); the full update is Day 20.
 - Tests (19 new, 2 stub tests removed; 1,638 in all): span names, parents, order, and attributes; no model span when blocked before it; an error span for a failed call; streamed placement; the trace ID joins span and record; metrics and their labels; counted audit failures; marker text in spans, metrics, and what OpenTelemetry exports; chosen chains in `verify` and the command; the chatbot's chain verifies; the demo's trace. Each of 10 checks was broken once to confirm a test fails.
 
+### Day 18: Guardrails classifier plug-in
+
+Adds a small open classifier behind the rules, as the plan asked: chosen for its license, its training data, and its size, and pinned by hash.
+
+**18A: The plug-in** ([classifier.py](layers/eap_guardrails/reference/src/eap_guardrails/classifier.py))
+- The model: [ProtectAI DeBERTa v3 base, injection v2](https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2), Apache-2.0. Of the candidates checked on 2026-12-12, it is the only one with an open download and a license for any use. Llama Prompt Guard 2 is gated behind a form that asks for personal details and names no training data; three other open models train on data whose origin isn't documented, or on templates only. Its gaps, stated in the [design](layers/eap_guardrails/design.md#the-classifier): 15 of its training datasets aren't named, English only, not for jailbreaks, and the project is archived.
+- `type: classifier` replaces the stub: windows of 510 tokens sharing 64, the highest score of all windows and texts, run in a thread; the layer's `threshold` decides. User and documents by default for input, the reply for output. The verdict carries a category and a score only.
+- Pinned in code, not in the config: one commit and the SHA-256 of each of three files. `python -m eap_guardrails fetch NAME` downloads them once into the git-ignored `.eap/models/`, through a temporary file that is kept only if its hash matches. The hashes and the model's label order are checked whenever the check is created; a missing or changed file stops the layer from starting. Nothing is downloaded while requests run.
+- The `classifier` extra: ONNX Runtime, `tokenizers`, and NumPy; no PyTorch. The core layer doesn't import them, so CI needs no change and never downloads the model.
+- Off in the demo, because the model is a 739 MB download. The chatbot's and the example's `guardrails.yaml` show it commented out, with its own category, so it can be flagged while the rules keep blocking.
+- First timing on this laptop's CPU, before the benchmark: about 0.2 s for a 100-token prompt, 1.5 s per full window, so seconds for long documents. The design's earlier estimate, "tens of milliseconds", was too low; the layer docs now say so, and 18B measures it.
+- Docs: the layer's README (use it), design (the classifier, the model choice, failure rows, tooling), extension points (the `Model` interface, two ways to add a model), the adapters README, CONTRIBUTING, and the one OWASP line that called the classifier a stub.
+- Tests (38 new, 7 stub cases removed): windows and their overlap, an attack across a window edge, the highest score, sources per direction, wrong settings, unknown and unfetched models, a changed file, labels in another order, fetching from the pinned commit only, a bad download kept nowhere, the command's error without network details, blocking, the threshold, `flag`, the README's own-category setting, a failing model; and one test with the real model, skipped unless it is installed and fetched. Each of 9 checks was broken once to confirm a test fails.

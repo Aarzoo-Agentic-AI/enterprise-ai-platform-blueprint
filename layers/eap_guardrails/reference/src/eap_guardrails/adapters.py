@@ -1,4 +1,4 @@
-"""Stubs for a classifier and three cloud services. Not built in v0.1.
+"""Stubs for three cloud services. Working versions are planned for v0.3.
 
 Each stub checks its settings when the layer is created, so a config file that names one is
 tested at startup. Calling it raises `NotBuilt`, and the layer fails closed: a configured
@@ -36,35 +36,6 @@ class NotBuilt(NotImplementedError):
 def _need(pattern: re.Pattern[str], value: object, name: str) -> None:
     if not isinstance(value, str) or not pattern.fullmatch(value):
         raise ValueError(f"{name} is missing or not valid")
-
-
-class Classifier:
-    """A local model that scores text, such as a small prompt-injection model.
-
-    `model` names it, for example a path or a model ID; `categories` are the categories its
-    scores stand for. The layer's `threshold` decides; the classifier only scores.
-    """
-
-    def __init__(
-        self,
-        model: str,
-        categories: Sequence[str] = ("prompt_injection",),
-        sources: Sequence[str] = ("user", "document"),
-    ) -> None:
-        _need(_NAME, model, "model")
-        if isinstance(categories, str) or not categories:
-            raise ValueError("categories must list at least one category")
-        for category in categories:
-            _need(_CATEGORY, category, "a category")
-        known = {"user", "document", "history", "system", "reply"}
-        if isinstance(sources, str) or not sources or not set(sources) <= known:
-            raise ValueError(f"sources must list some of {sorted(known)}")
-        self.model = model
-        self.categories = tuple(categories)
-        self.sources = tuple(sources)
-
-    async def check(self, parts: Sequence[Part]) -> list[Verdict]:
-        raise NotBuilt("classifier is a stub")
 
 
 class _Cloud:

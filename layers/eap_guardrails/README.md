@@ -26,7 +26,7 @@ The package provides two layers:
 | **Stage** | `pre` | `post` (supports streaming) |
 | **Typical position** | After Sanitization, so checks see placeholders instead of personal data | Before `sanitization.detokenize` |
 | **Default fail mode** | `closed`: an unchecked prompt is the risk this layer exists for | `closed` |
-| **Default timeout** | 300 ms with rules; more for a classifier or cloud checks | 300 ms per window |
+| **Default timeout** | 300 ms with rules; seconds for the classifier on a CPU, or for cloud checks | 300 ms per window |
 
 ## Key decisions
 
@@ -78,7 +78,28 @@ call: gateway
 post: [guardrails.output, sanitization.detokenize]
 ```
 
-`guardrails.yaml` chooses the checks for input and output: the built-in rules first, and optionally a classifier or a cloud service ([configuration](design.md#configuration)).
+`guardrails.yaml` chooses the checks for input and output: the built-in rules first, and optionally the classifier or a cloud service ([configuration](design.md#configuration)).
+
+**The classifier** is a small prompt-injection model that runs locally, as an optional extra. Its model is pinned by commit and SHA-256 in code, and fetched once, outside the repo ([why this model, and its gaps](design.md#the-classifier)):
+
+```bash
+uv sync --all-packages --extra classifier
+uv run python -m eap_guardrails fetch protectai-deberta-v3-base-injection-v2
+```
+
+```yaml
+  input:
+    timeout_ms: 3000            # a CPU needs seconds for long texts
+    checks:
+      - type: rules
+      - type: classifier
+        model: protectai-deberta-v3-base-injection-v2
+        category: injection_classifier  # its own category while you watch it
+    actions:
+      injection_classifier: flag  # flagged in the audit log, not blocked
+```
+
+Actions are per category, for all checks. With its own category, the classifier can be watched on your own prompts while the rules keep blocking `prompt_injection`. When its false positives are acceptable, remove both lines.
 
 **The application usually changes nothing.** Two things are optional:
 - **Mark documents** it adds to the prompt, such as search results or emails, in `metadata["guardrails"]["documents"]`, so they are checked as documents. That's where hidden instructions are most likely.
@@ -97,10 +118,11 @@ To add your own check, see [extension-points.md](extension-points.md).
 | [design.md](design.md) | Components, data flow, patterns and trade-offs, decision guide, threat notes, tooling landscape |
 | [extension-points.md](extension-points.md) | How to plug in your own check, classifier, or cloud service, with one worked example |
 | [checklist.md](checklist.md) | NFRs, risks and limits, anti-patterns, production-readiness checklist |
-| [reference/](reference/) | Code, config, examples, and tests. The classifier and the cloud checks are stubs |
+| [reference/](reference/) | Code, config, examples, and tests. The cloud checks are stubs |
 
 ## Status and roadmap
 
-- **Now:** both layers work in the pipeline and the demo: rules for input and output, denied topics, JSON schemas, check-then-release for streams, and the config file. The classifier, AWS, Azure, and Google Cloud are stubs. Measured on synthetic and public data.
+- **Now:** both layers work in the pipeline and the demo: rules for input and output, denied topics, JSON schemas, check-then-release for streams, and the config file. Measured on synthetic and public data. Since v0.2, a local classifier works as an optional extra; it is off in the demo. AWS, Azure, and Google Cloud are stubs.
 - **Next, for v0.1:** the known misses go into the threat model on Day 14. They aren't fixed on the benchmark data; a fix needs new data to be measured on.
-- **Later:** a small open classifier in v0.2, and working AWS, Azure, and Google Cloud adapters in v0.3, each measured against the rules.
+- **Next, for v0.2:** the classifier measured against the rules on the same data.
+- **Later:** working AWS, Azure, and Google Cloud adapters in v0.3, each measured against the rules.

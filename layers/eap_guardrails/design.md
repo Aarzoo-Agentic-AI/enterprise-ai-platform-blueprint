@@ -123,13 +123,16 @@ guardrails:
 
 **JSON schemas are named in the config; a request picks one** in `metadata["guardrails"]["schema"]`. The application's server sets it, as it marks documents. A name the config doesn't have is an error, so it fails closed. Only part of JSON Schema is checked: `type`, `properties`, `required`, `additionalProperties` (true or false), `items`, and `enum`. A schema with any other keyword is refused at startup, so a rule can't be ignored without anyone noticing. The whole reply must be the JSON, optionally in one ```` ```json ```` fence.
 
-To add a classifier or a cloud service, add a check with its own timeout and zone:
+To add the classifier or a cloud service, add a check with its own timeout, and a zone for a cloud:
 
 ```yaml
+    timeout_ms: 3000                # the layer's, raised for the classifier on a CPU
     checks:
       - type: rules
-      # - type: classifier          # your model, behind the extension point
-      #   threshold: 0.8
+      # - type: classifier          # the classifier extra; runs locally, nothing leaves
+      #   model: protectai-deberta-v3-base-injection-v2   # a model pinned in code
+      #   threshold: 0.5
+      #   timeout_ms: 3000
       # - type: aws_bedrock_guardrails
       #   zone: vendor-aws
       #   region: eu-central-1
@@ -164,12 +167,12 @@ To add a classifier or a cloud service, add a check with its own timeout and zon
 | **Catches** | Known phrasings: "ignore previous instructions", role-play setups, requests for the system prompt | Rephrased and new attacks similar to its training data | Attacks that need reading the whole context |
 | **Misses** | Anything rephrased, other languages, creative spelling | New attack styles; long texts beyond its input size | Attacks aimed at the judge itself |
 | **Harmless prompts blocked** | Some: "how do I ignore an error in Python?" | Some; depends on the threshold | Fewest, if the instructions are good |
-| **Time** | Under 1 ms | Tens of milliseconds on a CPU for a small model (an estimate, to be measured) | A model call: hundreds of milliseconds or more |
+| **Time** | Under 1 ms | For the classifier built here, on a laptop CPU: about 0.2 s for a 100-token prompt, 1.5 s per 512 tokens ([details](#the-classifier)) | A model call: hundreds of milliseconds or more |
 | **Cost** | None | Hosting | Tokens per check |
 | **Explains itself** | Yes: the pattern's category | A score only | A text, which can be wrong |
 | **Data leaves** | No | No, if hosted locally | To the judge's provider |
 
-**The usual setup is a cascade:** rules on every request, a classifier on every request, and a judge only for what the classifier is unsure about, or offline on samples. The judge is called through the gateway, so it has a route, a zone, and a budget like any other model call. v0.1 builds the rules and the classifier's extension point; the classifier itself and the judge come later.
+**The usual setup is a cascade:** rules on every request, a classifier on every request, and a judge only for what the classifier is unsure about, or offline on samples. The judge is called through the gateway, so it has a route, a zone, and a budget like any other model call. v0.1 built the rules; v0.2 adds a classifier as an optional extra ([below](#the-classifier)). The judge comes later.
 
 ### Input categories
 
@@ -214,6 +217,37 @@ Rules run on a copy of the text that is made harder to disguise: Unicode compati
 - **An answer the adapter doesn't know counts as a block,** the same rule as unknown endings in the hosted providers. So does a filter that didn't run: Model Armor reports `EXECUTION_SKIPPED`.
 - **Size limits differ.** Long texts are split, and the strongest verdict counts.
 - **Streams.** A cloud call per window costs time and money. For streamed output, check with rules while streaming and send the cloud check fewer, larger windows, or the whole reply.
+
+### The classifier
+
+`type: classifier` runs a small prompt-injection model on the CPU, with ONNX Runtime, as the optional `classifier` extra. It is off unless a config names it.
+
+**The model is pinned in code, not in the config.** A config names an entry in `PINNED` ([classifier.py](reference/src/eap_guardrails/classifier.py)): a repository, one commit, and the SHA-256 of each file the check reads. `python -m eap_guardrails fetch NAME` downloads those files once, into `.eap/models/` (git ignores it). The hashes are checked every time the check is created. A missing or changed file stops the layer from starting, and nothing is downloaded while requests run. So a config file can't point the layer at another model or another address.
+
+**How it scores.**
+
+- It checks the user's message and documents for input, and the reply for output. History can be added with `sources`.
+- Each text is split into windows of the model's size (510 tokens plus two special ones), and windows share 64 tokens, so an attack across an edge is whole in one of them. The highest score of all windows and texts counts.
+- It returns one verdict with that score; the layer's `threshold` decides, and the `actions` choose `block` or `flag`.
+- The model runs in a thread, so the layer's timeout works. A timed-out run still finishes in the background; the request is blocked anyway.
+
+**Which model, and why.** The plan asked for a small open model chosen for its license, its documented training data, and its size. Checked on 2026-12-12:
+
+| | [ProtectAI DeBERTa v3 base, injection v2](https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2) | [Llama Prompt Guard 2](https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-86M) (22M, 86M) | Others looked at |
+|---|---|---|---|
+| License | Apache-2.0 | Llama 4 Community License | Apache-2.0 |
+| Download | Open | Gated: a form asks for a legal name, date of birth, and organization | Open |
+| Training data | 7 datasets named; 15 more counted by license but not named; how the attacks were made isn't described | No dataset named | Two include `deepset/prompt-injections`, whose rows' origin isn't documented; one is trained on templates only |
+| Size | 184M parameters; the ONNX file is 739 MB | 283 MB and 1.12 GB, no ONNX file | 18 MB to 563 MB |
+| Scope, per its card | English only; not for jailbreaks; not for system prompts | Injections and jailbreaks; 86M in eight languages | Varies |
+
+**The model built here is ProtectAI's**, the only one that can be downloaded without an account and whose license allows any use. It meets the training-data check only in part, and its project is archived, so no fixes will come. Its gaps are part of every number measured with it:
+
+- **The training data is partly unknown,** so overlap with a benchmark set can't be ruled out. The SPML set isn't among the named datasets.
+- **English only, and not for jailbreaks:** results for other languages and for jailbreaks are reported, but they are outside what it claims.
+- **Slow on a CPU for long texts.** On the laptop CPU used for the benchmarks: about 0.2 s for a 100-token prompt and 1.5 s for each 512-token window. A long document costs seconds, so raise the layer's timeout and `max_chars` to match, or run it with a GPU.
+
+The other candidates looked at were [Horizon Labs' small guard](https://huggingface.co/Horizon-Labs/prompt-injection-guard-small), [Wolf Defender small](https://huggingface.co/patronus-studio/wolf-defender-prompt-injection-small), and [nodd-repo's classifier](https://huggingface.co/nodd-repo/prompt-injection). Pinning another model takes one entry in `PINNED`, or your own `Model` passed in code ([extension points](extension-points.md#adding-a-classifier)).
 
 ## Streams
 
@@ -264,6 +298,8 @@ Each check reads up to three windows: the end of the released text, and the two 
 | A cloud service is down | The same. Failing open is a choice for availability only where the other checks are strong, and where a missed attack costs little |
 | A cloud answer the adapter doesn't know | Block |
 | A text is over `max_chars` | Block (`text_too_long`) |
+| The classifier's model is missing, changed, or not pinned | The layer doesn't start; the error names the fetch command |
+| The classifier's model fails on a request | Block (`layer_error`); the error never contains the text |
 | A check that is set to `flag` finds something | Flag; the request continues and the audit log shows it |
 
 ## Threat notes
@@ -299,7 +335,8 @@ Public, verifiable facts only. Tools here are plug-in options behind the layer's
 | [Google Cloud Model Armor](https://docs.cloud.google.com/security-command-center/docs/model-armor-overview) | Commercial | Cloud service | Templates with filters: responsible AI, prompt injection and jailbreak, Sensitive Data Protection, malicious URLs, CSAM. Regional endpoints only. Works with models "in Google Cloud or other cloud providers". Filters tested in nine languages |
 | [NeMo Guardrails](https://github.com/NVIDIA/NeMo-Guardrails) | Open source (Apache-2.0) | Framework | Rails can be local rules or call a model; dialogue flows in its own language, Colang |
 | [Guardrails AI](https://github.com/guardrails-ai/guardrails) | Open source (Apache-2.0) | Framework | Validators combined into input and output guards. It announced that validators move to PyPI packages and that hosted inference ends; check the current state |
-| [Llama Prompt Guard 2 (86M)](https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-86M) | Open weights (Llama 4 Community License) | Classifier | "Benign" or "malicious"; 512 tokens per input, so longer text is split. Evaluated in eight languages. Check the license terms for your use |
+| [Llama Prompt Guard 2 (86M)](https://huggingface.co/meta-llama/Llama-Prompt-Guard-2-86M) | Open weights (Llama 4 Community License) | Classifier | "Benign" or "malicious"; 512 tokens per input, so longer text is split. Evaluated in eight languages. Gated download. Check the license terms for your use |
+| [ProtectAI DeBERTa v3 base, injection v2](https://huggingface.co/protectai/deberta-v3-base-prompt-injection-v2) | Open weights (Apache-2.0) | Classifier | "SAFE" or "INJECTION"; English only; not for jailbreaks. Comes with an ONNX file. The project is archived. The classifier built here, [above](#the-classifier) |
 | [Llama Guard 4 (12B)](https://huggingface.co/meta-llama/Llama-Guard-4-12B) | Open weights (Llama 4 Community License) | Judge-sized classifier | Labels prompts and replies "safe" or "unsafe" with hazard categories S1–S14. Needs a GPU in practice |
 
 ## References
