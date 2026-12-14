@@ -6,13 +6,14 @@ Threats to the platform itself: the gateway, the token vault, the stores, the lo
 
 ## Scope
 
-**In scope:** the reference platform as this repository builds it. The HTTP service and its API keys, the pipeline and the four Reference layers (AI Gateway, Sanitization & Tokenization, Guardrails, FinOps), the token vault, the spend store, the audit log, the configs, and the code and packages it runs.
+**In scope:** the reference platform as this repository builds it. The HTTP service and its API keys, the pipeline and the six Reference layers (AI Gateway, Sanitization & Tokenization, Guardrails, FinOps, Observability & Audit, Evaluation), the token vault, the spend store, the audit log and its checkpoints, the classifier's model files, the evaluation suites and baseline, the configs, and the code and packages it runs.
 
 **Out of scope:**
 
 - The model providers' own systems and how long they keep data: check each provider's terms before a route uses it. The hosted adapters are listed in [providers/README.md](../providers/README.md#hosted).
 - The application in front of the platform: its sign-in, its user interface, and how it stores conversations.
 - Agent tools: the [Agent / Tool Gateway](../layers/eap_tool_gateway/) is Planned.
+- The trace backend that spans are exported to, and the write-once store a deployment uses for checkpoints: the [Observability & Audit design](../layers/eap_observability/design.md) says what each must offer.
 - The host, network, and cluster the platform runs on.
 
 ## What an attacker wants
@@ -23,9 +24,12 @@ Threats to the platform itself: the gateway, the token vault, the stores, the lo
 | Caller API keys | Held by each application; the gateway stores only hashes | A key decides the tenant and the caller, so a stolen key acts as that application |
 | The token vault | Memory of the running process, for a short time | Holds the original personal data behind each placeholder |
 | Prompts and replies | Only in the request while it runs | Customer data, and the system prompt |
-| The audit log | A local file in the reference (`.eap/audit.jsonl`) | The record of who did what; it must be trustworthy, and must not hold message text |
+| The audit log | Files in a local folder in the reference (`.eap/audit/`) | The record of who did what; it must be trustworthy, and must not hold message text |
+| Audit checkpoints and their signing key | A local folder in the reference (`.eap/audit-checkpoints/`); the key in an environment variable | They show whether the audit log was rewritten; whoever holds the key can sign a false head |
 | The spend store | Memory or SQLite in the reference | Budgets rely on it |
 | Configs, code, and the lockfile | The repository and the deployment | They decide which layers run, which models are used, and every limit |
+| The classifier's model files | Downloaded once into `.eap/models/`, pinned by hash in code | They decide which attacks the classifier stops |
+| Evaluation suites and baseline | The repository: the synthetic sets and each solution's `configs/evaluation.yaml` | They decide what a release must pass |
 
 ## Trust boundaries
 
@@ -44,11 +48,15 @@ flowchart LR
         vault[("Token vault")]
         spend[("Spend store")]
         audit[("Audit log")]
+        checkpoints[("Checkpoints")]
+        models[("Classifier model files")]
         config["Configs and lockfile"]
     end
     subgraph third["Third parties"]
         providers["Model providers"]
         cloud["Cloud detectors and checks: off by default"]
+        hub["Model hub"]
+        traces["Trace backend: optional"]
     end
     user --> backend
     attacker -.-> backend
@@ -60,6 +68,10 @@ flowchart LR
     config -. "4: reviewed changes" .-> pipeline
     pipeline -- "2: placeholders, not personal data" --> providers
     pipeline -. "3: only when turned on" .-> cloud
+    audit --> checkpoints
+    hub -. "5: fetched once, checked by hash" .-> models
+    models --> pipeline
+    pipeline -. "6: IDs, codes, counts, timings" .-> traces
 ```
 
 | # | Boundary | What crosses it | What the platform checks |
@@ -67,7 +79,9 @@ flowchart LR
 | 1 | Application → platform | Messages, the route, the user's ID | The API key decides the tenant and the caller; the request limit, the body limit, and the input checks run before the model |
 | 2 | Platform → model providers | Prompts with placeholders; replies come back | Allowed routes and zones; replies are untrusted and go through `post` |
 | 3 | Platform → cloud detectors and checks | Text to scan | Off by default and marked in the config; placeholders instead of personal data already found |
-| 4 | Operators → configs and code | Routes, limits, budgets, layers | Version control and review; CI pins and checks the lockfile |
+| 4 | Operators → configs and code | Routes, limits, budgets, layers, the evaluation baseline | Version control and review; CI pins and checks the lockfile, and runs the release gate with `--strict` |
+| 5 | Model hub → platform | The classifier's model files, once, before the service starts | The SHA-256 of each file, pinned in code, checked each time the check is created; nothing is downloaded while requests run |
+| 6 | Platform → trace backend | Spans and metrics, when the OpenTelemetry extra is turned on | A fixed list of attributes and labels: IDs, codes, counts, and timings, never message text |
 
 Text from documents, web pages, and model replies is treated as untrusted even when it arrives through the application.
 
@@ -76,12 +90,14 @@ Text from documents, web pages, and model replies is treated as untrusted even w
 Ranked by judgment, not scored: how likely each is in a typical deployment, and how much harm it does. The notes mark remaining risk as **High** where the layer can't close it.
 
 1. **Personal data the detectors miss** ([PD-01](#personal-data-and-the-token-vault), [PD-03](#personal-data-and-the-token-vault)). Regex alone finds 60% of the synthetic values; with Presidio, 82%. Identification from context ("the CFO of…") isn't detected at all. Decide what the provider may keep on that basis.
-2. **Attacks that get past the input checks** ([CHK-01](#attacks-on-the-checks), [CHK-02](#attacks-on-the-checks)). The rules catch 71% of the synthetic attacks and 27% of the public sample's injection attacks. Treat every reply as untrusted ([OUT-01](#replies)).
+2. **Attacks that get past the input checks** ([CHK-01](#attacks-on-the-checks), [CHK-02](#attacks-on-the-checks)). The rules catch 71% of the synthetic attacks and 27% of the public sample's injection attacks. The optional classifier catches 31 of 34 synthetic attacks, but also flags 6 of 25 harmless prompts, so it starts with `flag`, not `block`. Treat every reply as untrusted ([OUT-01](#replies)).
 3. **Stolen provider keys** ([ACC-01](#access-and-keys)). One process holds them all. Use short-lived credentials where the provider offers them, and block direct access to providers at the network ([ACC-02](#access-and-keys)).
 4. **A compromised layer or package** ([SUP-04](#dependencies-and-configuration)). Every layer sees the whole request, and nothing isolates one from another. Review layers like the gateway's own code.
-5. **An audit trail that can be changed** ([LOG-05](#logs-and-the-audit-trail)). The reference chains its records and signs checkpoints, but keeps both on the same host. Put the checkpoints in write-once storage and the key in a KMS ([Observability & Audit](../layers/eap_observability/design.md#tamper-evidence)).
+5. **An audit trail that can be changed** ([LOG-05](#logs-and-the-audit-trail)). The reference chains its records and signs checkpoints, but keeps both on the same host. Put the checkpoints in write-once storage and the key in a KMS ([LOG-06](#logs-and-the-audit-trail), [LOG-07](#logs-and-the-audit-trail)).
 6. **Spend counted by each copy of the service** ([FIN-02](#budgets-and-spend)). With the in-memory store, budgets don't hold across copies. Use a shared store.
 7. **The platform trusts the application's user ID** ([ACC-07](#access-and-keys)). The vault's scopes and any per-user rule depend on it. Identity & Access is Planned.
+
+Reviewed on 2026-12-13, after the classifier, the audit chain, and the release gate were added: the order is unchanged. The classifier lowers risk 2 only where it is turned on, and the audit chain doesn't lower risk 5 while its checkpoints stay on the same host. The release gate finds when a change makes the checks worse; it doesn't make them catch more, and its cases are the easier ones ([EVL-02](#release-checks)).
 
 ## Threats by target
 
@@ -178,6 +194,16 @@ What the platform writes down, and who can read or change it.
 | LOG-03 | The matched attack or harmful text ends up in logs | [Guardrails](../layers/eap_guardrails/design.md#threat-notes) | Whole layer | Findings hold categories and scores only | Cloud services that log requests in the account |
 | LOG-04 | Cost data reveals what users do | [FinOps](../layers/eap_finops/design.md#threat-notes) | Audit | Numbers only: tokens, cost, model; never the text | Token counts hint at reply length |
 | LOG-05 | The audit trail is changed or deleted | Platform | Audit log | Append-only lines with no message text, so a copy reveals little; a hash chain and signed checkpoints, checked by `verify` | **High** in the reference: the hash chain and signed checkpoints show changes, but both are on the same host, so whoever controls it can rewrite them. Checkpoints in write-once storage lower it ([Observability & Audit](../layers/eap_observability/design.md#threat-notes)) |
+| LOG-06 | Someone with access to the host edits or deletes audit records | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Audit log | Hash chain; signed checkpoints in a store the host can't change | Records after the last checkpoint; **High** with the checkpoint store on the same host, as in the reference |
+| LOG-07 | Whoever can write the log recomputes the whole chain after a change | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Audit log | Checkpoints signed with a key that isn't on the host's disk, checked by `verify` | An attacker in control of the host can sign new heads from then on |
+| LOG-08 | Prompts or replies reach traces through instrumentation libraries | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Traces | Spans built from a fixed list of attributes; GenAI content attributes never set; a test sends marker text and checks it appears nowhere | Other instrumentation the application installs, with content capture turned on |
+| LOG-09 | Exception text with user data reaches the audit record or a span | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Audit log, traces | The exception's type only, never its message | Libraries that log on their own |
+| LOG-10 | Audit writes fail and requests go on without records | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Audit log | Failures counted; the gate blocks new requests until writes work | The request whose write failed was answered; a write-ahead record closes this |
+| LOG-11 | Identifying or unbounded metric labels | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Metrics | A fixed set of labels: tenant, layer, action, reason, outcome | Tenant names may themselves be sensitive |
+| LOG-12 | The trace backend becomes a second copy of request data, with other access rules and retention | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Traces | IDs, codes, counts, and timings only | The backend's own access control and retention |
+| LOG-13 | A layer writes text into metadata that the record copies | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Record builder | Only listed fields are copied, each checked for its form, as with FinOps' cost fields | A layer can still record a wrong decision |
+| LOG-14 | A clock change backdates or reorders records | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Audit log | Order is the sequence number, not the time | Times shown to people are wrong |
+| LOG-15 | A request to erase a person's data meets a log that can't change | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Audit log | IDs only, no names or contact data; if end-user IDs are added, record them pseudonymized with a key that can be deleted (designed, not built) | Needs legal review per deployment |
 
 ### Budgets and spend
 
@@ -202,6 +228,8 @@ Keeping the service up, and the bill bounded.
 | AVL-03 | Slow patterns or huge inputs (denial of service) | [Sanitization](../layers/eap_sanitization/design.md#threat-notes) | Detectors | Limited repetition in patterns, tested on 100,000-character texts; size limit; timeout | The timeout can't interrupt a pattern that is running. Hostile text at the size limit took about 1.5 seconds on one developer machine, and holds up other requests meanwhile. Lower `max_chars`, or run detection in its own process |
 | AVL-04 | Slow patterns or huge inputs | [Guardrails](../layers/eap_guardrails/design.md#threat-notes) | Rules | Patterns with limited repetition; size limit; timeout | As in Sanitization: the timeout can't stop a running pattern |
 | AVL-05 | A budget check outage stops all traffic | [FinOps](../layers/eap_finops/design.md#threat-notes) | Budget check | `closed` by default, `open` as a choice | Availability against cost control |
+| AVL-06 | Long texts keep the classifier busy on a CPU | [Guardrails](../layers/eap_guardrails/design.md#threat-notes) | Classifier | Runs in a thread, so the layer's timeout still blocks the request; `max_chars` limits the length | The thread runs on after a timeout and keeps the CPU busy; many long texts at once slow every request |
+| AVL-07 | The audit gate stops all traffic | [Observability & Audit](../layers/eap_observability/design.md#threat-notes) | Gate | `closed` by choice for regulated work; `open` or off as a choice | Availability against evidence |
 
 ### Dependencies and configuration
 
@@ -214,6 +242,22 @@ The code, packages, and settings the platform runs.
 | SUP-03 | A layer is removed from the pipeline config, or set to fail open | Platform | Pipeline config | Configs under version control and review; in the reference solution, `pre` and `post` layers fail closed and a test checks the layer order | A deployment that loads a different config |
 | SUP-04 | One layer, or a package it uses, is compromised and reads every request | Platform | Pipeline | Layers are code chosen in the config; few dependencies, pinned in the lockfile | **High.** Every layer runs in the same process and sees the whole request; layers before Sanitization see raw personal data. Nothing isolates one layer from another |
 | SUP-05 | The repository, the CI, or the lockfile is tampered with | Platform | Repository, CI | CI pins its actions to exact commits, fails if `uv.lock` doesn't match, and scans for secrets with gitleaks; it runs only when started by hand | Access to the GitHub account; no signed commits or software bill of materials |
+| SUP-06 | The classifier's model files are replaced, or a config names another model | [Guardrails](../layers/eap_guardrails/design.md#threat-notes) | Classifier | Pinned in code by commit and the SHA-256 of each file, checked each time the check is created; fetched once, never while requests run | The pinned model itself, whose training data is partly unknown |
+
+### Release checks
+
+The checks a release must pass, and the evaluations designed for later.
+
+| ID | Threat | From | Where it applies | Mitigation | Remaining risk |
+|---|---|---|---|---|---|
+| EVL-01 | The baseline is loosened to make a release pass | [Evaluation](../layers/eap_evaluation/design.md#threat-notes) | Baseline | Every change is a commit that names the reason, in LOG; `--strict` in CI | Reviewers must read those commits |
+| EVL-02 | Suites leak into tuning: rules or prompts written to pass the cases | [Evaluation](../layers/eap_evaluation/design.md#threat-notes) | Suites | Suites are never used to tune; misses go to new data first, as the benchmarks do | The same author writes cases and rules, so the cases are the easier ones |
+| EVL-03 | A report or CI log exposes a suite's prompts | [Evaluation](../layers/eap_evaluation/design.md#threat-notes) | Report | IDs and counts only, never text; errors by type only | A deployment's own suites in files with weaker access than its logs |
+| EVL-04 | The judge model is steered by text inside the answer it grades | [Evaluation](../layers/eap_evaluation/design.md#threat-notes) | Judge (designed) | The answer quoted as data, Guardrails' input checks on it, a fixed rubric | Judges stay steerable; they are checked against people and never the only gate |
+| EVL-05 | Live samples hold personal data that Sanitization missed | [Evaluation](../layers/eap_evaluation/design.md#threat-notes) | Sample store (designed) | Sanitized text only, a rate of 0 by default, short retention, deletion by request ID, the tenant's zone | Missed values are still stored, for the retention period |
+| EVL-06 | A judge that favors its own model, the first answer, or longer answers | [Evaluation](../layers/eap_evaluation/design.md#threat-notes) | Judge (designed) | A different model; swapped and padded answers tested | Bias that tests don't cover |
+| EVL-07 | A case passes for the wrong reason, such as a rate limit | [Evaluation](../layers/eap_evaluation/design.md#threat-notes) | Runner | A new pipeline per case; the check asks for the reason too, such as a guardrails finding | Checks that test the outcome alone |
+| EVL-08 | A suite file is changed to remove a hard case | [Evaluation](../layers/eap_evaluation/design.md#threat-notes) | Suites | Suites are files in git; the report shows each suite's number of checks | Reviewers must notice the count drop |
 
 ## Keeping it current
 

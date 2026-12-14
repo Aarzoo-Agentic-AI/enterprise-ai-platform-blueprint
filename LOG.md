@@ -16,9 +16,9 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | Seven placeholder layers | Planned: a one-page README and an interface stub each |
 | Regulated chatbot (reference solution) | Reference: the demo and the HTTP service run the four core layers and Observability & Audit, with the architecture, sequence diagrams, a checked transcript, and the time per layer measured; the demo ends by verifying its audit chain |
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
-| Governance | Done for v0.1: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
+| Governance | Updated for the six Reference layers on Day 20: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model with every Reference layer's threat notes, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 20: week review and governance update. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
+**Next:** Day 20B: the README's numbers and the week review. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
 
 ## Week 1: Foundation and first layer design
 
@@ -491,3 +491,16 @@ Regression checks before a release, as the plan asked: the benchmark sets replay
 - Found while building: the test model first reported an unpriced name, so FinOps flagged every request; the target now names the priced model. And the first `uv sync` without `--extra presidio` removed that extra locally; nothing in the repo changed for it.
 - Docs: the layer's README (Reference, what the gate checks, what the tests show), design and extension points matched to the code, with the worked example run against the chatbot; the solution's README (release gate); CONTRIBUTING; the root README and layer table. Governance: only statements that had become wrong (Evaluation's maturity in the OWASP table, one LLM04 line, one NIST line); the full update is Day 20.
 - Tests (50 new, 1,729 in all): sources, marks, every check's pass and fail, configs that point outside the repository or give no reason, unknown suites, sources and checks, a new pipeline per case, a case that can't be sent, a broken or short chain, the baseline comparison and `--strict`, a report without case text; on the chatbot, the gate passes strictly with the expected counts, and replacing the input rules with a layer that allows everything fails it with the 22 attacks they stopped. Each of 10 checks was broken once to confirm a test fails.
+
+### Day 20: Week review and governance update
+
+The governance documents brought up to date with Days 16 to 19, then the README's numbers and a review of the weeks so far.
+
+**20A: Governance** ([threat model](governance/threat-model.md), [OWASP](governance/owasp-llm-top-10.md), [NIST](governance/nist-ai-rmf.md))
+- Threat model: scope, assets, and trust boundaries now cover the six Reference layers, the audit checkpoints and their key, the classifier's model files, and the evaluation suites and baseline; two new boundaries, the model hub (files checked by hash) and the optional trace backend.
+- The 19 notes from Days 16 and 19 added word for word: Observability & Audit as LOG-06 to LOG-15 and AVL-07; Evaluation in a new group, Release checks (EVL-01 to EVL-08). LOG-05 stays, as IDs aren't reused.
+- Choices made: two new classifier notes in the Guardrails design (1A), for model files that are replaced (SUP-06) and long texts that keep the CPU busy (AVL-06); a new group for Evaluation (2A); OWASP's coverage column now says "today" (3A). 79 threats in all, 74 of them from layer notes; the test now covers all six Reference layers.
+- Ranking reviewed, order unchanged: risk 2 gives the classifier's numbers (31 of 34 synthetic attacks, but 6 of 25 harmless prompts flagged), the audit chain doesn't lower risk 5 while its checkpoints share the host, and the release gate finds regressions without catching more.
+- OWASP: the classifier and the gate under LLM01; the gate's personal-data checks under LLM02; the classifier's pinned model under LLM03; LLM04, LLM05, and LLM09 say what the gate checks, and LLM09 that it doesn't check whether answers are true. No coverage level changed.
+- NIST: the pinned model under GOVERN 6; the classifier measured beside the rules and the gate's 239 checks under MEASURE 2; the baseline under MEASURE 3; `verify` and the audit gate under MANAGE 4. No coverage level changed: answer quality, dashboards, and incident plans are still missing. "Not mapped in v0.1" became "Not mapped".
+- Sources checked on 2026-12-13: OWASP's 2026 page still doesn't say it is final, and its download is still the 2025 guide. NIST released a draft successor to AI RMF 1.0 on 2026-12-09, which it names the Super Intelligence Risk Management Framework 2.0, open for comments until 2027-02-08 and, NIST says, backward-compatible with 1.0. The mapping stays on 1.0 until the final version.

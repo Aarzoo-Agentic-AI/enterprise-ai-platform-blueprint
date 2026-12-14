@@ -203,7 +203,7 @@ Each new model, prompt version from the [Prompt Registry](../eap_prompts/), or r
 
 ## Threat notes
 
-Collected here on the design day. On Day 20 the [platform threat model](../../governance/threat-model.md) adds them to its groups.
+Collected here on the design day. The [platform threat model](../../governance/threat-model.md) groups them with the other layers' notes and ranks the ones that matter most; a test keeps the two word for word the same.
 
 | Threat | Where it applies | Mitigation in this layer | Remaining risk |
 |---|---|---|---|

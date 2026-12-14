@@ -212,7 +212,7 @@ A blocked request with `audit_unavailable` gets **503**: the service is unavaila
 
 ## Threat notes
 
-Collected here on the design day. On Day 20 the [platform threat model](../../governance/threat-model.md) adds them to its groups, and a test then keeps the two word for word the same.
+Collected here on the design day. The [platform threat model](../../governance/threat-model.md) groups them with the other layers' notes and ranks the ones that matter most; a test keeps the two word for word the same.
 
 | Threat | Where it applies | Mitigation in this layer | Remaining risk |
 |---|---|---|---|
@@ -247,5 +247,5 @@ Public, verifiable facts only, checked on 2026-12-11. Tools here are options to 
 - [Pipeline](../../pipeline/README.md): stages, the `finally` stage, and fail modes; the [minimal audit step](../../pipeline/src/eap_pipeline/audit.py) this layer replaces
 - [ADR-0002](../../adr/0002-shared-interface.md): why `finally` layers can't block
 - [FinOps design](../eap_finops/design.md): the cost fields the record copies, and how they are checked
-- [Platform threat model](../../governance/threat-model.md): LOG-05, the audit trail that can be changed, which this layer addresses
+- [Platform threat model](../../governance/threat-model.md): LOG-05, the audit trail that can be changed, which this layer addresses; this layer's notes are LOG-06 to LOG-15 and AVL-07
 - [OWASP Top 10 for LLM Applications](https://genai.owasp.org/llm-top-10/): logs support the response to every risk; LLM02:2025 Sensitive Information Disclosure applies to what logs hold. How every layer maps: [governance/owasp-llm-top-10.md](../../governance/owasp-llm-top-10.md)

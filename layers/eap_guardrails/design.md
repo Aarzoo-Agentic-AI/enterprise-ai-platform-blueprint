@@ -314,7 +314,7 @@ Each check reads up to three windows: the end of the released text, and the two 
 
 ## Threat notes
 
-Collected here on the design day. The [platform threat model](../../governance/threat-model.md) groups them with the other layers' notes and ranks the ones that matter most; a test keeps the two word for word the same.
+Collected here on the design day; the two rows for the classifier were added on Day 20. The [platform threat model](../../governance/threat-model.md) groups them with the other layers' notes and ranks the ones that matter most; a test keeps the two word for word the same.
 
 | Threat | Where it applies | Mitigation in this layer | Remaining risk |
 |---|---|---|---|
@@ -331,6 +331,8 @@ Collected here on the design day. The [platform threat model](../../governance/t
 | Too many harmless prompts blocked, so teams turn checks off | Whole layer | Measured false-positive rate; `flag` before `block` | Pressure to relax thresholds |
 | Probing the checks to learn what passes | Whole layer | Same block message for every category; no category in the reply | Patient attackers; add rate limits |
 | Slow patterns or huge inputs | Rules | Patterns with limited repetition; size limit; timeout | As in Sanitization: the timeout can't stop a running pattern |
+| The classifier's model files are replaced, or a config names another model | Classifier | Pinned in code by commit and the SHA-256 of each file, checked each time the check is created; fetched once, never while requests run | The pinned model itself, whose training data is partly unknown |
+| Long texts keep the classifier busy on a CPU | Classifier | Runs in a thread, so the layer's timeout still blocks the request; `max_chars` limits the length | The thread runs on after a timeout and keeps the CPU busy; many long texts at once slow every request |
 | The matched attack or harmful text ends up in logs | Whole layer | Findings hold categories and scores only | Cloud services that log requests in the account |
 
 ## Tooling landscape (as of 2026-11)

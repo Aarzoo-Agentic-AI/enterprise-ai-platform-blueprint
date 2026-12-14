@@ -7,7 +7,14 @@ from pathlib import Path
 GOVERNANCE = Path(__file__).parents[1]
 ROOT = GOVERNANCE.parent
 MODEL = (GOVERNANCE / "threat-model.md").read_text(encoding="utf-8")
-LAYERS = ["eap_sanitization", "eap_gateway", "eap_guardrails", "eap_finops"]
+LAYERS = [
+    "eap_sanitization",
+    "eap_gateway",
+    "eap_guardrails",
+    "eap_finops",
+    "eap_observability",
+    "eap_evaluation",
+]
 LINK = re.compile(r"^\[[^\]]+\]\(\.\./layers/(eap_\w+)/design\.md#threat-notes\)$")
 
 
@@ -36,7 +43,7 @@ def test_every_layer_note_is_in_the_model_word_for_word_once() -> None:
         if row[2] != "Platform"
     )
     wanted = Counter((layer, *note) for layer in LAYERS for note in notes(layer))
-    assert sum(wanted.values()) == 53
+    assert sum(wanted.values()) == 74
     assert found == wanted, {
         "missing or changed": wanted - found,
         "not in a design": found - wanted,
