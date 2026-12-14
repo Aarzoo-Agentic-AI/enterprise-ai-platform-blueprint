@@ -1,6 +1,6 @@
 # 06 · Evaluation
 
-**Maturity:** ⚪ Planned. The design is done; the offline runner comes in 19B.
+**Maturity:** 🟢 Reference. The release gate works; online sampling and model-graded evals are designed, not built.
 
 > Regression checks before a release, and a design for judging answers and sampling live traffic.
 
@@ -18,13 +18,37 @@ Without it, a new model, prompt, config, or route is released on a feeling. A gu
 | A failure is reported | | By case ID and check, never with the case's text |
 | Answers judged by a model, live traffic sampled | | Designed, not built: [design](design.md#model-graded-evals) |
 
+## What the gate checks today
+
+The [regulated chatbot](../../solutions/regulated-chatbot/#release-gate)'s whole pipeline, with its own configs, in about two seconds:
+
+| Suite | Checks | Known failures |
+|---|---|---|
+| `guardrails-prompts` | 59 | 12 |
+| `guardrails-replies` | 20 | 4 |
+| `personal-data` | 159 | 42 |
+| `audit-chain` | 1 | 0 |
+
+Each known failure is listed in [evaluation.yaml](../../solutions/regulated-chatbot/configs/evaluation.yaml) with its reason, set from the first run. They match the per-layer benchmarks, except where the solution differs from the benchmark's config: the two denied-topic prompts that the benchmark's `denied_topics` check caught get through, because the chatbot configures no denied topics. One check has no benchmark counterpart: a prompt's values are hidden, but its echoed reply is blocked, for a link to a host the output rules don't allow.
+
+What the tests show:
+
+| Tested | Result |
+|---|---|
+| The input rules replaced by a layer that allows everything | The gate names the 22 attacks they stopped, by ID, and fails |
+| A known failure that now passes | Named; the run passes, or fails with `--strict` |
+| A known failure that names no check | The run fails |
+| A case that can't be sent | Its checks fail, with the error's type only |
+| A chain with fewer records than requests | The run fails |
+| The report, against the words of every case's text | No word longer than 12 characters from any case appears |
+
 ## Where it sits
 
 | | Offline runner | Sampling layer `evaluation` |
 |---|---|---|
 | **Runs** | Outside the pipeline, against it, before a release and in CI | `finally` (designed, not built) |
 | **What it does** | Replays fixed suites through a solution's whole pipeline; compares each check with a committed baseline | Picks a sample of requests for checks that run later |
-| **Fails** | The release: exit code 1 | `open`: a missed sample never costs a user their reply |
+| **Fails** | The release: exit code 1; in CI with `--strict` | `open`: a missed sample never costs a user their reply |
 | **Timeout** | None per case; the run ends with every case checked | 50 ms |
 
 ## Key decisions
@@ -59,10 +83,9 @@ The reasons and trade-offs are in [design.md](design.md).
 | [design.md](design.md) | The runner, suites, checks and the baseline, the report, online sampling, model-graded evals, answer quality, patterns, decision guide, failure behavior, threat notes, tooling |
 | [extension-points.md](extension-points.md) | Case sources, checks, targets, judges, with the worked example: a suite for your own data |
 | [checklist.md](checklist.md) | Targets, risks and limits, anti-patterns, production readiness |
-| [reference/](reference/) | Interface stub only; the runner comes in 19B |
+| [reference/](reference/) | The runner, the two case sources, the checks, the comparison and report, with tests; the sampling layer's stub |
 
 ## Status and roadmap
 
-- **Now:** the design. The code is an interface stub and a test.
-- **Next (19B):** the offline runner, three suites for the regulated chatbot with their baseline, `uv run tasks.py eval`, and a CI step.
+- **Now:** the release gate: three suites for the regulated chatbot and the audit chain, against a committed baseline, in CI with `--strict`.
 - **Later:** online sampling and a judge model, with the second reference solution in v0.3 and online evals in v0.4.

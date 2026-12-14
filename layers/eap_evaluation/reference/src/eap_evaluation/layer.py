@@ -9,10 +9,11 @@ from eap_contracts import Context, Decision, FailMode, Stage
 
 
 class EvaluationLayer:
-    """Picks a sample of live requests for quality checks that run later.
+    """Picks a sample of live requests for quality checks that run later. Designed, not built:
+    see design.md#online-sampling.
 
-    Checks never run inside the request: a judge model would add seconds. Test suites
-    before a release run outside the pipeline.
+    Checks never run inside the request: a judge model would add seconds. Test suites before a
+    release run outside the pipeline, with `run` (runner.py).
     """
 
     name: str = "evaluation"
@@ -23,4 +24,4 @@ class EvaluationLayer:
 
     async def process(self, context: Context) -> tuple[Context, Decision]:
         """Inspect or change the context and return it with a decision."""
-        raise NotImplementedError("TODO(extension): implement Evaluation")
+        raise NotImplementedError("online sampling is designed, not built: see design.md")

@@ -1,11 +1,13 @@
 [project]
 name = "eap-evaluation"
-version = "0.0.1"
-description = "Evaluation: reference skeleton for the Enterprise AI Platform Blueprint"
+version = "0.1.0"
+description = "Evaluation: an offline regression gate for the Enterprise AI Platform Blueprint"
 requires-python = ">=3.12"
 # A layer depends on the shared contracts and on no other layer.
 dependencies = [
     "eap-contracts",
+    "pydantic>=2.7,<3",
+    "pyyaml>=6",
 ]
 
 [project.optional-dependencies]

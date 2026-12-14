@@ -23,7 +23,7 @@ Each folder is named after its layer's package. The number is for navigation onl
 | 03 | Sanitization & Tokenization | [`eap_sanitization/`](eap_sanitization/) | Reference |
 | 04 | Guardrails | [`eap_guardrails/`](eap_guardrails/) | Reference |
 | 05 | Policy Engine | [`eap_policy/`](eap_policy/) | Planned |
-| 06 | Evaluation | [`eap_evaluation/`](eap_evaluation/) | Planned |
+| 06 | Evaluation | [`eap_evaluation/`](eap_evaluation/) | Reference |
 | 07 | Observability & Audit | [`eap_observability/`](eap_observability/) | Reference (since v0.2; v0.1 had the minimal audit step only) |
 | 08 | FinOps | [`eap_finops/`](eap_finops/) | Reference |
 | 09 | Semantic Cache | [`eap_cache/`](eap_cache/) | Planned |

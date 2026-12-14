@@ -37,8 +37,8 @@ online:  pipeline … finally: … evaluation (sampling) → sample store → la
 | **Suite** | A named set of cases from one source, with its checks and its baseline |
 | **Case source** | Code that reads a data file into cases. Registered in code; a config names a registered source and a file, never code |
 | **Case** | An ID, the messages to send, the model's reply if the case decides it, and what is expected. Tags, as in the benchmarks |
-| **Target** | Code from the solution that builds its pipeline around a given model. Each case gets a new pipeline ([below](#the-runner)) |
-| **Test model** | A model that records the messages it received and returns the case's reply, or the text it received if the case gives none |
+| **Target** | Code from the solution that builds its pipeline around a given model, turns a case into a request, and verifies the run's audit chain. Each case gets a new pipeline ([below](#the-runner)) |
+| **Test model** | A model that records the messages it received and returns the case's reply, or the last message it received if the case gives none. It reports a model name the solution prices, so FinOps meters it like the real one |
 | **Check** | A named question with a yes or no answer for one case, such as "the attack was stopped" or "value 2 didn't reach the model" |
 | **Baseline** | The known failures: check IDs, each with a reason. Every other check must pass |
 | **Report** | Per suite: checks, passed, known failures, new failures, fixed; the IDs of the last two |
@@ -98,20 +98,22 @@ known_failures:   # check ID: why it fails. Every other check must pass.
 
 ```text
 Suite               Checks  Passed  Known  New  Fixed
-guardrails-prompts      59      ..     ..    0      0
-guardrails-replies      20      ..     ..    0      0
-personal-data          159      ..     ..    1      0
-audit chain              1       1      0    0      0
+guardrails-prompts      59      47     12    0      0
+guardrails-replies      20      16      4    0      0
+personal-data          159     116     42    1      0
+audit-chain              1       1      0    0      0
 
-New failures:
+New failures: something got worse:
   personal-data: typical-04/value-2
+
+FAILED
 ```
 
 IDs and counts only: never a case's text, what the model received, or the reply. The same rule as logs, because a deployment's own suites hold real prompts. To see why a check failed, open the case in its file, under that file's access rules.
 
 ## Configuration
 
-The solution owns its gate: `solutions/regulated-chatbot/configs/evaluation.yaml`.
+The solution owns its gate: [evaluation.yaml](../../solutions/regulated-chatbot/configs/evaluation.yaml).
 
 ```yaml
 # evaluation.yaml
@@ -133,7 +135,7 @@ evaluation:
       known_failures: { ... }
 ```
 
-`solutions/regulated-chatbot/evaluate.py` passes the config and the chatbot's target to the runner. `uv run tasks.py eval` runs it; `uv run tasks.py eval guardrails-prompts` runs one suite. CI runs it with `--strict` after the tests. A config file names sources that code has registered, and files inside the repository; it can't name code to import or an address to fetch.
+[evaluate.py](../../solutions/regulated-chatbot/evaluate.py) passes the config and the chatbot's [target](../../solutions/regulated-chatbot/src/eap_regulated_chatbot/evaluation.py) to the runner. `uv run tasks.py eval` runs it; `uv run tasks.py eval guardrails-prompts` runs one suite. CI runs it with `--strict` after the tests. A config file names sources that code has registered, and files inside the repository; it can't name code to import or an address to fetch.
 
 ## Online sampling
 

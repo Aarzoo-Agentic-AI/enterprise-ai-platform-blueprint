@@ -9,7 +9,7 @@ from __future__ import annotations
 import secrets
 from pathlib import Path
 
-from eap_contracts import Context, Layer, Message, ModelCall, Principal
+from eap_contracts import Context, Layer, Message, ModelCall, Principal, Provider
 from eap_finops import SpendStore
 from eap_finops import load_layers as load_finops
 from eap_gateway import load_gateway
@@ -76,13 +76,21 @@ def parts(
     first_model: Scenario = "normal",
     store: SpendStore | None = None,
     recorder: Layers | None = None,
+    model: Provider | None = None,
 ) -> tuple[list[Layer], ModelCall]:
-    """The layers and the model call that `build()` puts together, each from its config."""
-    providers = {
-        "primary": MockProvider(first_model, name="primary"),
-        "backup": MockProvider(name="backup"),
-        "frontier": MockProvider(name="frontier"),
-    }
+    """The layers and the model call that `build()` puts together, each from its config.
+
+    `model` replaces the three mock models, as the evaluation gate does with its test model.
+    """
+    providers: dict[str, Provider] = (
+        {"primary": model, "backup": model, "frontier": model}
+        if model is not None
+        else {
+            "primary": MockProvider(first_model, name="primary"),
+            "backup": MockProvider(name="backup"),
+            "frontier": MockProvider(name="frontier"),
+        }
+    )
     admit, gateway = load_gateway(CONFIGS / "gateway.yaml", providers)
     sanitize, detokenize = load_sanitization(CONFIGS / "sanitization.yaml")
     guard_input, guard_output = load_guardrails(CONFIGS / "guardrails.yaml")

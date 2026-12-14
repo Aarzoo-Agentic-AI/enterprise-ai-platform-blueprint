@@ -6,6 +6,7 @@ requires-python = ">=3.12"
 # A solution combines layers, so unlike a layer it depends on them.
 dependencies = [
     "eap-contracts",
+    "eap-evaluation",
     "eap-finops",
     "eap-gateway[service]",
     "eap-guardrails",
@@ -18,6 +19,7 @@ dependencies = [
 
 [tool.uv.sources]
 eap-contracts = { workspace = true }
+eap-evaluation = { workspace = true }
 eap-finops = { workspace = true }
 eap-gateway = { workspace = true }
 eap-guardrails = { workspace = true }

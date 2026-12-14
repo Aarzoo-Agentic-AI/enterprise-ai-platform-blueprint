@@ -15,6 +15,8 @@ TASKS: dict[str, list[list[str]]] = {
     "ask": [["python", "solutions/regulated-chatbot/ask.py"]],
     "test": [["pytest"]],
     "bench": [["python", "benchmarks/run.py"]],
+    # The release gate: the chatbot's suites against their known failures (CI adds --strict).
+    "eval": [["python", "solutions/regulated-chatbot/evaluate.py"]],
     # Sends prompts to the hosted providers that have a key: never part of the tests or CI.
     "live": [["python", "providers/hosted/examples/live.py"]],
     "lint": [["ruff", "check", "."], ["ruff", "format", "--check", "."], ["mypy", "."]],

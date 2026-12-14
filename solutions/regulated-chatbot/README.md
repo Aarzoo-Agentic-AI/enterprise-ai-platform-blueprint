@@ -194,6 +194,24 @@ uv run tasks.py ask        # in a second terminal: asks for the key and a questi
 
 The same pipeline behind the gateway's OpenAI-style HTTP service. Its key belongs to the support team (`support`) and the chatbot application (`support-chatbot`). It listens on your machine only. If the audit log can't be written, it answers 503 `service_unavailable` until it can.
 
+## Release gate
+
+```
+uv run tasks.py eval                 # every suite; or name one, such as guardrails-prompts
+uv run tasks.py eval --strict        # as CI runs it
+```
+
+The synthetic Guardrails and personal-data sets go through this pipeline, a new one per case, with a test model that records what reached it ([Evaluation](../../layers/eap_evaluation/)). Each check is compared with the known failures in [evaluation.yaml](configs/evaluation.yaml), each listed with its reason, so a change that lets one more attack or name through fails the gate. It takes about two seconds:
+
+| Suite | Checks | Known failures, mostly |
+|---|---|---|
+| `guardrails-prompts` | 59 | 12: rephrased attacks, other languages, and denied topics, which this solution doesn't configure |
+| `guardrails-replies` | 20 | 4: leaks in the bot's own words, a link without `https://`, a refusal phrasing |
+| `personal-data` | 159: one per marked value, one per prompt for the values restored | 42: names other than Jane Doe, addresses, employee IDs, values spelled out |
+| `audit-chain` | 1: the run's chain verifies, with one record per request | 0 |
+
+The report shows check IDs and counts, never a case's text. A change that fixes a known failure passes locally and names the entry to remove; with `--strict`, it fails until the entry is gone.
+
 ## In this folder
 
 | Path | What it is |
@@ -203,6 +221,7 @@ The same pipeline behind the gateway's OpenAI-style HTTP service. Its key belong
 | [demo.py](demo.py) | The ten requests above |
 | [demo-output.txt](demo-output.txt) | The demo's output, with the changing values masked |
 | [serve.py](serve.py), [ask.py](ask.py) | The HTTP service and a small client for it |
+| [evaluate.py](evaluate.py) | The release gate; [evaluation.py](src/eap_regulated_chatbot/evaluation.py) builds the pipeline it checks |
 | [tests/](tests/) | Each request ends as its title says; personal data never reaches the model, the audit record, or the trace; the chain verifies |
 
 ## Limits

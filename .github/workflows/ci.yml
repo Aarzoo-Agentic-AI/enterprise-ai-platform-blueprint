@@ -47,6 +47,10 @@ jobs:
         run: uv run tasks.py links
       - name: Tests
         run: uv run tasks.py test
+      - name: Evaluation gate
+        # The regulated chatbot's suites against their known failures; --strict also fails on
+        # a known failure that now passes, so the list can't go stale.
+        run: uv run tasks.py eval --strict
       - name: Demo
         run: uv run tasks.py demo
 

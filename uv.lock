@@ -467,14 +467,20 @@ requires-dist = [{ name = "pydantic", specifier = ">=2.7,<3" }]
 
 [[package]]
 name = "eap-evaluation"
-version = "0.0.1"
+version = "0.1.0"
 source = { editable = "layers/eap_evaluation/reference" }
 dependencies = [
     { name = "eap-contracts" },
+    { name = "pydantic" },
+    { name = "pyyaml" },
 ]
 
 [package.metadata]
-requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
+requires-dist = [
+    { name = "eap-contracts", editable = "contracts" },
+    { name = "pydantic", specifier = ">=2.7,<3" },
+    { name = "pyyaml", specifier = ">=6" },
+]
 
 [[package]]
 name = "eap-finops"
@@ -668,6 +674,7 @@ version = "0.1.0"
 source = { editable = "solutions/regulated-chatbot" }
 dependencies = [
     { name = "eap-contracts" },
+    { name = "eap-evaluation" },
     { name = "eap-finops" },
     { name = "eap-gateway", extra = ["service"] },
     { name = "eap-guardrails" },
@@ -681,6 +688,7 @@ dependencies = [
 [package.metadata]
 requires-dist = [
     { name = "eap-contracts", editable = "contracts" },
+    { name = "eap-evaluation", editable = "layers/eap_evaluation/reference" },
     { name = "eap-finops", editable = "layers/eap_finops/reference" },
     { name = "eap-gateway", extras = ["service"], editable = "layers/eap_gateway/reference" },
     { name = "eap-guardrails", editable = "layers/eap_guardrails/reference" },

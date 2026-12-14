@@ -132,7 +132,7 @@ Existing tools appear as **plug-in options** behind the shared interfaces.
 | 03 | [Sanitization & Tokenization](layers/eap_sanitization/) | Personal data detection; masking, redaction, reversible tokenization | 🟢 Reference |
 | 04 | [Guardrails](layers/eap_guardrails/) | Prompt injection, jailbreaks, topic control, output safety | 🟢 Reference |
 | 05 | [Policy Engine](layers/eap_policy/) | Rules per tenant, role, and data class | ⚪ Planned |
-| 06 | [Evaluation](layers/eap_evaluation/) | Offline and online evals, regression checks | ⚪ Planned |
+| 06 | [Evaluation](layers/eap_evaluation/) | Regression checks before a release; online and model-graded evals designed | 🟢 Reference |
 | 07 | [Observability & Audit](layers/eap_observability/) | Tracing, metrics, tamper-evident audit log | 🟢 Reference |
 | 08 | [FinOps](layers/eap_finops/) | Metering, pricing, budgets, cost allocation | 🟢 Reference |
 | 09 | [Semantic Cache](layers/eap_cache/) | Reuses answers to similar prompts, per tenant | ⚪ Planned |

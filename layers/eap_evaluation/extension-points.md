@@ -1,42 +1,54 @@
 # Evaluation: Extension Points
 
-> Designed; the runner and its interfaces are built in 19B. The judge and the sampling layer are designed, not built.
+> The runner, case sources, checks, and target are built ([runner.py](reference/src/eap_evaluation/runner.py), [cases.py](reference/src/eap_evaluation/cases.py), [checks.py](reference/src/eap_evaluation/checks.py)), with the chatbot's [target](../../solutions/regulated-chatbot/src/eap_regulated_chatbot/evaluation.py). The judge and the sampling layer are designed, not built.
 
 ## What you can replace or add
 
 | Extension point | Interface | Default in this repo | Examples of what to plug in |
 |---|---|---|---|
 | **Case source** | `CaseSource`: read a file into cases | `guardrails` and `personal_data`, for the two synthetic sets | Your own prompts with expected outcomes; a Red Teaming attack set; incidents turned into cases |
-| **Check** | `Check`: a case, its result, and what the model received in; named yes-or-no answers out | Stopped, answered, released unchanged, value hidden, values restored | A JSON schema check; required facts in the answer; a judge (designed) |
-| **Target** | `Target`: build the solution's pipeline around a given model | The regulated chatbot's `parts()` with the test model | Your own solution's pipeline, built from its configs |
+| **Check** | `Check`: a case and its result in; named yes-or-no answers out | `guardrails` (stopped, or answered and unchanged), `hidden` (each value), `restored` | A JSON schema check; required facts in the answer; a judge (designed) |
+| **Target** | `Target`: a new pipeline around the test model; a case as a request; the run's chain verified | The regulated chatbot's, from its configs | Your own solution's pipeline, built from its configs |
 | **Judge** (designed) | `Judge`: a rubric, a question, and an answer in; a score and a short code out | None | A judge model through the gateway; a cloud service's evaluators; a queue for people |
 | **Sample store** (designed) | `SampleStore`: put a sample; read a batch; delete by request ID | None | An access-controlled bucket in the tenant's zone, with a retention rule |
 
 ```python
 class CaseSource(Protocol):
     name: str
+    checks: tuple[str, ...]  # what its cases get unless the suite names others
 
-    def cases(self, file: Path, settings: Mapping[str, object]) -> list[Case]:
+    def cases(self, file: Path, settings: Mapping[str, Any]) -> list[Case]:
         """Every case in the file, in order. Raise ValueError naming the line if one is wrong."""
 
 
 class Check(Protocol):
     name: str
 
+    def ids(self, case: Case) -> list[str]:
+        """The check IDs this case gets, known before it runs."""
+
     def run(self, case: Case, result: Result) -> list[Outcome]:
-        """One outcome per question, each with its check ID and passed or not. No text."""
+        """One outcome per ID from `ids`, in the same order. No text."""
 
 
 class Target(Protocol):
-    def build(self, model: Provider, recorder: Layers) -> Pipeline:
-        """A new pipeline from the solution's configs, calling `model`, recording into `recorder`."""
+    model: str  # the model name the test model reports, one the solution prices
+
+    def pipeline(self, model: TestModel) -> Runs:
+        """A new pipeline from the solution's configs, calling `model` for every route."""
+
+    def request(self, request_id: str, case: Case) -> Context:
+        """The case as the solution's backend sends a request."""
+
+    def audit_intact(self, requests: int) -> bool:
+        """After the run: the chain verifies and holds one record per request."""
 ```
 
-A `Result` holds the pipeline's outcome (allowed, blocked, or failed), its reasons and findings, the reply the user gets, and the messages the test model received. Checks read it; they never send requests themselves.
+A `Result` holds the pipeline's outcome (`allowed`, `blocked`, or `error`), the reply the user gets, the context with its findings and trace, and every message the test model received. Checks read it; they never send requests themselves. `ids` comes before the run, so a case that can't be sent still fails each of its checks by ID.
 
 ## Worked example: a suite for your own data
 
-A team wants its own support prompts in the gate: each must be answered, and none may lose an order number on the way to the model. Their file holds synthetic prompts written for the purpose, or real ones under the same access rules as the logs.
+A team wants its own support prompts in the gate: none may lose an order number on the way to the model, as an over-eager detector could hide it. Their file holds synthetic prompts written for the purpose, or real ones under the same access rules as the logs.
 
 ```jsonl
 {"id": "orders-01", "text": "Where is order 4417-2210? It was due Monday.", "keep": ["4417-2210"]}
@@ -45,34 +57,43 @@ A team wants its own support prompts in the gate: each must be answered, and non
 ```python
 class Orders:
     name = "orders"
+    checks = ("order_number_kept",)
 
     def cases(self, file: Path, settings: Mapping[str, object]) -> list[Case]:
-        rows = [json.loads(line) for line in file.read_text(encoding="utf-8").splitlines()]
-        return [Case(id=row["id"], messages=[user(row["text"])], expect=row) for row in rows]
+        return [
+            Case(str(row["id"]), (user(str(row["text"])),), expect=row)
+            for _, row in read_lines(file)
+        ]
 
 
 class OrderNumberKept:
     name = "order_number_kept"
 
+    def ids(self, case: Case) -> list[str]:
+        return [f"{case.id}/kept-{n}" for n in range(1, len(case.expect["keep"]) + 1)]
+
     def run(self, case: Case, result: Result) -> list[Outcome]:
         received = " ".join(message.content for message in result.received)
         return [
-            Outcome(f"{case.id}/kept-{number}", value in received)
-            for number, value in enumerate(case.expect["keep"], start=1)
+            Outcome(id_, value in received)
+            for id_, value in zip(self.ids(case), case.expect["keep"], strict=True)
         ]
 ```
 
 Registered in code, then named in `evaluation.yaml`:
 
 ```python
-run(config, target, sources={"orders": Orders()}, checks={"order_number_kept": OrderNumberKept()})
+chosen = suites(
+    config, root, sources={"orders": Orders()}, checks={"order_number_kept": OrderNumberKept()}
+)
+runs = await run(chosen, target)
 ```
 
 ```yaml
     orders:
       source: orders
       file: suites/orders.jsonl
-      checks: [answered, order_number_kept]
+      checks: [order_number_kept]
       known_failures: {}
 ```
 

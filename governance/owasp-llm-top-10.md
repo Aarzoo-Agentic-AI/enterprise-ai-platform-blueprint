@@ -21,13 +21,13 @@ This mapping uses the **[2025 edition](https://genai.owasp.org/llm-top-10/)**, t
 |---|---|---|---|---|
 | [LLM01](#llm012025-prompt-injection) | Prompt Injection | LLM01 | [Guardrails](../layers/eap_guardrails/) (Reference), [Sanitization & Tokenization](../layers/eap_sanitization/) (Reference), [Agent / Tool Gateway](../layers/eap_tool_gateway/) (Planned), [Red Teaming](../layers/eap_redteam/) (Planned) | Working controls |
 | [LLM02](#llm022025-sensitive-information-disclosure) | Sensitive Information Disclosure | LLM02 | [Sanitization & Tokenization](../layers/eap_sanitization/) (Reference), [AI Gateway](../layers/eap_gateway/) (Reference), [Guardrails](../layers/eap_guardrails/) (Reference), [Policy Engine](../layers/eap_policy/) (Planned), [Observability & Audit](../layers/eap_observability/) (Reference) | Working controls |
-| [LLM03](#llm032025-supply-chain) | Supply Chain | LLM04 | [AI Gateway](../layers/eap_gateway/) (Reference), [Evaluation](../layers/eap_evaluation/) (Planned) | Some controls |
-| [LLM04](#llm042025-data-and-model-poisoning) | Data and Model Poisoning | LLM05 | [Evaluation](../layers/eap_evaluation/) (Planned), [Red Teaming](../layers/eap_redteam/) (Planned), [Semantic Cache](../layers/eap_cache/) (Planned) | Mostly outside the runtime |
+| [LLM03](#llm032025-supply-chain) | Supply Chain | LLM04 | [AI Gateway](../layers/eap_gateway/) (Reference), [Evaluation](../layers/eap_evaluation/) (Reference) | Some controls |
+| [LLM04](#llm042025-data-and-model-poisoning) | Data and Model Poisoning | LLM05 | [Evaluation](../layers/eap_evaluation/) (Reference), [Red Teaming](../layers/eap_redteam/) (Planned), [Semantic Cache](../layers/eap_cache/) (Planned) | Mostly outside the runtime |
 | [LLM05](#llm052025-improper-output-handling) | Improper Output Handling | LLM10 | [Guardrails](../layers/eap_guardrails/) (Reference), [Sanitization & Tokenization](../layers/eap_sanitization/) (Reference), [Validation](../layers/eap_validation/) (Planned) | Some controls |
 | [LLM06](#llm062025-excessive-agency) | Excessive Agency | LLM03 | [Agent / Tool Gateway](../layers/eap_tool_gateway/) (Planned), [Policy Engine](../layers/eap_policy/) (Planned), [Identity & Access](../layers/eap_identity/) (Planned) | Design only |
 | [LLM07](#llm072025-system-prompt-leakage) | System Prompt Leakage | LLM08 | [Guardrails](../layers/eap_guardrails/) (Reference), [Prompt Registry](../layers/eap_prompts/) (Planned) | Some controls |
 | [LLM08](#llm082025-vector-and-embedding-weaknesses) | Vector and Embedding Weaknesses | LLM09 | [Semantic Cache](../layers/eap_cache/) (Planned), [Policy Engine](../layers/eap_policy/) (Planned) | Design only |
-| [LLM09](#llm092025-misinformation) | Misinformation | LLM07 | [Guardrails](../layers/eap_guardrails/) (Reference), [Evaluation](../layers/eap_evaluation/) (Planned) | Some controls |
+| [LLM09](#llm092025-misinformation) | Misinformation | LLM07 | [Guardrails](../layers/eap_guardrails/) (Reference), [Evaluation](../layers/eap_evaluation/) (Reference) | Some controls |
 | [LLM10](#llm102025-unbounded-consumption) | Unbounded Consumption | LLM06 | [AI Gateway](../layers/eap_gateway/) (Reference), [FinOps](../layers/eap_finops/) (Reference), [Validation](../layers/eap_validation/) (Planned) | Working controls |
 
 The biggest gaps in v0.1: nothing yet controls what an agent's tools may do (LLM06), and there is no retrieval layer (LLM08). Both are design only.
@@ -73,7 +73,7 @@ A model, a package, or a provider that the application depends on is compromised
 Training, fine-tuning, or retrieval data is changed to plant a backdoor or a bias.
 
 - **In this repo:** nothing trains or fine-tunes models. The benchmarks are never used to tune the detectors or rules, and their public data is pinned by hash.
-- **Planned:** Evaluation and Red Teaming catch changed behavior before release and in live samples; the Semantic Cache keeps entries per tenant, so one tenant can't plant answers for another.
+- **Planned:** Red Teaming and Evaluation's live samples catch changed behavior; the Evaluation gate already does before a release, for the chatbot's suites; the Semantic Cache keeps entries per tenant, so one tenant can't plant answers for another.
 - **Left to you:** where the model and its data come from; checks on any data you fine-tune with or retrieve from.
 
 ## LLM05:2025 Improper Output Handling

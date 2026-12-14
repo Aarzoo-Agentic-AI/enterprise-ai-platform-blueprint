@@ -20,8 +20,11 @@ uv sync --all-packages --extra otel
 uv run tasks.py test
 uv run tasks.py lint
 uv run tasks.py links
+uv run tasks.py eval
 uv run tasks.py bench
 ```
+
+`eval` is the release gate ([Evaluation](layers/eap_evaluation/)). If a change fixes a known failure, remove its entry from [evaluation.yaml](solutions/regulated-chatbot/configs/evaluation.yaml); if it adds one, list it only with a reason, in the same commit, and say why in [LOG.md](LOG.md).
 
 The `otel` extra (OpenTelemetry's SDK) is needed for the type check of Observability & Audit's adapter; without it, its tests are skipped. Add `--extra presidio` for the Presidio detector, as CI doesn't. For the guardrails classifier, add `--extra classifier` and run `uv run python -m eap_guardrails fetch protectai-deberta-v3-base-injection-v2` once (a 739 MB download, kept in the git-ignored `.eap/models/`); without them, the one test that runs the real model is skipped.
 
