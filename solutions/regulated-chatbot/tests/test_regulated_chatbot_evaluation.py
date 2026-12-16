@@ -46,6 +46,10 @@ def test_the_gate_passes_strictly_on_its_baseline(tmp_path: Path) -> None:
         "personal-data": (159, 42),
         "audit-chain": (1, 0),
     }
+    # The root README quotes the totals.
+    total, known = (sum(column) for column in zip(*counts.values(), strict=True))
+    readme = (ROOT / "README.md").read_text(encoding="utf-8")
+    assert f"{total} checks, {known} of them known failures" in readme
 
 
 class AllowEverything:

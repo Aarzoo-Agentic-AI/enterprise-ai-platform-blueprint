@@ -18,7 +18,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Updated for the six Reference layers on Day 20: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model with every Reference layer's threat notes, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 20B: the README's numbers and the week review. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
+**Next:** Day 21: Agent / Tool Gateway design, with MCP. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
 
 ## Week 1: Foundation and first layer design
 
@@ -504,3 +504,15 @@ The governance documents brought up to date with Days 16 to 19, then the README'
 - OWASP: the classifier and the gate under LLM01; the gate's personal-data checks under LLM02; the classifier's pinned model under LLM03; LLM04, LLM05, and LLM09 say what the gate checks, and LLM09 that it doesn't check whether answers are true. No coverage level changed.
 - NIST: the pinned model under GOVERN 6; the classifier measured beside the rules and the gate's 239 checks under MEASURE 2; the baseline under MEASURE 3; `verify` and the audit gate under MANAGE 4. No coverage level changed: answer quality, dashboards, and incident plans are still missing. "Not mapped in v0.1" became "Not mapped".
 - Sources checked on 2026-12-13: OWASP's 2026 page still doesn't say it is final, and its download is still the 2025 guide. NIST released a draft successor to AI RMF 1.0 on 2026-12-09, which it names the Super Intelligence Risk Management Framework 2.0, open for comments until 2027-02-08 and, NIST says, backward-compatible with 1.0. The mapping stays on 1.0 until the final version.
+
+**20B: Numbers and the review** ([README](README.md#measured-numbers))
+- The root README's numbers: the classifier beside the rules on both Guardrails rows (synthetic 31 of 34 caught, 6 of 25 harmless flagged; SPML 148 of 150, an upper bound, 12 of 150 flagged; p50 63 ms per prompt on a CPU), the audit record as the largest part of the whole request, and a line for the release gate: 239 checks, 58 known failures, each with its reason.
+- Not re-measured: the time per layer was measured on Day 17B with the audit log in the pipeline, so the whole request's p50 1.99 ms still holds.
+- Tests: the README's numbers come from the benchmarks summary, as before; the gate's test now also checks that the README quotes its totals. 1,729 in all.
+
+**Days 16 to 20 review**
+- Planned and delivered in five days, as the v0.2 milestones set out: Observability & Audit designed and built (hash chain, signed checkpoints, `verify`, the gate, spans and metrics with OpenTelemetry as an extra); the Guardrails classifier, which passed the checks on license, training data, and size, so the plug-in was built rather than only a design note, and benchmarked against the rules; Evaluation designed and built as a release gate in CI; governance brought up to date. Six layers are now Reference.
+- Changed from the plan: where the audit log and its checkpoints are kept is passed in code, not named in the config. The gate replays the synthetic sets only: the public sets and the classifier need downloads, and the gate runs offline in CI. The classifier's benchmark test is opt-in, because it takes minutes.
+- Found on the way: the classifier is slower than the design first said (63 ms for a short prompt, seconds for a document, not tens of milliseconds); it flags texts with Sanitization's placeholders, which is what it sees in the pipeline; the gate's test model first reported a model FinOps doesn't price; and `uv sync` without every extra removes the ones installed, which CONTRIBUTING's set-up command does too.
+- What the numbers say: a model-based check catches far more than the rules (31 of 34 against 24) but flags far more harmless text (6 of 25 against 0), so it starts with `flag`. Tamper evidence costs about half a millisecond a request; the whole request stays near 2 ms with a mock model. The gate makes the known misses visible: 58 of 239 checks, each with its reason.
+- Carried forward: the write-ahead record, an asymmetric signer, and write-once checkpoint stores; sampling, the judge model, and golden-answer suites, designed but not built; the classifier measured on a deployment's own sanitized prompts before it blocks; OWASP 2026 and NIST's SI RMF 2.0 once final; Day 21 designs the Agent / Tool Gateway, and Day 22 releases v0.2.0, with the README's status line and the CHANGELOG.

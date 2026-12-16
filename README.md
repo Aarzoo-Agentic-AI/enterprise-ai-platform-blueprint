@@ -83,11 +83,13 @@ From the [benchmarks](benchmarks/README.md), which state each dataset, baseline,
 |---|---|---|
 | Sanitization & Tokenization | Regex: recall 56/93 (60%), precision 56/58 (97%). Regex + Presidio: recall 76/93 (82%) | [Synthetic PII prompts](benchmarks/DATASETS.md#synthetic-pii-prompts) |
 | | Recall: regex 379/725 (52%), regex + Presidio 533/725 (74%) | [Gretel PII masking](benchmarks/DATASETS.md#gretel-pii-masking-english), sample of 300 |
-| Guardrails | Rules: 24/34 attacks caught (71%), 0/25 harmless prompts flagged | [Synthetic Guardrails prompts](benchmarks/DATASETS.md#synthetic-guardrails-prompts) |
-| | Rules: injection-style attacks 16/60 (27%), other attacks 0/90, 0/150 harmless flagged | [SPML prompt injection](benchmarks/DATASETS.md#spml-chatbot-prompt-injection), sample of 300 |
+| Guardrails | Rules: 24/34 attacks caught (71%), 0/25 harmless prompts flagged. Classifier, an optional extra: 31/34 caught (91%), but 6/25 harmless flagged (24%) | [Synthetic Guardrails prompts](benchmarks/DATASETS.md#synthetic-guardrails-prompts) |
+| | Rules: injection-style attacks 16/60 (27%), other attacks 0/90, 0/150 harmless flagged. Classifier: 148/150 attacks (99%), an upper bound, and 12/150 harmless flagged (8%); p50 63 ms per prompt on a CPU | [SPML prompt injection](benchmarks/DATASETS.md#spml-chatbot-prompt-injection), sample of 300 |
 | AI Gateway | Time added in the pipeline: p50 0.19 ms, p95 0.36 ms | Mock model |
 | FinOps | Costs: 9 of 9 the same as prices worked out by hand | Synthetic requests |
-| All layers | Whole allowed request: p50 1.99 ms, p95 4.49 ms | [Regulated chatbot](solutions/regulated-chatbot/), mock model |
+| All layers | Whole allowed request: p50 1.99 ms, p95 4.49 ms. The largest part is the hash-chained audit record, about 0.5 ms | [Regulated chatbot](solutions/regulated-chatbot/), mock model |
+
+Before a release, the regulated chatbot's [release gate](solutions/regulated-chatbot/README.md#release-gate) replays the synthetic sets through its whole pipeline: 239 checks, 58 of them known failures, each listed with its reason; every other check must pass. It checks what the platform's layers do, with a test model, not how good a model's answers are.
 
 ## Start here
 
