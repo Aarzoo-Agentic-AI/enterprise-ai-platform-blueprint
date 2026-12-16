@@ -12,7 +12,7 @@ Threats to the platform itself: the gateway, the token vault, the stores, the lo
 
 - The model providers' own systems and how long they keep data: check each provider's terms before a route uses it. The hosted adapters are listed in [providers/README.md](../providers/README.md#hosted).
 - The application in front of the platform: its sign-in, its user interface, and how it stores conversations.
-- Agent tools: the [Agent / Tool Gateway](../layers/eap_tool_gateway/) is Planned.
+- Agent tools: the [Agent / Tool Gateway](../layers/eap_tool_gateway/) is Planned. Its design's [threat notes](../layers/eap_tool_gateway/design.md#threat-notes) join this model with its code in v0.3.
 - The trace backend that spans are exported to, and the write-once store a deployment uses for checkpoints: the [Observability & Audit design](../layers/eap_observability/design.md) says what each must offer.
 - The host, network, and cluster the platform runs on.
 

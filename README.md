@@ -140,7 +140,7 @@ Existing tools appear as **plug-in options** behind the shared interfaces.
 | 09 | [Semantic Cache](layers/eap_cache/) | Reuses answers to similar prompts, per tenant | ⚪ Planned |
 | 10 | [Prompt Registry](layers/eap_prompts/) | Versioned prompt templates | ⚪ Planned |
 | 11 | [Identity & Access](layers/eap_identity/) | SSO/OIDC, API keys, service accounts | ⚪ Planned |
-| 12 | [Agent / Tool Gateway](layers/eap_tool_gateway/) | Tool allowlists, argument checks, sandboxing | ⚪ Planned |
+| 12 | [Agent / Tool Gateway](layers/eap_tool_gateway/) | Tool allowlists, argument checks, approval by a person, pinned MCP servers, sandboxing: designed | ⚪ Planned |
 | 13 | [Red Teaming](layers/eap_redteam/) | Automated attack suites against the pipeline | ⚪ Planned |
 
 **Maturity levels:** ⚪ Planned (README and interface stub) · 🟢 Reference (design docs, runnable skeleton, at least one measured number) · 🔵 Working (extended implementation with plug-ins). No layer is production-ready: this is a proof of concept.

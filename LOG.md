@@ -13,12 +13,12 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | FinOps | Reference: the budget check and the meter work in the pipeline, the demo, and over HTTP; costs are checked against prices worked out by hand, and the time added is measured |
 | Observability & Audit | Reference: the hash-chained audit log with signed checkpoints, `verify`, and the gate; spans and metrics, with OpenTelemetry as an optional extra; all three in the reference solution, with the time added measured |
 | Evaluation | Reference: the release gate replays the synthetic sets through the regulated chatbot against a committed baseline, in CI with `--strict`. Online sampling and model-graded evals are designed, not built |
-| Seven placeholder layers | Planned: a one-page README and an interface stub each |
+| Seven placeholder layers | Planned: a one-page README and an interface stub each; the Agent / Tool Gateway also has its design, for code in v0.3 |
 | Regulated chatbot (reference solution) | Reference: the demo and the HTTP service run the four core layers and Observability & Audit, with the architecture, sequence diagrams, a checked transcript, and the time per layer measured; the demo ends by verifying its audit chain |
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Updated for the six Reference layers on Day 20: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model with every Reference layer's threat notes, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 21: Agent / Tool Gateway design, with MCP. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
+**Next:** Day 22: release v0.2.0. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
 
 ## Week 1: Foundation and first layer design
 
@@ -516,3 +516,17 @@ The governance documents brought up to date with Days 16 to 19, then the README'
 - Found on the way: the classifier is slower than the design first said (63 ms for a short prompt, seconds for a document, not tens of milliseconds); it flags texts with Sanitization's placeholders, which is what it sees in the pipeline; the gate's test model first reported a model FinOps doesn't price; and `uv sync` without every extra removes the ones installed, which CONTRIBUTING's set-up command does too.
 - What the numbers say: a model-based check catches far more than the rules (31 of 34 against 24) but flags far more harmless text (6 of 25 against 0), so it starts with `flag`. Tamper evidence costs about half a millisecond a request; the whole request stays near 2 ms with a mock model. The gate makes the known misses visible: 58 of 239 checks, each with its reason.
 - Carried forward: the write-ahead record, an asymmetric signer, and write-once checkpoint stores; sampling, the judge model, and golden-answer suites, designed but not built; the classifier measured on a deployment's own sanitized prompts before it blocks; OWASP 2026 and NIST's SI RMF 2.0 once final; Day 21 designs the Agent / Tool Gateway, and Day 22 releases v0.2.0, with the README's status line and the CHANGELOG.
+
+### Day 21: Agent / Tool Gateway design, with MCP
+
+Designs the layer between an agent and its tools, as the plan asked. Documents only; the code is a stub, and comes in v0.3 with an agentic reference solution. See [layers/eap_tool_gateway/](layers/eap_tool_gateway/).
+
+**21A: Design**
+- [README](layers/eap_tool_gateway/README.md), [design](layers/eap_tool_gateway/design.md), [extension points](layers/eap_tool_gateway/extension-points.md), and [checklist](layers/eap_tool_gateway/checklist.md).
+- Outside the pipeline, in the agent's loop: the runtime sends every tool call through the gateway, which fails closed; results go back into the next request as `tool` messages, where Sanitization and Guardrails check them as their own source. Planned contract changes: `ToolCall` and its result, tool calls on completions, `tool_call_id`, and shared refusal reasons.
+- Allowlists per tenant and role, empty by default; tool names are `server.tool`. Arguments checked against the tool's JSON Schema with no extra properties, then per-argument rules (hosts, paths, ranges, patterns). The risk class (`read`, `write`, `send`, `spend`, `irreversible`) is set by the operator, never taken from MCP's hints, which the specification calls untrusted.
+- Choices made: placeholders in arguments by default, with listed arguments restored from the user's own scope, as a whole value or, for `send` tools only, inside text (1A); approval by risk class, `send` and `irreversible` by default, bound to the exact call, and no answer is no (2A); the threat notes stay in the design until the code, and the threat model's out-of-scope line links them (3A).
+- MCP: listed servers only; local servers pinned by package version and hash and run in a sandbox with no network by default; every server's tool list pinned by hash and checked at each connection, so a changed server is refused with `server_changed`; no tokens passed through, one credential per server; sampling and elicitation off by default.
+- Sandbox options from in the process to a microVM, with egress closed unless listed; limits on calls per request and per run; one audit record per call, without arguments, results, or a hash of them.
+- Threat notes (15) and a tooling landscape checked on 2026-12-15, against the MCP specification 2026-07-28 and its security best practices.
+- Also: the layer tables (designed, still Planned), the OWASP LLM06 section, and the threat model's out-of-scope line.

@@ -95,7 +95,7 @@ The application passes the model's reply to a browser, a shell, a database, or a
 An agent has more tools, permissions, or freedom than its task needs, so a mistake or an injection does real harm.
 
 - **In this repo:** no working control. The reference solution gives the model no tools.
-- **Planned:** the Agent / Tool Gateway decides which tools an agent may call, with which arguments, and where they run; the Policy Engine decides per tenant and role; Identity & Access gives every layer the real principal.
+- **Planned:** the Agent / Tool Gateway decides which tools an agent may call, with which arguments, and where they run; calls that send data out or can't be undone wait for a person, and MCP servers are pinned to the tool list that was reviewed. Its [design](../layers/eap_tool_gateway/design.md) is done; the code comes in v0.3. The Policy Engine decides per tenant and role; Identity & Access gives every layer the real principal.
 - **Left to you:** least privilege for each tool; a person approves actions that can't be undone.
 
 ## LLM07:2025 System Prompt Leakage
