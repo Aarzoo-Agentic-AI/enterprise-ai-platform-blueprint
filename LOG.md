@@ -18,7 +18,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Updated for the six Reference layers on Day 20: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model with every Reference layer's threat notes, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 22: release v0.2.0. v0.2 follows the [v0.2 milestones](PLAN.md#v02-milestones).
+**Next:** the owner runs CI, tags v0.2.0, and publishes the release; then v0.3 planning, from the [roadmap](PLAN.md#8-post-v01-roadmap).
 
 ## Week 1: Foundation and first layer design
 
@@ -530,3 +530,19 @@ Designs the layer between an agent and its tools, as the plan asked. Documents o
 - Sandbox options from in the process to a microVM, with egress closed unless listed; limits on calls per request and per run; one audit record per call, without arguments, results, or a hash of them.
 - Threat notes (15) and a tooling landscape checked on 2026-12-15, against the MCP specification 2026-07-28 and its security best practices.
 - Also: the layer tables (designed, still Planned), the OWASP LLM06 section, and the threat model's out-of-scope line.
+
+### Day 22: Release v0.2.0
+
+**22A: Release check** ([CHANGELOG](CHANGELOG.md))
+- Clean clone from GitHub on Windows, with this part's changes applied, no `.env`, no API key, and an empty uv cache: `uv run tasks.py demo` took 51 s, installing included, and ended with the audit chain intact (10 records, 1 checkpoint). Then, as in CI: the lockfile check, lint, types, and links passed; 1,721 tests passed and 9 were skipped (they need the Presidio extra or the classifier's model); `eval --strict` passed.
+- History scan of the commits since v0.1.0: no `.env` file, no key-like strings, no local paths, no model files or dataset rows, and no email addresses other than synthetic ones. The commit author email is still the personal one; the choice of GitHub's noreply address stays with the owner.
+- Versions (1A): the root project and the packages changed since v0.1.0 move to 0.2.0: contracts, the AI Gateway, Guardrails, Observability & Audit (from 0.0.1, left over from its stub), Evaluation, and the regulated chatbot. The pipeline, the providers, Sanitization, and FinOps stay at 0.1.0; the seven Planned stubs at 0.0.1.
+- `CHANGELOG.md` lists what v0.2.0 includes and its known limits. The README's status line says v0.2.
+- Lines that still called v0.1 current: the architecture overview's state table and pipeline heading; three layer READMEs' "Next, for v0.1" items, all done in week 3, removed or pointed at where they ended up; the gateway's live check is still to be run, and says so; the guardrail cloud stubs, described as they work.
+- Left to the owner: run CI by hand on GitHub, tag v0.2.0, and publish the release.
+
+**v0.2 review**
+- Planned and delivered in seven milestones, as the [v0.2 milestones](PLAN.md#v02-milestones) set out: Observability & Audit and Evaluation went from stubs to Reference, Guardrails gained a classifier measured against its rules, the Agent / Tool Gateway was designed with MCP, and governance covers all six Reference layers.
+- Changed from the plan: where the audit log is kept is passed in code, not in the config; the release gate replays the synthetic sets only, because the public sets and the classifier need downloads; the classifier's benchmark test is opt-in, because it takes minutes.
+- What the numbers say: the classifier catches far more than the rules but flags harmless text, so it starts with `flag`; tamper evidence costs about half a millisecond a request; the release gate makes 58 known misses visible, each with its reason.
+- Carried into v0.3: the Agent / Tool Gateway code with an agentic reference solution; checkpoints in write-once storage with an asymmetric signer, and the write-ahead record; sampling, a judge model, and golden-answer suites; the cloud adapters; the live check against the hosted providers; shared stores for state; OWASP 2026 and NIST's SI RMF 2.0 once final.

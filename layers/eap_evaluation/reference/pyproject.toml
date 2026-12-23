@@ -1,6 +1,6 @@
 [project]
 name = "eap-evaluation"
-version = "0.1.0"
+version = "0.2.0"
 description = "Evaluation: an offline regression gate for the Enterprise AI Platform Blueprint"
 requires-python = ">=3.12"
 # A layer depends on the shared contracts and on no other layer.

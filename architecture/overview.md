@@ -28,7 +28,7 @@ flowchart LR
     Fin -->|"spans, metrics"| Traces
 ```
 
-| Shared state | Used by | v0.1 | Production options |
+| Shared state | Used by | v0.2 | Production options |
 |---|---|---|---|
 | Tenant config and policies | Pipeline runner, every layer | YAML files | Config service, policy engine |
 | Token vault | Sanitization (tokenize, detokenize) | In memory, per tenant and request (or session) | Redis with KMS envelope encryption, HashiCorp Vault |
@@ -93,7 +93,7 @@ The name is used in two ways, and it helps to keep them apart:
 - **The AI Gateway layer** is the `call` stage: one API in front of many providers, with routing, fallback, and streaming. Its `gateway.admit` part runs first in `pre` and checks access and rate limits. See its [design](../layers/eap_gateway/design.md).
 - **A gateway deployment** is running the whole pipeline as a central service that applications call. That's one of several options; see [deployment-patterns.md](deployment-patterns.md).
 
-## v0.1 and the target
+## v0.2 and the target
 
 "Pipeline" here means the request pipeline, not CI/CD. The code is in [pipeline/](../pipeline/).
 
@@ -117,7 +117,7 @@ pipeline:
 
 - Model training, fine-tuning, and hosting.
 - Application logic, such as conversation design or user interfaces.
-- Production infrastructure (databases, Kubernetes, high availability). Each layer's `checklist.md` lists what to add; v0.1 uses in-memory state.
+- Production infrastructure (databases, Kubernetes, high availability). Each layer's `checklist.md` lists what to add; v0.2 keeps state in memory or in local files.
 
 ## Read next
 

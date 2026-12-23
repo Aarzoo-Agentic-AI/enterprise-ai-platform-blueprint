@@ -114,5 +114,4 @@ The SQLite store is in [reference/examples/](reference/examples/sqlite_spend.py)
 ## Status and roadmap
 
 - **Now:** both layers work in the pipeline, the demo, and the HTTP service: prices from the config, exact costs on every path, budgets per tenant and month, and an in-memory or SQLite spend store. Costs are checked against prices worked out by hand, and the time added is measured.
-- **Next, for v0.1:** the threat notes go into the threat model on Day 14.
 - **Later (v0.3):** reservations, cost-aware routing, forecasting, and counting failed attempts and cloud check calls.

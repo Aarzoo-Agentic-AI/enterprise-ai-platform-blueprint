@@ -4,7 +4,7 @@
 
 Independent layers (AI gateway, sanitization and tokenization, guardrails, FinOps, and more), each with a solution design, decision guides, interfaces, and a minimal runnable skeleton that shows how the layer works.
 
-> **Status: v0.1, proof of concept.** This repository presents an approach to an enterprise AI platform. It isn't a product: there's no support, no promise of fixes, and it isn't meant for production use. What's in this release: [CHANGELOG](CHANGELOG.md).
+> **Status: v0.2, proof of concept.** This repository presents an approach to an enterprise AI platform. It isn't a product: there's no support, no promise of fixes, and it isn't meant for production use. What's in this release: [CHANGELOG](CHANGELOG.md).
 
 ## How it fits together
 

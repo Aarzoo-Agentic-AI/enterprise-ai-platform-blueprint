@@ -139,5 +139,5 @@ To add your own check, see [extension-points.md](extension-points.md).
 ## Status and roadmap
 
 - **Now:** both layers work in the pipeline and the demo: rules for input and output, denied topics, JSON schemas, check-then-release for streams, and the config file. Measured on synthetic and public data. Since v0.2, a local classifier works as an optional extra, measured against the rules on the same data; it is off in the demo. AWS, Azure, and Google Cloud are stubs.
-- **Next, for v0.1:** the known misses go into the threat model on Day 14. They aren't fixed on the benchmark data; a fix needs new data to be measured on.
+- **Known misses** are in the [threat model](../../governance/threat-model.md). They aren't fixed on the benchmark data; a fix needs new data to be measured on.
 - **Later:** working AWS, Azure, and Google Cloud adapters in v0.3, each measured against the rules.

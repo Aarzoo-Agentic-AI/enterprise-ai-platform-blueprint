@@ -1,6 +1,6 @@
 [project]
 name = "eap-regulated-chatbot"
-version = "0.1.0"
+version = "0.2.0"
 description = "Reference solution: a bank's support chatbot behind the four core layers, with an audit log"
 requires-python = ">=3.12"
 # A solution combines layers, so unlike a layer it depends on them.

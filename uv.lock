@@ -456,7 +456,7 @@ requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
 
 [[package]]
 name = "eap-contracts"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "contracts" }
 dependencies = [
     { name = "pydantic" },
@@ -467,7 +467,7 @@ requires-dist = [{ name = "pydantic", specifier = ">=2.7,<3" }]
 
 [[package]]
 name = "eap-evaluation"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "layers/eap_evaluation/reference" }
 dependencies = [
     { name = "eap-contracts" },
@@ -501,7 +501,7 @@ requires-dist = [
 
 [[package]]
 name = "eap-gateway"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "layers/eap_gateway/reference" }
 dependencies = [
     { name = "eap-contracts" },
@@ -527,7 +527,7 @@ provides-extras = ["service"]
 
 [[package]]
 name = "eap-guardrails"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "layers/eap_guardrails/reference" }
 dependencies = [
     { name = "eap-contracts" },
@@ -566,7 +566,7 @@ requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
 
 [[package]]
 name = "eap-observability"
-version = "0.0.1"
+version = "0.2.0"
 source = { editable = "layers/eap_observability/reference" }
 dependencies = [
     { name = "eap-contracts" },
@@ -670,7 +670,7 @@ requires-dist = [{ name = "eap-contracts", editable = "contracts" }]
 
 [[package]]
 name = "eap-regulated-chatbot"
-version = "0.1.0"
+version = "0.2.0"
 source = { editable = "solutions/regulated-chatbot" }
 dependencies = [
     { name = "eap-contracts" },
@@ -757,7 +757,7 @@ wheels = [
 
 [[package]]
 name = "enterprise-ai-platform-blueprint"
-version = "0.1.0"
+version = "0.2.0"
 source = { virtual = "." }
 
 [package.dev-dependencies]

@@ -36,7 +36,7 @@ from eap_contracts.stages import (
     Stage,
 )
 
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 
 __all__ = [
     "AUDIT_UNAVAILABLE",
