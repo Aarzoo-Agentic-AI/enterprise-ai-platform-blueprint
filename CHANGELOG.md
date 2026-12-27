@@ -2,7 +2,7 @@
 
 Notable changes per release. Versions follow [semantic versioning](https://semver.org/); before 1.0, a minor release may change the shared contracts.
 
-## v0.2.0 (2026-12-16)
+## v0.2.0 (2026-12-22)
 
 Adds a tamper-evident audit log with traces, a model-based injection check beside the rules, a release gate in CI, and the design of the layer between agents and their tools. Still a proof of concept, on the same terms as v0.1.0: not a product, no support or promise of fixes, not meant for production use, and no license granted; see [License](README.md#license).
 

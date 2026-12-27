@@ -18,7 +18,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Updated for the six Reference layers on Day 20: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model with every Reference layer's threat notes, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** the owner runs CI, tags v0.2.0, and publishes the release; then v0.3 planning, from the [roadmap](PLAN.md#8-post-v01-roadmap).
+**Next:** Day 23B: the contract changes for tool calls. v0.3 follows the [v0.3 milestones](PLAN.md#v03-milestones).
 
 ## Week 1: Foundation and first layer design
 
@@ -539,10 +539,21 @@ Designs the layer between an agent and its tools, as the plan asked. Documents o
 - Versions (1A): the root project and the packages changed since v0.1.0 move to 0.2.0: contracts, the AI Gateway, Guardrails, Observability & Audit (from 0.0.1, left over from its stub), Evaluation, and the regulated chatbot. The pipeline, the providers, Sanitization, and FinOps stay at 0.1.0; the seven Planned stubs at 0.0.1.
 - `CHANGELOG.md` lists what v0.2.0 includes and its known limits. The README's status line says v0.2.
 - Lines that still called v0.1 current: the architecture overview's state table and pipeline heading; three layer READMEs' "Next, for v0.1" items, all done in week 3, removed or pointed at where they ended up; the gateway's live check is still to be run, and says so; the guardrail cloud stubs, described as they work.
-- Left to the owner: run CI by hand on GitHub, tag v0.2.0, and publish the release.
+- CI, run by hand on GitHub, passed on Windows and Linux, with the secret scan over the full history. The owner tagged v0.2.0 and published the release on 2026-12-22.
 
 **v0.2 review**
 - Planned and delivered in seven milestones, as the [v0.2 milestones](PLAN.md#v02-milestones) set out: Observability & Audit and Evaluation went from stubs to Reference, Guardrails gained a classifier measured against its rules, the Agent / Tool Gateway was designed with MCP, and governance covers all six Reference layers.
 - Changed from the plan: where the audit log is kept is passed in code, not in the config; the release gate replays the synthetic sets only, because the public sets and the classifier need downloads; the classifier's benchmark test is opt-in, because it takes minutes.
 - What the numbers say: the classifier catches far more than the rules but flags harmless text, so it starts with `flag`; tamper evidence costs about half a millisecond a request; the release gate makes 58 known misses visible, each with its reason.
 - Carried into v0.3: the Agent / Tool Gateway code with an agentic reference solution; checkpoints in write-once storage with an asymmetric signer, and the write-ahead record; sampling, a judge model, and golden-answer suites; the cloud adapters; the live check against the hosted providers; shared stores for state; OWASP 2026 and NIST's SI RMF 2.0 once final.
+
+## Weeks 6–7: v0.3
+
+### Day 23: Roadmap and contracts
+
+**23A: The v0.3 roadmap** ([PLAN](PLAN.md#v03-milestones))
+- v0.3 gets two weeks, like v0.2, in nine milestones (Days 23 to 31): the tool-call contracts; the Agent / Tool Gateway code in two parts; an IT helpdesk agent as the second reference solution; Validation; the Policy Engine; FinOps forecasting and reservations; the review and governance update; the release.
+- Choices made: the cloud adapters stay stubs and move to v0.4 or later, when the owner chooses to run them (1A); the agent solution is an IT helpdesk agent (2A); MCP is tested in code with a small server in the repo and the official MCP Python SDK as an optional extra (3A).
+- Moved to v0.4: cost-aware routing, the write-ahead audit record and write-once checkpoint stores, and FinOps' counting of failed attempts, cloud check calls, and cached tokens. The layer docs that named v0.3 for them now say v0.4.
+- v0.2 loose ends: the CHANGELOG's v0.2.0 date is the day it was tagged, 2026-12-22, and Day 22 records the CI run and the release.
+- Found while planning the contracts: the Tool Gateway's design doesn't say how tool definitions reach the model, as a provider receives messages only. That is decided in 23B, with the other contract changes.

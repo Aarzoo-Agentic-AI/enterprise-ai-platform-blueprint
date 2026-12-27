@@ -106,4 +106,4 @@ uv sync --all-packages --extra presidio
 ## Status and roadmap
 
 - **Now:** both layers work in the pipeline, with the regex detector, tokens, mask and redact, an in-memory vault, and restoring in whole and streamed replies. The Presidio detector works as an optional extra. AWS and Azure are stubs.
-- **Later (v0.3):** working AWS and Azure adapters.
+- **Later:** working AWS and Azure adapters: v0.4 or later, when the owner chooses to run them.

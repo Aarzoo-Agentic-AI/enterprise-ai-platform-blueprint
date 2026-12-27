@@ -489,12 +489,14 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 
 **Changed after v0.1 (decided 2026-12-11):** v0.2 is narrowed to what closes gaps the threat model and the OWASP mapping point to, and the Agent / Tool Gateway's design, with MCP, moves up from v0.4. The cloud adapters move to v0.3: making them work means real calls to AWS, Azure, and Google Cloud, with accounts, credentials, and paid usage, which the owner decides on. "Community contributions" is dropped, because pull requests aren't accepted.
 
+**Changed after v0.2 (decided 2026-12-26):** v0.3 held more than a week's work, so it gets two weeks, like v0.2, and is narrowed to the agent work, Validation, the Policy Engine, and FinOps' forecasting and reservations. Cost-aware routing moves to v0.4, as it needs the Policy Engine and real prices to mean much; so do the write-ahead audit record and write-once checkpoint stores. The cloud adapters stay stubs and move to v0.4 or later, when the owner chooses to run them.
+
 | Week | Release | Focus |
 |---|---|---|
 | 4–5 | v0.2 | Observability & Audit in depth, with a tamper-evident audit log replacing the minimal audit step; guardrails classifier plug-in (a small open prompt-injection classifier), benchmarked against the rules; Evaluation as offline regression checks; Agent / Tool Gateway design, with MCP |
-| 6 | v0.3 | Agent / Tool Gateway code + 2nd reference solution (agentic workflow); Policy Engine + Validation in depth; FinOps forecasting and cost-aware routing; cloud detector and guardrail adapters (AWS, Azure, Google Cloud) if the owner chooses to run them |
-| 7 | v0.4 | Switch the reference solution to the target pipeline config; online evals |
-| 8+ | v0.5+ | Remaining layers, 3rd reference solution (internal RAG assistant), blog series |
+| 6–7 | v0.3 | Agent / Tool Gateway code, with a small MCP test server, + 2nd reference solution (an IT helpdesk agent); Validation and the Policy Engine, designed and built; FinOps forecasting and reservations |
+| 8 | v0.4 | Switch the reference solution to the target pipeline config; online evals; cost-aware routing; the write-ahead audit record and write-once checkpoint stores; cloud detector and guardrail adapters (AWS, Azure, Google Cloud) if the owner chooses to run them |
+| 9+ | v0.5+ | Remaining layers, 3rd reference solution (internal RAG assistant), blog series |
 
 ### v0.2 milestones
 
@@ -507,6 +509,22 @@ Never cut: shared interfaces (with the runtime rules), the running pipeline, the
 | 20 | Week review and governance update | OWASP coverage, threat model, and NIST evidence updated; README numbers; LOG |
 | 21 | Agent / Tool Gateway design, with MCP | Tool allowlists per role and tenant, argument checks against each tool's schema, approval by a person, MCP servers allowlisted and pinned, tool results checked by guardrails, sandbox options, threat notes, tooling landscape |
 | 22 | Release v0.2.0 | Clean clone, CI by hand, CHANGELOG, tag commands and release notes for the owner |
+
+### v0.3 milestones
+
+Choices made (2026-12-26): the cloud adapters move to v0.4 or later (1A); the agent solution is an IT helpdesk agent, with synthetic tickets, accounts, and mail (2A); MCP is tested in code with a small MCP server in the repo and the official MCP Python SDK as an optional extra, its version and license checked first (3A).
+
+| Day | Milestone | What you deliver |
+|---|---|---|
+| 23 | Roadmap and contracts | The v0.3 milestones; the tool-call contract changes, with an ADR: tool calls and their results, tool calls on replies and streams, `tool_call_id`, `tool` as a Guardrails source, shared refusal reasons, and how tool definitions reach the model |
+| 24 | Tool Gateway code, part 1 | Registry, allowlists per tenant and role, argument checks against each tool's schema, risk classes, limits, an audit record per call, refusals by code; tests that it fails closed |
+| 25 | Tool Gateway code, part 2 | Approval bound to the exact call, no answer meaning no; placeholders in arguments, restored only where listed; pinned MCP servers refused with `server_changed` when they change; the sandbox options that can be tested offline |
+| 26 | Agent reference solution | An IT helpdesk agent, offline, with a scripted mock model that calls tools: demo, checked transcript, and a release-gate suite with attacks hidden in tool results |
+| 27 | Validation: design and code | Schemas, lengths, and token limits for requests and replies, first in `pre` |
+| 28 | Policy Engine: design and code | Rules per tenant, role, and data class, kept outside the code; the engine chosen from a checked tooling landscape |
+| 29 | FinOps forecasting and reservations | The month-end forecast with an alert; reservations, so requests at the same time can't overshoot a budget |
+| 30 | Review and governance update | Threat model (the Tool Gateway's notes join it), OWASP, NIST, README numbers, LOG |
+| 31 | Release v0.3.0 | Clean clone, CI by hand, CHANGELOG, tag commands and release notes for the owner |
 
 ---
 

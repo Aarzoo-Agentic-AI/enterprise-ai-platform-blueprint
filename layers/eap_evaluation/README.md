@@ -88,4 +88,4 @@ The reasons and trade-offs are in [design.md](design.md).
 ## Status and roadmap
 
 - **Now:** the release gate: three suites for the regulated chatbot and the audit chain, against a committed baseline, in CI with `--strict`.
-- **Later:** online sampling and a judge model, with the second reference solution in v0.3 and online evals in v0.4.
+- **Later:** suites for the second reference solution, the IT helpdesk agent, in v0.3; online sampling, a judge model, and online evals in v0.4.

@@ -1,4 +1,4 @@
-"""Stubs for three cloud services. Working versions are planned for v0.3.
+"""Stubs for three cloud services. Working versions are planned for v0.4 or later.
 
 Each stub checks its settings when the layer is created, so a config file that names one is
 tested at startup. Calling it raises `NotBuilt`, and the layer fails closed: a configured
