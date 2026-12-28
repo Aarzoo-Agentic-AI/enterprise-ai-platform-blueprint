@@ -35,11 +35,11 @@ DIRECTORY = Path(".eap/models")
 Direction = Literal["input", "output"]
 
 SOURCES: dict[Direction, frozenset[Source]] = {
-    "input": frozenset({"user", "document", "history"}),
-    "output": frozenset({"reply"}),
+    "input": frozenset({"user", "document", "history", "tool"}),
+    "output": frozenset({"reply", "tool_call"}),
 }
 DEFAULT_SOURCES: dict[Direction, tuple[Source, ...]] = {
-    "input": ("user", "document"),
+    "input": ("user", "document", "tool"),
     "output": ("reply",),
 }
 
@@ -118,9 +118,9 @@ class Classifier:
 
     `model` names a model in `PINNED`, fetched into `directory`. Code can pass a `Model`
     instead, such as its own model or a fake in tests; a config file can only name one.
-    `sources` are the texts it checks; by default the user's message and documents for input,
-    and the reply for output. `overlap` is the number of tokens windows share, so an attack
-    split by a window's edge is still seen whole in one of them.
+    `sources` are the texts it checks; by default the user's message, documents, and tool
+    results for input, and the reply for output. `overlap` is the number of tokens windows
+    share, so an attack split by a window's edge is still seen whole in one of them.
     """
 
     def __init__(

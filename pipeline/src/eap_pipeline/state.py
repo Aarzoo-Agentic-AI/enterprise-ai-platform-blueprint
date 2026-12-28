@@ -8,7 +8,7 @@ from dataclasses import dataclass, field
 from time import perf_counter
 from typing import Any, Literal
 
-from eap_contracts import Context, Outcome, ProviderError, Usage
+from eap_contracts import Context, Outcome, ProviderError, ToolCall, Usage
 
 RunError = Literal["model_error", "model_timeout", "model_refused", "no_response", "cancelled"]
 
@@ -22,6 +22,9 @@ class PipelineResult:
     context: Context
     """Internal: can hold the model's blocked reply or restored personal data."""
     error: RunError | None = None
+    tool_calls: tuple[ToolCall, ...] = ()
+    """The tool calls the model asked for, once every check has passed; none on a block or an
+    error. The agent sends each one to the Tool Gateway, never straight to a tool."""
 
 
 @dataclass
@@ -35,6 +38,7 @@ class Run:
     """Streaming only: False if the model's reply was cut short, so token counts may be low."""
     outcome: Outcome | None = None
     reply: str | None = None
+    tool_calls: tuple[ToolCall, ...] = ()
     error: RunError | None = None
 
     @classmethod
@@ -61,6 +65,7 @@ class Run:
             self.outcome, self.error = "error", "no_response"
         else:
             self.outcome, self.reply = "allowed", self.context.response.content
+            self.tool_calls = self.context.response.tool_calls
 
 
 def call_failed(error: Exception, *, timed_out: bool) -> tuple[Outcome, RunError]:

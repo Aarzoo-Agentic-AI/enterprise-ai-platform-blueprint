@@ -19,6 +19,8 @@ from eap_contracts import (
     ProviderError,
     StreamChunk,
     StreamingProvider,
+    ToolCall,
+    ToolSpec,
 )
 from eap_gateway import Gateway, load_gateway
 from eap_provider_hosted import GROQ, OPENAI, OpenAIChatProvider, Vendor, load_providers
@@ -188,11 +190,20 @@ def test_any_text_can_be_sent() -> None:
     assert vendor.body()["messages"][0]["content"] == odd
 
 
-def test_tool_messages_are_refused_before_sending() -> None:
+CALL = ToolCall(id="call-1", name="tickets.search")
+WITH_TOOLS = [
+    ([Message(role="tool", content="x", tool_call_id="call-1")], ()),
+    ([Message(role="assistant", content="", tool_calls=(CALL,))], ()),
+    ([Message(role="user", content="x")], (ToolSpec(name="tickets.search"),)),
+]
+
+
+@pytest.mark.parametrize(("messages", "tools"), WITH_TOOLS)
+def test_tools_are_refused_before_sending(messages: list[Message], tools: tuple[ToolSpec]) -> None:
+    # Tool calls aren't supported by the hosted adapters yet.
     vendor = FakeVendor(httpx.Response(200, json=whole()))
-    messages = [Message(role="tool", content="x")]
-    assert failing(lambda: asyncio.run(vendor.provider().complete(messages))) == "invalid"
-    run = vendor.provider().stream(messages)
+    assert failing(lambda: asyncio.run(vendor.provider().complete(messages, tools))) == "invalid"
+    run = vendor.provider().stream(messages, tools)
     assert failing(lambda: asyncio.run(collect(run))) == "invalid"
     assert vendor.requests == []
 

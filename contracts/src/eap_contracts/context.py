@@ -4,20 +4,35 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 
 from eap_contracts.decision import Action, strongest
 from eap_contracts.stages import Outcome, Stage
+from eap_contracts.tools import CALL_ID, ToolCall, ToolSpec
 
 Role = Literal["system", "user", "assistant", "tool"]
 
-FinishReason = Literal["stop", "length"]
-"""Why a reply ended. `stop`: the model was done. `length`: it was cut off by a limit."""
+FinishReason = Literal["stop", "length", "tool_calls"]
+"""Why a reply ended. `stop`: the model was done. `length`: it was cut off by a limit.
+`tool_calls`: it asks for tool calls, and goes on once their results are sent back."""
 
 
 class Message(BaseModel):
+    """One message. A model's reply may carry `tool_calls`; a `tool` message carries one
+    call's result, with that call's ID."""
+
     role: Role
     content: str
+    tool_calls: tuple[ToolCall, ...] = ()
+    tool_call_id: str | None = Field(default=None, pattern=CALL_ID)
+
+    @model_validator(mode="after")
+    def _fits_role(self) -> Message:
+        if self.tool_calls and self.role != "assistant":
+            raise ValueError("only an assistant message has tool calls")
+        if (self.role == "tool") != (self.tool_call_id is not None):
+            raise ValueError("a tool message, and only a tool message, has a tool_call_id")
+        return self
 
 
 class Principal(BaseModel):
@@ -79,6 +94,9 @@ class Context(BaseModel):
     tenant_id: str
     principal: Principal | None = None
     messages: list[Message]
+    tools: tuple[ToolSpec, ...] = ()
+    """The tools the model is told about. The agent sets them from what the Tool Gateway
+    allows for this tenant and role; empty for a request without tools."""
     response: Message | None = None
     stream: bool = False
     usage: Usage = Field(default_factory=Usage)

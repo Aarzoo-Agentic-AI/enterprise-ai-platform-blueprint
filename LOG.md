@@ -6,7 +6,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 
 | Part | State |
 |---|---|
-| Contracts, pipeline, streaming, mock model, demo, checks | Working |
+| Contracts, pipeline, streaming, mock model, demo, checks | Working; tool calls in the contracts and the pipeline since Day 23 ([ADR-0005](adr/0005-tool-calls.md)) |
 | Sanitization & Tokenization | Reference: working in the pipeline with the regex detector, and Presidio as an optional extra; both measured on synthetic and public data. AWS and Azure are stubs |
 | AI Gateway | Working: routing, fallback, admission, and the HTTP service, with mock models; time added is measured. OpenAI, Groq, Anthropic, and Gemini adapters work offline; the check against the real services is ready |
 | Guardrails | Reference: input and output checks work in the pipeline and the demo, measured on synthetic and public data. A local prompt-injection classifier works as an optional extra, off in the demo, and is measured against the rules on the same data. The cloud checks are stubs |
@@ -18,7 +18,7 @@ What has been built so far, one entry per milestone in [PLAN.md](PLAN.md). A "da
 | License | None: all rights reserved, copyright Aarzoo-Agentic-AI; shared to present an approach, pull requests not accepted |
 | Governance | Updated for the six Reference layers on Day 20: the OWASP Top 10 for LLM Applications mapping (2025, with the 2026 numbers), the platform threat model with every Reference layer's threat notes, and the NIST AI RMF 1.0 mapping, with the disclaimer in the root README |
 
-**Next:** Day 23B: the contract changes for tool calls. v0.3 follows the [v0.3 milestones](PLAN.md#v03-milestones).
+**Next:** Day 24: the Agent / Tool Gateway code, part 1. v0.3 follows the [v0.3 milestones](PLAN.md#v03-milestones).
 
 ## Week 1: Foundation and first layer design
 
@@ -557,3 +557,15 @@ Designs the layer between an agent and its tools, as the plan asked. Documents o
 - Moved to v0.4: cost-aware routing, the write-ahead audit record and write-once checkpoint stores, and FinOps' counting of failed attempts, cloud check calls, and cached tokens. The layer docs that named v0.3 for them now say v0.4.
 - v0.2 loose ends: the CHANGELOG's v0.2.0 date is the day it was tagged, 2026-12-22, and Day 22 records the CI run and the release.
 - Found while planning the contracts: the Tool Gateway's design doesn't say how tool definitions reach the model, as a provider receives messages only. That is decided in 23B, with the other contract changes.
+
+**23B: The tool-call contracts** ([ADR-0005](adr/0005-tool-calls.md))
+- New in `eap_contracts`: `ToolSpec`, `ToolCall`, and `ToolResult`; `Context.tools`; `tool_calls` on assistant messages, `Completion`, and `StreamChunk`; a `tool_call_id`, required on `tool` messages and only there; the finish reason `tool_calls`; and six shared refusal reasons in `TOOL_REFUSALS`. A refusal is a code, never text. Tool names are `tool` or `server.tool`; arguments must be a JSON object.
+- Choices made: tool definitions travel with each request in `Context.tools`, and providers' `complete` and `stream` take them, so the model is told only about the tools the Tool Gateway allows for this tenant and role (1A); stream chunks carry whole tool calls only (2A); Guardrails' output rules check tool calls' arguments too (3A).
+- Pipeline: the reply's tool calls go onto the response and into `PipelineResult.tool_calls`, only once every check has passed. In a stream they are collected and put on `context.response` before the streaming layers' `flush`, where a layer checks them.
+- Gateway: the tools go to every target it tries; in a stream, a first chunk with a tool call starts the reply, as text does, so no other model takes over after it. The hosted adapters refuse tools and earlier tool calls with `invalid` until each maps them to its vendor; the mock model accepts tools and calls none until Day 26.
+- Guardrails: `tool` results are their own source instead of `document`, and the classifier reads them by default, so no config changes what it checks. The output rules check `tool_call` parts for the unsafe marker, a leaked system prompt, and untrusted links; declines in the reply only; no JSON schema on a reply with tool calls.
+- Sanitization: detokenize restores the reply's text only; tool-call arguments keep their placeholders, which only the Tool Gateway restores. The Tool Gateway stub uses the shared types, and its `call` takes the tenant and the request ID.
+- Found on the way: `Message.model_dump()` now includes the new fields, which the HTTP service refuses as unknown; the gateway benchmark sent whole dumps and now sends role and content, as a client does. The HTTP service doesn't take tools yet; an agent uses the pipeline as a library.
+- Not re-measured: the time per layer. The demo transcript and the release gate's results are unchanged; `eval --strict` passes.
+- Docs: ADR-0005 and the ADR index; the contracts README; the Tool Gateway's README, design, and extension points; Guardrails' design and extension points; the gateway's design; the benchmarks README.
+- Tests (61 more, 1,790 in all): names, IDs, and arguments; messages per role; refusals as codes; tools passed to the model and calls given back, whole and streamed; blocks before and after the model give no calls; streaming layers see the calls at `flush`; fallback with tools; no fallback after a streamed call; untrusted links, leaks, and the unsafe marker in arguments, whole and streamed; injection in a tool result; the classifier's sources; placeholders kept in arguments; hosted adapters refusing tools. Each of 15 checks was broken once to confirm a test fails.

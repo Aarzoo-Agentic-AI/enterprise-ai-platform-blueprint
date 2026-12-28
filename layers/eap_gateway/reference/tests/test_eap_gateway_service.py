@@ -22,6 +22,7 @@ from eap_contracts import (
     ProviderError,
     Stage,
     StreamChunk,
+    ToolSpec,
     Usage,
 )
 from eap_gateway import AdmitLayer, Gateway, GatewayConfig, InMemoryLimiter
@@ -102,10 +103,14 @@ class Scripted:
         self.pieces = pieces
         self.closed = False
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
         return Completion(text="".join([chunk.text async for chunk in self.stream(messages)]))
 
-    async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
+    async def stream(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> AsyncGenerator[StreamChunk, None]:
         try:
             for piece in self.pieces:
                 match piece:
@@ -687,7 +692,9 @@ def test_requests_at_the_same_time_do_not_mix() -> None:
     class Echo:
         name: str = "echo"
 
-        async def complete(self, messages: Sequence[Message]) -> Completion:
+        async def complete(
+            self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+        ) -> Completion:
             await asyncio.sleep(0.01)
             return Completion(text=messages[-1].content, usage=Usage())
 

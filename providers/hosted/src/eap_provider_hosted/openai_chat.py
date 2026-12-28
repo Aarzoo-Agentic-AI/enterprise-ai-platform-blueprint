@@ -16,6 +16,7 @@ from eap_contracts import (
     ProviderError,
     ProviderErrorKind,
     StreamChunk,
+    ToolSpec,
     Usage,
 )
 from eap_provider_hosted.http import Vendor, VendorHttp, check_key, parse
@@ -94,8 +95,10 @@ class OpenAIChatProvider:
         headers = {"Authorization": f"Bearer {check_key(key, vendor.key_name)}"}
         self._http = VendorHttp(vendor.base_url, headers, transport)
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
-        data = await self._http.post(_PATH, self._body(messages))
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
+        data = await self._http.post(_PATH, self._body(messages, tools))
         reply = parse(_Reply, data)
         choice = reply.choices[0]
         finish_reason = _finish(choice.finish_reason, choice.message)
@@ -105,8 +108,10 @@ class OpenAIChatProvider:
             finish_reason=finish_reason,
         )
 
-    async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
-        body = self._body(messages)
+    async def stream(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> AsyncGenerator[StreamChunk, None]:
+        body = self._body(messages, tools)
         body |= {"stream": True, "stream_options": {"include_usage": True}}
         finish_reason: FinishReason | None = None
         # The tokens come last, so a stream that is stopped early reports none.
@@ -133,7 +138,9 @@ class OpenAIChatProvider:
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    def _body(self, messages: Sequence[Message]) -> dict[str, Any]:
+    def _body(self, messages: Sequence[Message], tools: Sequence[ToolSpec]) -> dict[str, Any]:
+        if tools or any(message.tool_calls for message in messages):
+            raise ProviderError("invalid")  # tool calls aren't supported by this adapter yet
         if any(message.role == "tool" for message in messages):
             raise ProviderError("invalid")  # needs a tool call, which isn't supported
         turns = [{"role": message.role, "content": message.content} for message in messages]

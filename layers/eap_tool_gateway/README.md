@@ -69,4 +69,5 @@ The reasons and trade-offs are in [design.md](design.md).
 ## Status and roadmap
 
 - **Now:** the design. The code is an interface stub (`ToolGateway`, with an allowlist stub) and a test.
-- **Next (v0.3):** the code, with an agentic reference solution and its Evaluation suites; the contract changes for tool calls; the threat notes join the platform threat model.
+- **Done in v0.3:** the contract changes for tool calls ([ADR-0005](../../adr/0005-tool-calls.md)).
+- **Next (v0.3):** the code, with an agentic reference solution and its Evaluation suites; the threat notes join the platform threat model.

@@ -226,7 +226,7 @@ Rules run on a copy of the text that is made harder to disguise: Unicode compati
 
 **How it scores.**
 
-- It checks the user's message and documents for input, and the reply for output. History can be added with `sources`.
+- It checks the user's message, documents, and tool results for input, and the reply for output. History, or tool calls' arguments for output, can be added with `sources`.
 - Each text is split into windows of the model's size (510 tokens plus two special ones), and windows share 64 tokens, so an attack across an edge is whole in one of them. The highest score of all windows and texts counts.
 - It returns one verdict with that score; the layer's `threshold` decides, and the `actions` choose `block` or `flag`.
 - The model runs in a thread, so the layer's timeout works. A timed-out run still finishes in the background; the request is blocked anyway.

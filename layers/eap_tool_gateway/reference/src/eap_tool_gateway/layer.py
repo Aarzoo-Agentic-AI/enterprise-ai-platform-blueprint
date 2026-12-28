@@ -1,33 +1,28 @@
-"""Agent / Tool Gateway: an interface stub.
+"""Agent / Tool Gateway: an interface stub. The code comes on Days 24 and 25 of v0.3.
 
 Not a pipeline layer. The pipeline checks text going to and from the model; tool calls happen
 between an agent and its tools, so the gateway sits there, and every call goes through it.
+`ToolCall` and `ToolResult` are shared types in `eap_contracts` (see adr/0005).
 """
 
 from __future__ import annotations
 
 from collections.abc import Mapping
-from dataclasses import dataclass, field
-from typing import Any, Protocol, runtime_checkable
+from typing import Protocol, runtime_checkable
 
-from eap_contracts import Principal
-
-
-@dataclass(frozen=True)
-class ToolCall:
-    """What the model asked for. Its arguments are untrusted, like any model output."""
-
-    tool: str
-    arguments: Mapping[str, Any] = field(default_factory=dict)
+from eap_contracts import Principal, ToolCall, ToolResult
 
 
 class ToolDenied(Exception):
-    """The call isn't allowed. Says why by code, such as `not_allowed`, never with arguments."""
+    """The call isn't allowed. Says why by a shared code, such as `tool_not_allowed`, never
+    with the arguments."""
 
 
 @runtime_checkable
 class ToolGateway(Protocol):
-    async def call(self, principal: Principal, call: ToolCall) -> Mapping[str, Any]: ...
+    async def call(
+        self, tenant_id: str, principal: Principal, request_id: str, call: ToolCall
+    ) -> ToolResult: ...
 
 
 class AllowlistToolGateway:
@@ -36,5 +31,7 @@ class AllowlistToolGateway:
     def __init__(self, allowed: Mapping[str, frozenset[str]]) -> None:
         self.allowed = allowed  # role -> tool names
 
-    async def call(self, principal: Principal, call: ToolCall) -> Mapping[str, Any]:
+    async def call(
+        self, tenant_id: str, principal: Principal, request_id: str, call: ToolCall
+    ) -> ToolResult:
         raise NotImplementedError("TODO(extension): implement Agent / Tool Gateway")

@@ -1,6 +1,6 @@
 # Agent / Tool Gateway: Extension Points
 
-Designed in v0.2; the code comes in v0.3. The interfaces below are the plan, and may change with the code. Today's [stub](reference/src/eap_tool_gateway/layer.py) has `ToolGateway`, `ToolCall`, and `ToolDenied`.
+Designed in v0.2; the code comes in v0.3. The interfaces below are the plan, and may change with the code. Today's [stub](reference/src/eap_tool_gateway/layer.py) has `ToolGateway` and `ToolDenied`; `ToolCall`, `ToolResult`, and the refusal reasons are in the shared contracts ([ADR-0005](../../adr/0005-tool-calls.md)).
 
 ## What you can replace or add
 

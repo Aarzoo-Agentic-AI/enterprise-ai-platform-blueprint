@@ -175,15 +175,16 @@ def test_sources() -> None:
         Message(role="system", content="operator"),
         Message(role="user", content="first"),
         Message(role="assistant", content="reply"),
-        Message(role="tool", content="tool result"),
+        Message(role="tool", content="tool result", tool_call_id="call-1"),
         Message(role="user", content="pasted web page"),
         Message(role="user", content="last"),
     ]
-    parts = input_parts(messages, documents={4})
+    # A tool result is its own source, also if the server marks it as a document.
+    parts = input_parts(messages, documents={3, 4})
     assert [(p.source, p.text) for p in parts] == [
         ("history", "first"),
         ("history", "reply"),
-        ("document", "tool result"),
+        ("tool", "tool result"),
         ("document", "pasted web page"),
         ("user", "last"),
     ]

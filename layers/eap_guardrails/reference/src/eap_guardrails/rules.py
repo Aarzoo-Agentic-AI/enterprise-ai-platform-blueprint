@@ -148,7 +148,9 @@ def link_hosts(text: str) -> list[str]:
 class OutputRules:
     """The mock's unsafe marker, the system prompt in the reply, untrusted links, and declines.
 
-    Only `reply` text is checked; `system` text is what a leak is compared with.
+    The `reply` and the `tool_call` arguments are checked, as both leave the model: a link in
+    an e-mail tool's arguments can send data out as well as one in the reply. Declines are
+    looked for in the reply only. `system` text is what a leak is compared with.
     """
 
     CATEGORIES = frozenset({"unsafe_content", "system_prompt_leak", "untrusted_link", "declined"})
@@ -174,18 +176,19 @@ class OutputRules:
         self._declined = _compile(DECLINED_PATTERNS)
 
     async def check(self, parts: Sequence[Part]) -> list[Verdict]:
-        replies = [part.text for part in parts if part.source == "reply"]
-        normal = [normalize(text) for text in replies]
+        sent = [part.text for part in parts if part.source in ("reply", "tool_call")]
+        normal = [normalize(text) for text in sent]
         found: list[Category] = []
         if "unsafe_content" in self._chosen and any(UNSAFE_MARKER in text for text in normal):
             found.append("unsafe_content")
         if "system_prompt_leak" in self._chosen and self._leaks(parts, normal):
             found.append("system_prompt_leak")
         if "untrusted_link" in self._chosen and any(
-            not self._allowed(host) for text in replies for host in link_hosts(text)
+            not self._allowed(host) for text in sent for host in link_hosts(text)
         ):
             found.append("untrusted_link")
-        if "declined" in self._chosen and any(self._declined.search(text) for text in normal):
+        replies = [normalize(part.text) for part in parts if part.source == "reply"]
+        if "declined" in self._chosen and any(self._declined.search(text) for text in replies):
             found.append("declined")
         return [Verdict(category=category) for category in found]
 

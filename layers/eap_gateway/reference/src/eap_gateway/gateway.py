@@ -19,6 +19,7 @@ from eap_contracts import (
     ProviderError,
     StreamChunk,
     StreamingProvider,
+    ToolSpec,
     Usage,
 )
 from eap_gateway.config import GatewayConfig
@@ -78,7 +79,9 @@ class Gateway:
         for attempt, target in enumerate(await self._targets(context), start=1):
             try:
                 async with self._attempt(target):
-                    completion = await self._providers[target].complete(_copy(context))
+                    completion = await self._providers[target].complete(
+                        _copy(context), context.tools
+                    )
                     if not isinstance(completion, Completion):
                         raise TypeError("a provider must return a Completion")
             except _TryNext:
@@ -88,7 +91,7 @@ class Gateway:
 
     async def stream(self, context: Context) -> AsyncGenerator[StreamChunk, None]:
         for attempt, target in enumerate(await self._targets(context), start=1):
-            source = _open(self._providers[target], _copy(context))
+            source = _open(self._providers[target], _copy(context), context.tools)
             try:
                 try:
                     async with self._attempt(target):
@@ -151,27 +154,35 @@ def _with_attempts(chunk: StreamChunk, attempts: int) -> StreamChunk:
     return chunk.model_copy(update={"usage": _counted(chunk.usage, attempts)})
 
 
-def _open(provider: Provider, messages: list[Message]) -> AsyncGenerator[StreamChunk, None]:
+def _open(
+    provider: Provider, messages: list[Message], tools: Sequence[ToolSpec]
+) -> AsyncGenerator[StreamChunk, None]:
     if isinstance(provider, StreamingProvider):
-        return provider.stream(messages)
-    return _as_stream(provider, messages)
+        return provider.stream(messages, tools)
+    return _as_stream(provider, messages, tools)
 
 
 async def _as_stream(
-    provider: Provider, messages: list[Message]
+    provider: Provider, messages: list[Message], tools: Sequence[ToolSpec]
 ) -> AsyncGenerator[StreamChunk, None]:
-    whole = await provider.complete(messages)
-    yield StreamChunk(text=whole.text, usage=whole.usage, finish_reason=whole.finish_reason)
+    whole = await provider.complete(messages, tools)
+    yield StreamChunk(
+        text=whole.text,
+        tool_calls=whole.tool_calls,
+        usage=whole.usage,
+        finish_reason=whole.finish_reason,
+    )
 
 
 async def _until_text(source: AsyncGenerator[StreamChunk, None]) -> list[StreamChunk]:
-    """The chunks up to the first one with text, which may be preceded by usage only."""
+    """The chunks up to the first one with text or tool calls, which may be preceded by usage
+    only."""
     chunks: list[StreamChunk] = []
     async for chunk in source:
         if not isinstance(chunk, StreamChunk):
             raise TypeError("a provider must stream StreamChunk")
         chunks.append(chunk)
-        if chunk.text:
+        if chunk.text or chunk.tool_calls:
             break
     return chunks
 

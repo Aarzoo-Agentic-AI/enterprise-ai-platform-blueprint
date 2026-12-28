@@ -43,6 +43,7 @@ from eap_contracts import (
     Message,
     Stage,
     StreamChunk,
+    ToolSpec,
     Usage,
 )
 from eap_finops import BudgetCheckLayer, FinopsConfig, InMemorySpend, MeterLayer, SpendStore
@@ -163,12 +164,16 @@ class Fixed:
         )
         self._pause = pause_s
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
         if self._pause:
             await asyncio.sleep(self._pause)
         return Completion(text="ok", usage=self._usage)
 
-    async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
+    async def stream(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> AsyncGenerator[StreamChunk, None]:
         yield StreamChunk(text="ok", usage=self._usage)
 
 

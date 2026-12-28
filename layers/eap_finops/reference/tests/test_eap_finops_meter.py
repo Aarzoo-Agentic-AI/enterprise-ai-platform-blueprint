@@ -13,7 +13,16 @@ import pytest
 from pydantic import ValidationError
 
 import eap_contracts as contracts
-from eap_contracts import Action, Completion, Context, Decision, Message, StreamChunk, Usage
+from eap_contracts import (
+    Action,
+    Completion,
+    Context,
+    Decision,
+    Message,
+    StreamChunk,
+    ToolSpec,
+    Usage,
+)
 from eap_finops import (
     FinopsConfig,
     InMemorySpend,
@@ -282,10 +291,14 @@ class Down:
     name: str = "down"
     model: str = "mock-1"
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
         raise contracts.ProviderError("unavailable")
 
-    async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
+    async def stream(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> AsyncGenerator[StreamChunk, None]:
         raise contracts.ProviderError("unavailable")
         yield StreamChunk()  # pragma: no cover
 

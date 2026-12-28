@@ -10,7 +10,7 @@ import pytest
 
 # `import ...` sorts before `from ... import ...`, so this order is valid for any layer name.
 import eap_contracts as contracts
-from eap_contracts import Completion, Context, Message, ProviderError, StreamChunk, Usage
+from eap_contracts import Completion, Context, Message, ProviderError, StreamChunk, ToolSpec, Usage
 from eap_gateway import Gateway, GatewayConfig, NoTargetAvailable, RouteNotAllowed
 
 EXAMPLES = Path(__file__).parents[1] / "examples"
@@ -42,7 +42,9 @@ class Fake:
     def usage(self) -> Usage:
         return Usage(input_tokens=2, output_tokens=3, provider=self.name, model="m")
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
         self.calls.append(list(messages))
         for message in messages:
             message.content += f" (seen by {self.name})"
@@ -51,7 +53,9 @@ class Fake:
             raise self.error
         return Completion(text=f"{self.name} reply", usage=self.usage())
 
-    async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
+    async def stream(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> AsyncGenerator[StreamChunk, None]:
         self.calls.append(list(messages))
         try:
             await asyncio.sleep(self.delay)
@@ -71,7 +75,9 @@ class WholeOnly:
 
     name = "whole"
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
         return Completion(text="whole reply", usage=Usage(output_tokens=5), finish_reason="length")
 
 
@@ -159,7 +165,9 @@ def test_everything_else_ends_the_request(error: Exception) -> None:
 
 def test_a_wrong_return_value_ends_the_request() -> None:
     class Wrong(Fake):
-        async def complete(self, messages: Sequence[Message]) -> Any:
+        async def complete(
+            self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+        ) -> Any:
             return "text"
 
     second = Fake("b")
@@ -284,7 +292,9 @@ def test_streaming_does_not_fall_back_after_a_refusal(kind: Any) -> None:
 
 def test_the_time_limit_ends_with_the_first_text() -> None:
     class Slow(Fake):
-        async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
+        async def stream(
+            self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+        ) -> AsyncGenerator[StreamChunk, None]:
             yield StreamChunk(text="one ")
             await asyncio.sleep(0.3)
             yield StreamChunk(text="two")
@@ -313,7 +323,9 @@ def test_a_stream_without_text_is_an_empty_reply() -> None:
 
 def test_a_wrong_chunk_ends_the_request() -> None:
     class Wrong(Fake):
-        async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[Any, None]:
+        async def stream(
+            self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+        ) -> AsyncGenerator[Any, None]:
             yield "text"
 
     second = Fake("b")
@@ -338,7 +350,9 @@ def test_the_finish_reason_is_passed_on() -> None:
 
 def test_a_target_that_cannot_be_closed_does_not_stop_the_fallback() -> None:
     class Stuck(Fake):
-        async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
+        async def stream(
+            self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+        ) -> AsyncGenerator[StreamChunk, None]:
             try:
                 yield StreamChunk()
                 await asyncio.sleep(30)
@@ -351,10 +365,12 @@ def test_a_target_that_cannot_be_closed_does_not_stop_the_fallback() -> None:
 
         name = "bad"
 
-        def stream(self, messages: Sequence[Message]) -> Any:
+        def stream(self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()) -> Any:
             return self
 
-        async def complete(self, messages: Sequence[Message]) -> Completion:
+        async def complete(
+            self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+        ) -> Completion:
             raise NotImplementedError
 
         def __aiter__(self) -> Any:

@@ -41,6 +41,9 @@ class StreamingLayer(Layer, Protocol):
     called once at the end of the stream and returns whatever is still held back.
     A `block` decision from either method stops the stream, and its text is not sent.
 
+    Tool calls arrive whole, not in pieces. If the reply has some, `context.response` holds
+    them, with empty content, when `flush` is called: check them there.
+
     Layers are shared between requests, so keep what is held back in
     `context.metadata[self.name]`, never on the layer itself. Change the context in place.
     """

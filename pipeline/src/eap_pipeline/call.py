@@ -15,15 +15,20 @@ class DirectCall:
         self._provider = provider
 
     async def call(self, context: Context) -> Completion:
-        return await self._provider.complete(context.messages)
+        return await self._provider.complete(context.messages, context.tools)
 
     def stream(self, context: Context) -> AsyncGenerator[StreamChunk, None]:
         if isinstance(self._provider, StreamingProvider):
-            return self._provider.stream(context.messages)
+            return self._provider.stream(context.messages, context.tools)
         return as_stream(self.call(context))
 
 
 async def as_stream(completion: Awaitable[Completion]) -> AsyncGenerator[StreamChunk, None]:
     """A whole reply as a stream of one piece."""
     whole = await completion
-    yield StreamChunk(text=whole.text, usage=whole.usage, finish_reason=whole.finish_reason)
+    yield StreamChunk(
+        text=whole.text,
+        tool_calls=whole.tool_calls,
+        usage=whole.usage,
+        finish_reason=whole.finish_reason,
+    )

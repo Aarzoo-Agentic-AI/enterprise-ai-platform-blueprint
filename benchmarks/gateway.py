@@ -139,7 +139,8 @@ def server(key: str, pipeline: Pipeline | None = None) -> Iterator[str]:
 @contextlib.asynccontextmanager
 async def http_steps() -> AsyncIterator[dict[str, Step]]:
     key = new_key()
-    body = {"model": "chat", "messages": [m.model_dump() for m in MESSAGES]}
+    messages = [{"role": m.role, "content": m.content} for m in MESSAGES]
+    body = {"model": "chat", "messages": messages}
     path = "/v1/chat/completions"
     with server(key) as url:
         headers = {"Authorization": f"Bearer {key}"}

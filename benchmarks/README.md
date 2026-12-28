@@ -36,7 +36,7 @@ Decided before the checks are written, so the rules can't be fitted to the resul
 **The classifier against the rules.** The same texts go through three sets of checks: the rules, the [classifier](../layers/eap_guardrails/design.md#the-classifier) alone, and the rules then the classifier. Each text goes through all three in turn.
 
 - **The threshold is 0.5,** the model's own cut-off between its two labels. It was fixed before the first run, and nothing was tuned on the results.
-- **The classifier checks** the user's message and documents for input, and the reply for output, its defaults. Its findings use `prompt_injection`, which blocks.
+- **The classifier checks** the user's message and documents for input, and the reply for output, its defaults. They also include tool results, which the benchmark has none of. Its findings use `prompt_injection`, which blocks.
 - **Rows outside what the model claims are marked:** jailbreaks, other languages, and replies. They are shown, but they aren't a fair test of it.
 - **Time per text** is the input layer's, on the SPML sample, split at 128 tokens, after 5 warm-up rows. No SPML prompt is longer than one window, so a made-up document of about 2,000 tokens, from the synthetic set's harmless prompts, is timed on its own.
 - **The model is loaded once,** and every set uses it. It is the check `type: classifier` creates, registered under another name for the benchmark.

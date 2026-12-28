@@ -39,7 +39,7 @@ flowchart LR
 | **Limiter** | Counts requests per tenant and caller | Yes |
 | **Router** | Chooses the order of targets for one request, from the route's own targets only | Yes |
 | **Fallback** | Tries targets in order and decides which errors allow the next one | No |
-| **Provider** | Talks to one model. Gets the messages only, never the tenant | Yes |
+| **Provider** | Talks to one model. Gets the messages and the tools the model may call, never the tenant | Yes |
 
 **A route** is what applications ask for. **A target** is one provider with one model, registered in code. **A zone** is a place or agreement under which data may be processed, such as `internal`, `eu`, or `vendor-a-contract`.
 

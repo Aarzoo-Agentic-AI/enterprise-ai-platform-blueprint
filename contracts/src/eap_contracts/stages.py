@@ -27,3 +27,35 @@ BUDGET_EXCEEDED = "budget_exceeded"
 AUDIT_UNAVAILABLE = "audit_unavailable"
 """Reason recorded when requests are refused because the audit log can't be written. Shared,
 so the HTTP service can answer 503 without depending on the layer that keeps the log."""
+
+# Why the Agent / Tool Gateway refused a tool call. Shared, so an agent can report a refusal
+# without depending on the gateway, and the audit log records the same names.
+TOOL_NOT_ALLOWED = "tool_not_allowed"
+"""The tool isn't listed for this tenant and role, or isn't known."""
+
+ARGUMENTS_INVALID = "arguments_invalid"
+"""The arguments don't match the tool's schema or one of its argument rules."""
+
+APPROVAL_REFUSED = "approval_refused"
+"""A person refused the call."""
+
+APPROVAL_TIMEOUT = "approval_timeout"
+"""Nobody approved the call in time: no answer is no."""
+
+SERVER_CHANGED = "server_changed"
+"""The MCP server's tool list no longer matches the pinned hash."""
+
+TOOL_LIMIT = "tool_limit"
+"""A limit on calls per request or per run was reached."""
+
+TOOL_REFUSALS = frozenset(
+    {
+        TOOL_NOT_ALLOWED,
+        ARGUMENTS_INVALID,
+        APPROVAL_REFUSED,
+        APPROVAL_TIMEOUT,
+        SERVER_CHANGED,
+        TOOL_LIMIT,
+    }
+)
+"""Every reason the Agent / Tool Gateway refuses a call with."""

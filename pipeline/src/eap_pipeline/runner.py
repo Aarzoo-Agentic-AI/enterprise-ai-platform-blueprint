@@ -96,7 +96,9 @@ class Pipeline:
             return False
         finally:
             run.model_ms = elapsed_ms(started)
-        run.context.response = Message(role="assistant", content=completion.text)
+        run.context.response = Message(
+            role="assistant", content=completion.text, tool_calls=completion.tool_calls
+        )
         run.context.usage = completion.usage
         run.context.finish_reason = completion.finish_reason
         return True
@@ -148,7 +150,7 @@ class Pipeline:
 
     def _result(self, run: Run) -> PipelineResult:
         if run.outcome == "allowed" and run.reply is not None:
-            return PipelineResult("allowed", 200, run.reply, run.context)
+            return PipelineResult("allowed", 200, run.reply, run.context, tool_calls=run.tool_calls)
         config = self._config
         answer = config.on_block if run.outcome == "blocked" else config.on_error
         return PipelineResult(

@@ -16,6 +16,7 @@ from eap_contracts import (
     Message,
     StreamChunk,
     StreamingLayer,
+    ToolCall,
     strongest,
 )
 from eap_pipeline.layers import adopt, blocked, failure, logger
@@ -79,6 +80,11 @@ async def stream_reply(
                 passed.append(text)
                 if not buffered:
                     yield text
+        if reader.tool_calls:
+            # Tool calls come whole, so the streaming layers check them in `flush`.
+            run.context.response = Message(
+                role="assistant", content="", tool_calls=tuple(reader.tool_calls)
+            )
         for number, step in enumerate(steps):
             held = await _flush(run, step)
             if text := await _through(run, steps[number + 1 :], held):
@@ -102,8 +108,10 @@ async def stream_reply(
 async def _end(run: Run, reader: _ModelReader, steps: list[_Step], passed: list[str]) -> None:
     await reader.close()
     run.context.trace.extend(step.result() for step in steps if step.actions)
-    if passed or run.stream_complete:
-        run.context.response = Message(role="assistant", content="".join(passed))
+    if passed or run.stream_complete or reader.tool_calls:
+        run.context.response = Message(
+            role="assistant", content="".join(passed), tool_calls=tuple(reader.tool_calls)
+        )
 
 
 class _ModelReader:
@@ -116,6 +124,7 @@ class _ModelReader:
         self._open = open_source
         self._timeout_ms = timeout_ms
         self._source: Source | None = None
+        self.tool_calls: list[ToolCall] = []
 
     async def next(self) -> StreamChunk | None:
         run = self._run
@@ -142,6 +151,7 @@ class _ModelReader:
             return None
         if chunk.usage is not None:
             run.context.usage = chunk.usage
+        self.tool_calls.extend(chunk.tool_calls)
         if chunk.finish_reason is not None:
             run.context.finish_reason = chunk.finish_reason
         return chunk

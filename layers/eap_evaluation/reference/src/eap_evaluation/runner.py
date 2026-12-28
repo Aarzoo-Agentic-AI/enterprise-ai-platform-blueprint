@@ -12,7 +12,7 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Protocol
 
-from eap_contracts import Completion, Context, Message, Usage
+from eap_contracts import Completion, Context, Message, ToolSpec, Usage
 from eap_evaluation.cases import SOURCES, Case, CaseSource
 from eap_evaluation.checks import CHECKS, Check, Outcome, Result
 from eap_evaluation.config import EvaluationConfig, data_file
@@ -31,7 +31,9 @@ class TestModel:
         self.reply = reply
         self.received: list[Message] = []
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
         self.received.extend(messages)
         text = self.reply if self.reply is not None else (messages[-1].content if messages else "")
         tokens = sum(len(message.content) // 4 + 1 for message in messages)

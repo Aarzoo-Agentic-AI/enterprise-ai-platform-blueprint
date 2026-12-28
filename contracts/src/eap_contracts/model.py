@@ -8,6 +8,7 @@ from typing import Literal, Protocol, runtime_checkable
 from pydantic import BaseModel, ConfigDict, Field
 
 from eap_contracts.context import Context, FinishReason, Message, Usage
+from eap_contracts.tools import ToolCall, ToolSpec
 
 ProviderErrorKind = Literal["unavailable", "rate_limited", "auth", "invalid", "refused"]
 """`unavailable`: can't connect, server error, overloaded. `rate_limited`: too many requests.
@@ -24,11 +25,13 @@ class ProviderError(Exception):
 
 
 class Completion(BaseModel):
-    """A model's full reply and the tokens it used."""
+    """A model's full reply and the tokens it used. A reply that asks for tool calls has them
+    in `tool_calls`, usually with `finish_reason` `tool_calls`, and may have text too."""
 
     model_config = ConfigDict(frozen=True)
 
     text: str
+    tool_calls: tuple[ToolCall, ...] = ()
     usage: Usage = Field(default_factory=Usage)
     finish_reason: FinishReason = "stop"
 
@@ -39,29 +42,39 @@ class StreamChunk(BaseModel):
     `usage` is the total so far, and the last one sent counts. Send it as early as the
     provider allows: if the stream is stopped early, a later one is never read.
     `finish_reason` comes with the last chunk; a stream without one counts as `stop`.
+
+    `tool_calls` are whole calls only: a provider puts the pieces of a call's arguments
+    together before it sends the call, so every layer sees whole arguments.
     """
 
     model_config = ConfigDict(frozen=True)
 
     text: str = ""
+    tool_calls: tuple[ToolCall, ...] = ()
     usage: Usage | None = None
     finish_reason: FinishReason | None = None
 
 
 @runtime_checkable
 class Provider(Protocol):
-    """One model provider. It receives messages only, never the tenant or metadata."""
+    """One model provider. It receives messages and the tools the model may call, never the
+    tenant or metadata. A provider that can't call tools raises `ProviderError("invalid")`
+    when it is given some."""
 
     name: str
 
-    async def complete(self, messages: Sequence[Message]) -> Completion: ...
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion: ...
 
 
 @runtime_checkable
 class StreamingProvider(Provider, Protocol):
     """A provider that can also stream. `stream` is an async generator (`async def` + `yield`)."""
 
-    def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]: ...
+    def stream(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> AsyncGenerator[StreamChunk, None]: ...
 
 
 @runtime_checkable

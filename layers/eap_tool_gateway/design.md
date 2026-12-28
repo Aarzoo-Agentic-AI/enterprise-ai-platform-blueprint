@@ -49,9 +49,9 @@ sequenceDiagram
 | **Timeout** | Per tool, set in the config; the checks themselves have a budget of a few milliseconds |
 | **Sees** | The call's tool name and arguments (with placeholders), the tenant, the principal, the request ID; the result, which it passes on |
 
-The result goes back into the next pipeline request as a `tool` message (the role already exists in the contracts). There, [Sanitization](../eap_sanitization/) replaces personal data in it before the model sees it, and [Guardrails](../eap_guardrails/) checks it as its own source, as it does documents. The gateway doesn't repeat those checks; it makes sure results can't take another way to the model.
+The result goes back into the next pipeline request as a `tool` message with the call's ID. There, [Sanitization](../eap_sanitization/) replaces personal data in it before the model sees it, and [Guardrails](../eap_guardrails/) checks it as its own source, `tool`. The gateway doesn't repeat those checks; it makes sure results can't take another way to the model.
 
-**Planned contract changes** (made with the code in v0.3): a `ToolCall` (ID, tool, arguments) and its result in `eap_contracts`; tool calls on `Completion` and `StreamChunk`; a `tool_call_id` on `tool` messages; `tool` as a Guardrails source; shared reason names for refusals: `tool_not_allowed`, `arguments_invalid`, `approval_refused`, `approval_timeout`, `server_changed`, `tool_limit`. The stub's `call(principal, call)` gains the tenant and the request ID.
+**Contract changes** (made on Day 23, in [ADR-0005](../../adr/0005-tool-calls.md)): a `ToolCall` (ID, tool, arguments) and its result in `eap_contracts`; tool calls on `Completion` and `StreamChunk`; a `tool_call_id` on `tool` messages; `tool` as a Guardrails source; shared reason names for refusals: `tool_not_allowed`, `arguments_invalid`, `approval_refused`, `approval_timeout`, `server_changed`, `tool_limit`. The stub's `call(principal, call)` gains the tenant and the request ID. Also decided there: the model is told about tools in `Context.tools`, set from what this gateway allows; streamed tool calls come whole; and Guardrails' output rules check tool calls' arguments, as they check replies.
 
 ## Components
 
@@ -296,7 +296,7 @@ Any of them can sit behind this design: a proxy as the runner, a scanner in the 
 
 ## References
 
-- [Guardrails](../eap_guardrails/design.md): documents checked as their own source, which tool results follow
+- [Guardrails](../eap_guardrails/design.md): tool results checked as their own source, and tool calls' arguments with the output rules
 - [Sanitization](../eap_sanitization/design.md): placeholders, vault scopes, and why values aren't restored in URLs
 - [AI Gateway](../eap_gateway/design.md): tenants from API keys, the same refusal for unknown and forbidden, addresses never from requests
 - [Observability & Audit](../eap_observability/design.md): the record's checked fields and the audit gate

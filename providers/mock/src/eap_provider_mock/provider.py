@@ -13,6 +13,7 @@ from eap_contracts import (
     Message,
     ProviderError,
     StreamChunk,
+    ToolSpec,
     Usage,
 )
 
@@ -50,13 +51,17 @@ class MockProvider:
         self._delay_ms = delay_ms
         self._chunk_size = chunk_size
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
         await asyncio.sleep(self._delay_ms / 1000)
         text, finish_reason = self._answer(messages)
         usage = self._usage(messages, text)
         return Completion(text=text, usage=usage, finish_reason=finish_reason)
 
-    async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
+    async def stream(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> AsyncGenerator[StreamChunk, None]:
         """The same reply in pieces of `chunk_size` characters, which split words and
         placeholders. `delay_ms` applies before each piece."""
         text, finish_reason = self._answer(messages)

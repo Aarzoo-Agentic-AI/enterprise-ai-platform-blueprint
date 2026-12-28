@@ -13,7 +13,7 @@
 | **Actions per category** | Config: `actions` | `block` | `flag` while you watch a new check |
 
 ```python
-Source = Literal["user", "document", "history", "system", "reply"]
+Source = Literal["user", "document", "history", "tool", "system", "reply", "tool_call"]
 
 
 class Part(BaseModel):

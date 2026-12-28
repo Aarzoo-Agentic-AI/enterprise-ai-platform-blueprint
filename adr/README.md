@@ -8,3 +8,4 @@ Each significant design decision is recorded here, with its context, the options
 | [ADR-0002](0002-shared-interface.md) | Shared interface and runtime rules | Accepted |
 | [ADR-0003](0003-tech-stack.md) | Tech stack | Accepted |
 | [ADR-0004](0004-streaming.md) | Streaming | Accepted |
+| [ADR-0005](0005-tool-calls.md) | Tool calls in the shared contracts | Accepted |

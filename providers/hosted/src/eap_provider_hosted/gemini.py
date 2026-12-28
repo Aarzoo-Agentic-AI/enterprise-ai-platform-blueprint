@@ -22,6 +22,7 @@ from eap_contracts import (
     ProviderError,
     ProviderErrorKind,
     StreamChunk,
+    ToolSpec,
     Usage,
 )
 from eap_provider_hosted.http import Vendor, VendorHttp, check_key, parse
@@ -116,9 +117,11 @@ class GeminiProvider:
         headers = {"x-goog-api-key": check_key(key, vendor.key_name)}
         self._http = VendorHttp(vendor.base_url, headers, transport)
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
         path = f"/models/{self.model}:generateContent"
-        reply = parse(_Reply, await self._http.post(path, self._body(messages)))
+        reply = parse(_Reply, await self._http.post(path, self._body(messages, tools)))
         _check(reply)
         if not reply.candidates:
             raise ProviderError("invalid")  # no reply and no reason: it may be a block
@@ -130,12 +133,14 @@ class GeminiProvider:
             finish_reason=finish_reason,
         )
 
-    async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
+    async def stream(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> AsyncGenerator[StreamChunk, None]:
         path = f"/models/{self.model}:streamGenerateContent?alt=sse"
         finish_reason: FinishReason | None = None
         # The tokens come with the pieces, so a stream that is stopped early reports some.
         yield StreamChunk(usage=self._usage(None))
-        async with aclosing(self._http.events(path, self._body(messages))) as events:
+        async with aclosing(self._http.events(path, self._body(messages, tools))) as events:
             async for data in events:
                 chunk = parse(_Reply, data)
                 _check(chunk)
@@ -154,7 +159,9 @@ class GeminiProvider:
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    def _body(self, messages: Sequence[Message]) -> dict[str, Any]:
+    def _body(self, messages: Sequence[Message], tools: Sequence[ToolSpec]) -> dict[str, Any]:
+        if tools or any(message.tool_calls for message in messages):
+            raise ProviderError("invalid")  # tool calls aren't supported by this adapter yet
         lead = 0
         while lead < len(messages) and messages[lead].role == "system":
             lead += 1

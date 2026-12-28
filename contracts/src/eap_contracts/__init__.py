@@ -27,22 +27,37 @@ from eap_contracts.model import (
     StreamingProvider,
 )
 from eap_contracts.stages import (
+    APPROVAL_REFUSED,
+    APPROVAL_TIMEOUT,
+    ARGUMENTS_INVALID,
     AUDIT_UNAVAILABLE,
     BUDGET_EXCEEDED,
     LAYER_ERROR,
     LAYER_TIMEOUT,
+    SERVER_CHANGED,
+    TOOL_LIMIT,
+    TOOL_NOT_ALLOWED,
+    TOOL_REFUSALS,
     FailMode,
     Outcome,
     Stage,
 )
+from eap_contracts.tools import ToolCall, ToolResult, ToolSpec
 
 __version__ = "0.2.0"
 
 __all__ = [
+    "APPROVAL_REFUSED",
+    "APPROVAL_TIMEOUT",
+    "ARGUMENTS_INVALID",
     "AUDIT_UNAVAILABLE",
     "BUDGET_EXCEEDED",
     "LAYER_ERROR",
     "LAYER_TIMEOUT",
+    "SERVER_CHANGED",
+    "TOOL_LIMIT",
+    "TOOL_NOT_ALLOWED",
+    "TOOL_REFUSALS",
     "Action",
     "Completion",
     "Context",
@@ -65,6 +80,9 @@ __all__ = [
     "StreamingCall",
     "StreamingLayer",
     "StreamingProvider",
+    "ToolCall",
+    "ToolResult",
+    "ToolSpec",
     "Usage",
     "strongest",
     "supports_streaming",

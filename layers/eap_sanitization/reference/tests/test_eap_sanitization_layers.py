@@ -127,7 +127,12 @@ def test_text_without_personal_data_is_unchanged() -> None:
 def test_all_roles_but_system_are_scanned() -> None:
     pre, _, _ = layers()
     roles = ("system", "user", "assistant", "tool")
-    context = request(messages=[Message(role=r, content="a@example.com") for r in roles])
+    context = request(
+        messages=[
+            Message(role=r, content="a@example.com", tool_call_id="c1" if r == "tool" else None)
+            for r in roles
+        ]
+    )
     process(pre, context)
     assert seen(context) == ["a@example.com", "<EMAIL_1>", "<EMAIL_1>", "<EMAIL_1>"]
 
@@ -212,6 +217,22 @@ def test_values_are_restored_in_the_reply() -> None:
     assert decision == Decision.transform("pii_restored")
     assert findings(context, "restored") == {"": 2}
     assert not vault._scopes  # a request's values are deleted once they are used
+
+
+def test_tool_call_arguments_keep_their_placeholders() -> None:
+    # Only the Tool Gateway restores values, into the arguments a tool lists (adr/0005).
+    pre, post, _ = layers()
+    context = request("I'm Jane Doe, a@example.com")
+    process(pre, context)
+    arguments = {"to": "<EMAIL_1>", "body": "Hi Person 1"}
+    call = contracts.ToolCall(id="call-1", name="mail.send", arguments=arguments)
+    context.response = Message(
+        role="assistant", content="Writing to <EMAIL_1>.", tool_calls=(call,)
+    )
+    process(post, context)
+    assert context.response.content == "Writing to a@example.com."
+    assert context.response.tool_calls == (call,)
+    assert call.arguments == {"to": "<EMAIL_1>", "body": "Hi Person 1"}
 
 
 def test_tokens_that_cannot_be_restored_are_flagged() -> None:

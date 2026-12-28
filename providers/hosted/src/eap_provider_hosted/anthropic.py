@@ -20,6 +20,7 @@ from eap_contracts import (
     ProviderError,
     ProviderErrorKind,
     StreamChunk,
+    ToolSpec,
     Usage,
 )
 from eap_provider_hosted.http import Vendor, VendorHttp, check_key, parse
@@ -106,14 +107,18 @@ class AnthropicProvider:
         }
         self._http = VendorHttp(vendor.base_url, headers, transport)
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
-        reply = parse(_Reply, await self._http.post(_PATH, self._body(messages)))
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
+        reply = parse(_Reply, await self._http.post(_PATH, self._body(messages, tools)))
         finish_reason = _finish(reply.stop_reason)
         text = "".join(block.text for block in reply.content if block.type == "text")
         return Completion(text=text, usage=self._usage(reply.usage), finish_reason=finish_reason)
 
-    async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
-        body = self._body(messages) | {"stream": True}
+    async def stream(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> AsyncGenerator[StreamChunk, None]:
+        body = self._body(messages, tools) | {"stream": True}
         tokens = _Tokens()
         finish_reason: FinishReason | None = None
         yield StreamChunk(usage=self._usage(tokens))
@@ -144,7 +149,9 @@ class AnthropicProvider:
     async def aclose(self) -> None:
         await self._http.aclose()
 
-    def _body(self, messages: Sequence[Message]) -> dict[str, Any]:
+    def _body(self, messages: Sequence[Message], tools: Sequence[ToolSpec]) -> dict[str, Any]:
+        if tools or any(message.tool_calls for message in messages):
+            raise ProviderError("invalid")  # tool calls aren't supported by this adapter yet
         if any(message.role == "tool" for message in messages):
             raise ProviderError("invalid")  # needs a tool call, which isn't supported
         lead = 0

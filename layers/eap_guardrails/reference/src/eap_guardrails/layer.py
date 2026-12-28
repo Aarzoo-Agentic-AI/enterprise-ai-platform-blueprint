@@ -9,7 +9,7 @@ from collections.abc import Mapping, Sequence
 from pathlib import Path
 from typing import Any
 
-from eap_contracts import Context, Decision, FailMode, Message, Stage
+from eap_contracts import Context, Decision, FailMode, Message, Stage, ToolCall
 from eap_guardrails.checks import Category, Part, Source
 from eap_guardrails.config import (
     CheckFactory,
@@ -61,14 +61,16 @@ class InputLayer:
 def input_parts(messages: Sequence[Message], documents: set[int]) -> list[Part]:
     """The text of each message with its source. `system` messages are the operator's: skipped.
 
-    The last `user` message is the user's; earlier ones and the replies are history. Messages
-    the server marks as documents, and `tool` results, are documents.
+    The last `user` message is the user's; earlier ones and the replies are history. `tool`
+    messages are tool results; other messages the server marks are documents.
     """
     last_user = max((n for n, m in enumerate(messages) if m.role == "user"), default=-1)
     parts = []
     for number, message in enumerate(messages):
         source: Source
-        if number in documents or message.role == "tool":
+        if message.role == "tool":
+            source = "tool"
+        elif number in documents:
             source = "document"
         elif message.role == "system":
             continue
@@ -143,6 +145,10 @@ class OutputLayer:
     `window_chars` that starts in released text was checked whole, even if it was split
     across chunks. The user sees the first text after about two windows. If the request
     asks for a JSON schema, the whole reply is held back and checked at the end.
+
+    Tool calls are checked too, as `tool_call` parts: whole, with the reply, and in a stream
+    at `flush`, where the pipeline has put them on `context.response`. A reply with tool
+    calls isn't the final answer, so the JSON schema isn't checked on it.
     """
 
     name: str = OUTPUT
@@ -163,7 +169,8 @@ class OutputLayer:
     async def process(self, context: Context) -> tuple[Context, Decision]:
         if context.response is None:
             return context, Decision.allow()
-        return context, await self._check(context, context.response.content, None)
+        response = context.response
+        return context, await self._check(context, response.content, None, response.tool_calls)
 
     async def process_chunk(self, context: Context, chunk: str) -> tuple[str, Decision]:
         # Kept in the context, not on the layer: layers are shared between requests.
@@ -191,27 +198,36 @@ class OutputLayer:
     async def flush(self, context: Context) -> tuple[str, Decision]:
         state = context.metadata.pop(self.name, None) or _new_state()
         text = state["held"]
+        calls = context.response.tool_calls if context.response is not None else ()
         if _schema_name(context) is not None:  # the whole reply was held back
-            decision = await self._check(context, text, None)
+            decision = await self._check(context, text, None, calls)
         else:
-            decision = await self._held(context, state)
+            decision = await self._held(context, state, calls)
         return ("", decision) if decision.blocks else (text, decision)
 
-    async def _held(self, context: Context, state: dict[str, Any]) -> Decision:
+    async def _held(
+        self, context: Context, state: dict[str, Any], calls: Sequence[ToolCall] = ()
+    ) -> Decision:
         """Check the held text, after the end of the released text for context."""
         seen: Seen = {(category, label) for category, label in state["seen"]}
-        decision = await self._check(context, state["tail"] + state["held"], seen)
+        decision = await self._check(context, state["tail"] + state["held"], seen, calls)
         state["seen"] = sorted(seen)
         return decision
 
-    async def _check(self, context: Context, reply: str, seen: Seen | None) -> Decision:
-        parts = output_parts(context.messages, reply)
+    async def _check(
+        self,
+        context: Context,
+        reply: str,
+        seen: Seen | None,
+        calls: Sequence[ToolCall] = (),
+    ) -> Decision:
+        parts = output_parts(context.messages, reply, calls)
         if any(len(part.text) > self._max_chars for part in parts):
             return Decision.block(TEXT_TOO_LONG)
         found = await run_checks(self._checks, parts, self._config, context, self.name, seen)
         schema = _schema_name(context)
         blocked = any(self._config.action(category) == "block" for category in found)
-        if schema is not None and not blocked:
+        if schema is not None and not blocked and not calls:
             if schema not in self._config.schemas:
                 raise ValueError("metadata.guardrails.schema names a schema not in the config")
             if not reply_matches(reply, self._config.schemas[schema]):
@@ -220,10 +236,15 @@ class OutputLayer:
         return decide(found, self._config)
 
 
-def output_parts(messages: Sequence[Message], reply: str) -> list[Part]:
-    """The reply, and the `system` messages it must not repeat."""
+def output_parts(
+    messages: Sequence[Message], reply: str, calls: Sequence[ToolCall] = ()
+) -> list[Part]:
+    """The reply, its tool calls' argument strings, and the `system` messages they must not
+    repeat."""
     parts = [Part(source="system", text=m.content) for m in messages if m.role == "system"]
-    return [*parts, Part(source="reply", text=reply)]
+    parts.append(Part(source="reply", text=reply))
+    parts.extend(Part(source="tool_call", text="\n".join(call.texts())) for call in calls)
+    return parts
 
 
 def load_layers(

@@ -7,8 +7,10 @@ from typing import Literal, Protocol
 
 from pydantic import BaseModel, ConfigDict, Field
 
-Source = Literal["user", "document", "history", "system", "reply"]
-"""Where text came from. `document`: content the user didn't write, such as a tool result."""
+Source = Literal["user", "document", "history", "tool", "system", "reply", "tool_call"]
+"""Where text came from. Input: the user's message, `document`s the server marks, earlier
+`history`, and `tool` results; output: the `reply`, and the strings in each `tool_call`'s
+arguments. `system` text is the operator's, which a reply must not repeat."""
 
 Category = str
 """A short code such as `prompt_injection`. It goes to the audit log and the decision."""

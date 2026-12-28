@@ -11,7 +11,16 @@ from typing import Any
 import httpx
 import pytest
 
-from eap_contracts import Context, Message, Principal, ProviderError, StreamChunk, StreamingProvider
+from eap_contracts import (
+    Context,
+    Message,
+    Principal,
+    ProviderError,
+    StreamChunk,
+    StreamingProvider,
+    ToolCall,
+    ToolSpec,
+)
 from eap_gateway import load_gateway
 from eap_provider_hosted import (
     ANTHROPIC,
@@ -141,12 +150,23 @@ def test_statuses(adapter: Adapter, status: int, kind: str) -> None:
         assert len(vendor.requests) == 1  # no retry, and no redirect
 
 
+CALL = ToolCall(id="call-1", name="tickets.search")
+WITH_TOOLS = [
+    ([Message(role="user", content="x"), Message(role="tool", content="y", tool_call_id="c")], ()),
+    ([Message(role="assistant", content="", tool_calls=(CALL,))], ()),
+    ([Message(role="user", content="x")], (ToolSpec(name="tickets.search"),)),
+]
+
+
 @pytest.mark.parametrize("adapter", [AnthropicProvider, GeminiProvider])
-def test_tool_messages_are_refused_before_sending(adapter: Adapter) -> None:
+@pytest.mark.parametrize(("messages", "tools"), WITH_TOOLS)
+def test_tools_are_refused_before_sending(
+    adapter: Adapter, messages: list[Message], tools: tuple[ToolSpec]
+) -> None:
     vendor = FakeVendor(httpx.Response(200))
-    messages = [Message(role="user", content="x"), Message(role="tool", content="y")]
-    assert failing(lambda: asyncio.run(vendor.provider(adapter).complete(messages))) == "invalid"
-    run = vendor.provider(adapter).stream(messages)
+    run_whole = vendor.provider(adapter).complete(messages, tools)
+    assert failing(lambda: asyncio.run(run_whole)) == "invalid"
+    run = vendor.provider(adapter).stream(messages, tools)
     assert failing(lambda: asyncio.run(collect(run))) == "invalid"
     assert vendor.requests == []
 

@@ -1,5 +1,5 @@
 """Agent / Tool Gateway: interface stub."""
 
-from eap_tool_gateway.layer import AllowlistToolGateway, ToolCall, ToolDenied, ToolGateway
+from eap_tool_gateway.layer import AllowlistToolGateway, ToolDenied, ToolGateway
 
-__all__ = ["AllowlistToolGateway", "ToolCall", "ToolDenied", "ToolGateway"]
+__all__ = ["AllowlistToolGateway", "ToolDenied", "ToolGateway"]

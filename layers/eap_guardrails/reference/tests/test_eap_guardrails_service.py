@@ -11,7 +11,7 @@ import httpx
 import pytest
 from fastapi import FastAPI
 
-from eap_contracts import Completion, Message, StreamChunk
+from eap_contracts import Completion, Message, StreamChunk, ToolSpec
 from eap_gateway import AdmitLayer, Gateway, GatewayConfig, InMemoryLimiter
 from eap_gateway.keys import Caller, InMemoryKeys, hash_key
 from eap_gateway.service import create_app
@@ -40,10 +40,14 @@ class Scripted:
     def __init__(self, *pieces: str) -> None:
         self.pieces = pieces
 
-    async def complete(self, messages: Sequence[Message]) -> Completion:
+    async def complete(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> Completion:
         return Completion(text="".join(self.pieces))
 
-    async def stream(self, messages: Sequence[Message]) -> AsyncGenerator[StreamChunk, None]:
+    async def stream(
+        self, messages: Sequence[Message], tools: Sequence[ToolSpec] = ()
+    ) -> AsyncGenerator[StreamChunk, None]:
         for piece in self.pieces:
             yield StreamChunk(text=piece)
 
