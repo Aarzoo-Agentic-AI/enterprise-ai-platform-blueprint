@@ -1,6 +1,6 @@
 # Agent / Tool Gateway: Design
 
-Designed in v0.2, built in v0.3 with an agentic reference solution. Nothing here runs yet: the code is an interface stub.
+Designed in v0.2, built in v0.3 with an agentic reference solution. Part 1 of the code runs ([reference/](reference/), Day 24): the registry, the allowlist, the argument checks, the limits, the runner for tools in the process, and the audit record. Approval, the data guard, MCP servers, and sandboxes are designed here and come in part 2.
 
 ## Goals and non-goals
 
@@ -112,6 +112,8 @@ Arguments are model output, so they are untrusted. Each call is checked against 
 
 A failed check refuses the call with `arguments_invalid` and the name of the rule, never the value. The model can try again; the limits stop it from trying forever.
 
+In the code, the schema is checked with [`jsonschema`](https://pypi.org/project/jsonschema/) (4.26.0, MIT, checked 2026-12-28), as JSON Schema 2020-12. Each object the schema defines, at the top and under `properties`, `items`, `prefixItems`, and `$defs`, refuses properties it doesn't list; a schema that sets `additionalProperties` to anything but `false` there isn't loaded. Branches of `allOf`, `anyOf`, and the like aren't closed, because they narrow an object rather than define it, and closing them would refuse every argument a branch doesn't name. A `$ref` must point inside the schema, so nothing is fetched. `format` isn't checked; use `pattern`. The rule's name is `schema.` and the schema keyword that failed, such as `schema.required`, or the argument and its rule, such as `to.hosts`. A rule on a list applies to each item. `hosts` takes `http` and `https` URLs, with no user part and no backslash, and single email addresses, and matches the host exactly; `paths` takes absolute POSIX paths.
+
 ## Personal data in arguments
 
 The model sees `<EMAIL_1>`, not the address, so its tool calls carry placeholders too. That is the safe default: a tool that only needs to pass a value along, or doesn't need it at all, never receives it.
@@ -173,24 +175,29 @@ Each tool's network is closed unless its config lists hosts. A sandbox without a
 
 ## Limits
 
-- `calls_per_request` and `calls_per_run` stop loops; the same call with the same arguments three times in a row stops the run with `tool_limit`.
+- `calls_per_request` and `calls_per_run` stop loops; the same call with the same arguments three times in a row (`repeats`) stops the run with `tool_limit`. A stopped run stays stopped: every later call in it is refused.
+- Every call counts, refused or not, so a model that keeps sending bad calls is stopped too. A request is one model reply's calls; a run is what the agent's loop names with one `run_id`, and without one, the request is the run.
+- In the code, counts are kept in memory, per process: two copies of the gateway count separately, and only the latest `runs_tracked` runs are kept. A shared store, as for FinOps' spend, comes when a deployment needs one.
 - Each tool has a timeout; a call that times out is refused, and its sandbox is stopped.
 - Results are limited in size before they go back to the agent.
 - [FinOps](../eap_finops/) meters the model calls a run makes, as today; metering a tool's own cost is designed for v0.3, with the `spend` class.
 
 ## The audit record
 
-One record per tool call, in the same chain as the requests, with the fields [Observability & Audit](../eap_observability/design.md#the-audit-record) checks for their form: request ID, tenant, caller, principal, tool, server, risk class, decision (`allowed`, `refused`, `pending`, `approved`), reason code, approval ID and approver ID, duration. Never the arguments, the result, or a hash of them: a hash of a short value, such as an email address, can be guessed.
+One record per tool call, in the same chain as the requests, with the fields [Observability & Audit](../eap_observability/design.md#the-audit-record) checks for their form: request ID, run ID, tenant, caller, call ID, tool, server, risk class, decision (`allowed`, `refused`; `pending` and `approved` come with approval), reason code, the failed rule's name, an error's type, whether the result was cut, approval ID and approver ID (with approval), duration. Never the arguments, the result, or a hash of them: a hash of a short value, such as an email address, can be guessed.
+
+A tool's name is recorded only when the caller may call it; otherwise the record says `unknown.unknown`, because a name the model made up can be any text that fits the form. The gateway doesn't import Observability: it writes to an `AuditWriter` (`append`, `healthy`), and Observability's `ChainWriter` is one, so the solution passes the same writer to both.
 
 ## Configuration
 
-A sketch of `tool_gateway.yaml`; the names may change with the code in v0.3. Server addresses come from this file, which is reviewed like code, never from a request or the model.
+A sketch of `tool_gateway.yaml`. The code reads `limits`, `approval`, `tools` (with `risk`, `timeout_ms`, and `rules`), and `allow` today, as in the [example](reference/examples/tool_gateway.yaml); `servers` and `personal_data` come in part 2, and their names may change. Server addresses come from this file, which is reviewed like code, never from a request or the model.
 
 ```yaml
 tool_gateway:
   limits:
     calls_per_request: 10
     calls_per_run: 50
+    repeats: 3
     result_max_chars: 20000
   approval:
     required_for: [send, irreversible]
@@ -251,9 +258,11 @@ tool_gateway:
 | Approval refused, or no answer in time | Refused with `approval_refused` or `approval_timeout` |
 | A server's tool list changed | Its tools refused with `server_changed` until the pin is updated |
 | Too many calls, or the same call repeated | Refused with `tool_limit`; the run should end |
-| The tool times out or fails | The error's type goes back to the agent, never its text, which can hold data |
+| The tool times out | Refused with `tool_timeout`, a code of this layer |
+| The tool fails, or returns something other than text | Refused with `tool_error`; the error's type goes in the audit record, never its text, which can hold data |
+| A check itself fails | Refused with `check_failed`: what can't be checked doesn't run |
 | The gateway itself is down | No tool calls run; the agent can still answer in text |
-| The audit record can't be written | The call doesn't run, as with the [audit gate](../eap_observability/design.md#failure-behavior) |
+| The audit record can't be written | Calls are refused with `audit_unavailable` while the writer reports itself unhealthy, and the first record that is written lifts it, as with the [audit gate](../eap_observability/design.md#failure-behavior). A call whose own record fails has already run, so its result is returned; a record written before the call runs comes in v0.4 |
 
 ## Threat notes
 

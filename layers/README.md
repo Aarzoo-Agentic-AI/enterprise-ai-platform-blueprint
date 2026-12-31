@@ -10,7 +10,7 @@ One folder per layer, all generated from the same template ([templates/layer/](.
 | `checklist.md` | NFRs, risks and limits, anti-patterns, production-readiness checklist |
 | `reference/` | Interface and minimal runnable skeleton (`eap_<name>` package), tests |
 
-Placeholder ("Planned") layers have only `README.md` and an interface stub in `reference/`, until their design is done: the Agent / Tool Gateway has its design documents, and its code comes in v0.3. Four of them don't run as pipeline layers, so their stub is the interface they need instead: Semantic Cache wraps the model call, Identity & Access runs before the pipeline, the Agent / Tool Gateway sits between an agent and its tools, and Red Teaming runs outside, like a client.
+Placeholder ("Planned") layers have only `README.md` and an interface stub in `reference/`, until their design is done: the Agent / Tool Gateway has its design documents and part 1 of its code, and the rest comes in v0.3. Four of them don't run as pipeline layers, so their stub is the interface they need instead: Semantic Cache wraps the model call, Identity & Access runs before the pipeline, the Agent / Tool Gateway sits between an agent and its tools, and Red Teaming runs outside, like a client.
 
 ## Layer folders
 

@@ -1,0 +1,37 @@
+# An example Tool Gateway config, with synthetic names. The tools themselves, with their
+# descriptions and input schemas, are registered in code; this file sets what the operator
+# decides: each tool's risk class, argument rules and timeout, the limits, and who may call what.
+# Unknown settings are errors, so a typo can't turn a check off.
+tool_gateway:
+  limits:
+    calls_per_request: 10   # the tool calls of one model reply
+    calls_per_run: 50       # everything one agent run asks for
+    repeats: 3              # the same call this many times in a row stops the run
+    result_max_chars: 20000
+  approval:
+    # Tools in these classes wait for a person. Approval comes on Day 25; until then the
+    # gateway refuses to load them.
+    required_for: [send, irreversible]
+    timeout_s: 300
+  tools:
+    tickets.search:
+      risk: read
+      rules:
+        status: {pattern: "open|closed|pending"}
+    tickets.create:
+      risk: write
+      timeout_ms: 2000
+      rules:
+        priority: {min: 1, max: 4}
+    kb.read:
+      risk: read
+      rules:
+        path: {paths: [/kb/public/]}
+    status.check:
+      risk: read
+      rules:
+        url: {hosts: [status.example.com]}
+  allow:
+    tenant-a:
+      helpdesk-agent: [tickets.search, tickets.create, kb.read]
+      supervisor: [tickets.search, tickets.create, kb.read, status.check]

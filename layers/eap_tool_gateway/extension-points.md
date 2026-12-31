@@ -1,17 +1,17 @@
 # Agent / Tool Gateway: Extension Points
 
-Designed in v0.2; the code comes in v0.3. The interfaces below are the plan, and may change with the code. Today's [stub](reference/src/eap_tool_gateway/layer.py) has `ToolGateway` and `ToolDenied`; `ToolCall`, `ToolResult`, and the refusal reasons are in the shared contracts ([ADR-0005](../../adr/0005-tool-calls.md)).
+Designed in v0.2; the code comes in v0.3, in two parts. Part 1 is in [reference/](reference/src/eap_tool_gateway/gateway.py): `ToolGateway`, `AllowlistToolGateway`, `Tool`, and `AuditWriter`. The other interfaces below are the plan, and may change with part 2. `ToolCall`, `ToolResult`, and the refusal reasons are in the shared contracts ([ADR-0005](../../adr/0005-tool-calls.md)).
 
 ## What you can replace or add
 
-| Extension point | Interface (planned) | Default in the design | Examples of what to plug in |
+| Extension point | Interface | Default in the design | Examples of what to plug in |
 |---|---|---|---|
-| Tools in the process | `Tool`: a name, an input schema, and `async run(arguments)` | None | Read-only tools you wrote |
-| Runners | `Runner`: runs one call for a tool, where its config says | Container for local MCP servers; HTTP for remote ones | gVisor, a microVM such as Firecracker, a proxy such as Docker's or Microsoft's MCP gateway |
-| Argument rules | `ArgumentRule`: checks one argument, returns a rule name on failure | `hosts`, `paths`, `max`, `min`, `pattern` | A customer ID that must belong to the tenant |
-| Approvers | `Approver`: receives a pending call, answers approved or refused | None: every call that needs a person is refused until one is set | The application's own confirmation screen, a ticket queue, a chat message to a second person |
+| Tools in the process | `Tool(spec, run)`: a `ToolSpec` with the name, description, and input schema, and `async run(arguments) -> str`. Built in part 1 | None | Read-only tools you wrote |
+| Runners | `Runner` (planned): runs one call for a tool, where its config says | Container for local MCP servers; HTTP for remote ones | gVisor, a microVM such as Firecracker, a proxy such as Docker's or Microsoft's MCP gateway |
+| Argument rules | The built-in rules are in part 1; a plug-in interface for your own is planned | `hosts`, `paths`, `max`, `min`, `pattern` | A customer ID that must belong to the tenant |
+| Approvers | `Approver` (planned): receives a pending call, answers approved or refused | None: every call that needs a person is refused until one is set | The application's own confirmation screen, a ticket queue, a chat message to a second person |
 | Server review | A command that lists a server's tools and prints the hash to pin | `python -m eap_tool_gateway pin SERVER` (planned) | A scanner such as Snyk Agent Scan, in a sandbox, before the pin |
-| Audit sink | The [Observability & Audit](../eap_observability/extension-points.md) chain | The platform's audit chain | Anything that layer accepts |
+| Audit sink | `AuditWriter`: `append(record)` and `healthy()`. Built in part 1 | The platform's audit chain: Observability's `ChainWriter` fits, passed in code | Anything [Observability & Audit](../eap_observability/extension-points.md) accepts |
 
 ## Worked example: adding an MCP server
 
@@ -51,6 +51,35 @@ Planned; the commands and names come with the code in v0.3. The steps don't chan
 4. **Test it** with calls that must be refused as well as one that must run: another role, an extra argument, a host not listed, a placeholder from another scope. The v0.3 reference solution will have these as Evaluation suites.
 
 When the server is updated, the hash no longer matches and its tools are refused with `server_changed`. Review the new list and pin it again; never turn the check off to get past it.
+
+## Adding a tool in the process
+
+Built in part 1. The tool's code gives what the model is told; the config gives what the operator decides. A tool needs both, or the gateway doesn't start:
+
+```python
+from eap_contracts import ToolSpec
+from eap_tool_gateway import Tool, load_tool_gateway
+
+
+async def search(arguments: dict) -> str:
+    return "T-1: printer offline"  # text only; the gateway cuts it to result_max_chars
+
+
+tools = [
+    Tool(
+        ToolSpec(
+            name="tickets.search",
+            description="Search open tickets.",
+            input_schema={"type": "object", "properties": {"query": {"type": "string"}}},
+        ),
+        search,
+    )
+]
+gateway = load_tool_gateway("tool_gateway.yaml", tools, audit=writer)  # writer: an AuditWriter
+result = await gateway.call("tenant-a", principal, request_id, tool_call, run_id=run_id)
+```
+
+`gateway.allowed(tenant, principal)` gives the tools to put in `Context.tools`. A refusal comes back as a `ToolResult` with `refused` set, so the agent's loop passes it to the model like any result.
 
 ## Rules for plug-ins
 

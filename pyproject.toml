@@ -15,6 +15,7 @@ dev = [
     "pyarrow>=18",  # reads the Gretel PII dataset in the sanitization benchmark
     "pytest>=8",
     "ruff>=0.6",
+    "types-jsonschema>=4",
     "types-PyYAML>=6",
 ]
 

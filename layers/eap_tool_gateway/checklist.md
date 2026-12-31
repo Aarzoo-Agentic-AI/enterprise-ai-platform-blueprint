@@ -1,6 +1,6 @@
 # Agent / Tool Gateway: Checklist
 
-Targets for the code in v0.3. Nothing is measured yet.
+Targets for the code in v0.3. Part 1 of the code is in; nothing is measured yet: the time per call is measured once the whole path runs, with part 2.
 
 ## Non-functional requirements
 
