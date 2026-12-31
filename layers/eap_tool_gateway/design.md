@@ -1,6 +1,6 @@
 # Agent / Tool Gateway: Design
 
-Designed in v0.2, built in v0.3 with an agentic reference solution. Part 1 of the code runs ([reference/](reference/), Day 24): the registry, the allowlist, the argument checks, the limits, the runner for tools in the process, and the audit record. Approval, the data guard, MCP servers, and sandboxes are designed here and come in part 2.
+Designed in v0.2, built in v0.3 with an agentic reference solution. The code ([reference/](reference/)) runs the registry, the allowlist, the argument checks, the limits, the runner for tools in the process, and the audit record (Day 24), and approval and the data guard (Day 25). MCP servers and sandboxes are designed here and come next.
 
 ## Goals and non-goals
 
@@ -57,16 +57,16 @@ The result goes back into the next pipeline request as a `tool` message with the
 
 ```mermaid
 flowchart LR
-    In[Tool call] --> R[Registry]
+    In[Tool call] --> LM[Limits]
+    LM --> R[Registry]
     R --> L[Allowlist]
-    L --> V[Argument checks]
-    V --> D[Data guard]
-    D --> AP[Approval]
-    AP --> LM[Limits]
-    LM --> X[Runner: in process, sandbox, MCP]
+    L --> D[Data guard]
+    D --> V[Argument checks]
+    V --> AP[Approval]
+    AP --> X[Runner: in process, sandbox, MCP]
     X --> RS[Result handler]
     RS --> Out[Result or refusal]
-    L & V & AP & LM & RS --> AU[(Audit record)]
+    LM & L & V & AP & RS --> AU[(Audit record)]
 ```
 
 | Component | Responsibility |
@@ -128,17 +128,20 @@ Some tools need the real value: an email tool needs the address. For those, the 
 
 Values come from the vault scope of the request or session the call belongs to, which the gateway gets from the server side, never from the call. A placeholder from another scope stays a placeholder. Values are never restored into a URL, as in [Sanitization](../eap_sanitization/design.md#tokens-and-the-vault). A placeholder in an argument that isn't listed stays as it is, and is recorded as a finding, because it shows the model trying to pass data where it wasn't expected.
 
+In the code, the data guard comes before the argument checks, so the schema and the rules check what the tool will receive: a `hosts` rule on `to` checks the real address, not `<EMAIL_1>`. A refusal still names the rule, never the value. Values are read only for a tool that lists arguments, and only from the session scope (tenant, user, and the session ID the agent's runtime passes), because a request's scope is deleted when its reply is restored. Without a session, a vault, or a value in that scope, the placeholder stays. Only top-level string arguments are restored. `text` doesn't restore a placeholder in a word that contains a scheme (`https:`, `mailto:`), `www.`, or a Markdown link's `](`. The vault's reader, `VaultReader`, and `Scope` are shared types in `eap_contracts` ([ADR-0005](../../adr/0005-tool-calls.md#addendum-the-vaults-reader-2026-12-30)), so the gateway reads Sanitization's vault without importing it. The audit record counts the placeholders restored and kept, never which ones.
+
 Results can hold new personal data, such as a customer record. The gateway passes them on as they are; Sanitization replaces the data in the next request, before the model sees it.
 
 ## Approval by a person
 
-By default, calls in the classes `send` and `irreversible` wait for a person; `required_for` in the config changes the list, and many teams add `spend`. A call that waits gets the ID of a pending approval, and the agent's runtime asks the person through the application.
+By default, calls in the classes `send` and `irreversible` wait for a person; `required_for` in the config changes the list, and many teams add `spend`. A call that waits goes, with the ID of a pending approval, to the `Approver` the application gives the gateway, which asks the person; the gateway waits for the answer up to `timeout_s`, and the agent's run waits with it.
 
 - **What the approver sees:** the tool, its server, its risk class, and the arguments as the tool will receive them. Restored values are shown only to an approver who may see them, which is the user themself; another approver sees placeholders.
 - **Bound to the call:** an approval is for one call with exactly those arguments, once. A changed argument needs a new approval.
 - **Never written by the model:** the approver sees the call itself, not a summary the model wrote of it.
 - **No answer is no:** a call nobody approves within `timeout_s` is refused with `approval_timeout`.
-- **Who approves:** the user, or a second person for classes the config names. The audit record keeps the approver's ID and the decision.
+- **Who approves:** the user, or for the classes in `second_person_for`, someone other than the user. The audit record keeps the approver's ID and what became of the approval: `approved`, `refused`, `timeout`, or `unavailable` when no one could be asked.
+- **In the code:** an answer must carry the pending call's ID, or it counts as no. The approver gets the arguments from `arguments_for(person)`, which gives real values to the user only, and a copy, so changing what was shown doesn't change what runs. An approver that fails, or isn't given, means no.
 
 Approval doesn't make a call safe; it moves the decision to a person. People who approve many calls stop reading them, so approval belongs on the few calls that matter, and the [checklist](checklist.md#risks-and-limits) asks for its rate to be watched.
 
@@ -184,13 +187,13 @@ Each tool's network is closed unless its config lists hosts. A sandbox without a
 
 ## The audit record
 
-One record per tool call, in the same chain as the requests, with the fields [Observability & Audit](../eap_observability/design.md#the-audit-record) checks for their form: request ID, run ID, tenant, caller, call ID, tool, server, risk class, decision (`allowed`, `refused`; `pending` and `approved` come with approval), reason code, the failed rule's name, an error's type, whether the result was cut, approval ID and approver ID (with approval), duration. Never the arguments, the result, or a hash of them: a hash of a short value, such as an email address, can be guessed.
+One record per tool call, in the same chain as the requests, with the fields [Observability & Audit](../eap_observability/design.md#the-audit-record) checks for their form: request ID, run ID, tenant, caller, call ID, tool, server, risk class, decision (`allowed` or `refused`), reason code, the failed rule's name, an error's type, whether the result was cut, what became of an approval, the approval ID and the approver ID, the number of placeholders restored and kept, duration. Never the arguments, the result, or a hash of them: a hash of a short value, such as an email address, can be guessed.
 
 A tool's name is recorded only when the caller may call it; otherwise the record says `unknown.unknown`, because a name the model made up can be any text that fits the form. The gateway doesn't import Observability: it writes to an `AuditWriter` (`append`, `healthy`), and Observability's `ChainWriter` is one, so the solution passes the same writer to both.
 
 ## Configuration
 
-A sketch of `tool_gateway.yaml`. The code reads `limits`, `approval`, `tools` (with `risk`, `timeout_ms`, and `rules`), and `allow` today, as in the [example](reference/examples/tool_gateway.yaml); `servers` and `personal_data` come in part 2, and their names may change. Server addresses come from this file, which is reviewed like code, never from a request or the model.
+A sketch of `tool_gateway.yaml`. The code reads `limits`, `approval`, `tools` (with `risk`, `timeout_ms`, `rules`, and `personal_data`), and `allow` today, as in the [example](reference/examples/tool_gateway.yaml); `servers` comes next, and its names may change. Server addresses come from this file, which is reviewed like code, never from a request or the model.
 
 ```yaml
 tool_gateway:
@@ -201,6 +204,7 @@ tool_gateway:
     result_max_chars: 20000
   approval:
     required_for: [send, irreversible]
+    second_person_for: []
     timeout_s: 300
   servers:
     crm:                              # a local MCP server

@@ -9,9 +9,9 @@ tool_gateway:
     repeats: 3              # the same call this many times in a row stops the run
     result_max_chars: 20000
   approval:
-    # Tools in these classes wait for a person. Approval comes on Day 25; until then the
-    # gateway refuses to load them.
+    # Tools in these classes wait for a person; no answer in time is no.
     required_for: [send, irreversible]
+    second_person_for: []   # classes the user can't approve themself
     timeout_s: 300
   tools:
     tickets.search:
@@ -31,7 +31,20 @@ tool_gateway:
       risk: read
       rules:
         url: {hosts: [status.example.com]}
+    accounts.find:
+      risk: read
+      # The real address, in place of a placeholder such as <EMAIL_1>, for this argument only.
+      personal_data: {email: value}
+      rules:
+        email: {hosts: [example.com]}
+    mail.send:
+      risk: send            # waits for a person
+      rules:
+        to: {hosts: [example.com]}
+      # `text` restores placeholders inside the body, never inside a link, and only for a
+      # tool that waits for a person.
+      personal_data: {to: value, body: text}
   allow:
     tenant-a:
-      helpdesk-agent: [tickets.search, tickets.create, kb.read]
+      helpdesk-agent: [tickets.search, tickets.create, kb.read, accounts.find, mail.send]
       supervisor: [tickets.search, tickets.create, kb.read, status.check]

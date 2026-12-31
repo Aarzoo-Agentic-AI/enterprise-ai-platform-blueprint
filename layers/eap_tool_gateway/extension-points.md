@@ -1,6 +1,6 @@
 # Agent / Tool Gateway: Extension Points
 
-Designed in v0.2; the code comes in v0.3, in two parts. Part 1 is in [reference/](reference/src/eap_tool_gateway/gateway.py): `ToolGateway`, `AllowlistToolGateway`, `Tool`, and `AuditWriter`. The other interfaces below are the plan, and may change with part 2. `ToolCall`, `ToolResult`, and the refusal reasons are in the shared contracts ([ADR-0005](../../adr/0005-tool-calls.md)).
+Designed in v0.2; the code comes in v0.3. Built so far, in [reference/](reference/src/eap_tool_gateway/gateway.py): `ToolGateway`, `AllowlistToolGateway`, `Tool`, `AuditWriter`, and `Approver`, with the vault read through the shared `VaultReader`. Runners and server review are the plan, and may change with the code. `ToolCall`, `ToolResult`, and the refusal reasons are in the shared contracts ([ADR-0005](../../adr/0005-tool-calls.md)).
 
 ## What you can replace or add
 
@@ -9,7 +9,7 @@ Designed in v0.2; the code comes in v0.3, in two parts. Part 1 is in [reference/
 | Tools in the process | `Tool(spec, run)`: a `ToolSpec` with the name, description, and input schema, and `async run(arguments) -> str`. Built in part 1 | None | Read-only tools you wrote |
 | Runners | `Runner` (planned): runs one call for a tool, where its config says | Container for local MCP servers; HTTP for remote ones | gVisor, a microVM such as Firecracker, a proxy such as Docker's or Microsoft's MCP gateway |
 | Argument rules | The built-in rules are in part 1; a plug-in interface for your own is planned | `hosts`, `paths`, `max`, `min`, `pattern` | A customer ID that must belong to the tenant |
-| Approvers | `Approver` (planned): receives a pending call, answers approved or refused | None: every call that needs a person is refused until one is set | The application's own confirmation screen, a ticket queue, a chat message to a second person |
+| Approvers | `Approver.ask(pending) -> Answer`: receives a pending call, answers approved or refused, with the pending call's ID and the approver's. Built | None: every call that needs a person is refused until one is set | The application's own confirmation screen, a ticket queue, a chat message to a second person |
 | Server review | A command that lists a server's tools and prints the hash to pin | `python -m eap_tool_gateway pin SERVER` (planned) | A scanner such as Snyk Agent Scan, in a sandbox, before the pin |
 | Audit sink | `AuditWriter`: `append(record)` and `healthy()`. Built in part 1 | The platform's audit chain: Observability's `ChainWriter` fits, passed in code | Anything [Observability & Audit](../eap_observability/extension-points.md) accepts |
 
@@ -75,11 +75,14 @@ tools = [
         search,
     )
 ]
-gateway = load_tool_gateway("tool_gateway.yaml", tools, audit=writer)  # writer: an AuditWriter
-result = await gateway.call("tenant-a", principal, request_id, tool_call, run_id=run_id)
+# writer: an AuditWriter; vault: a VaultReader, such as Sanitization's; approver: an Approver
+gateway = load_tool_gateway("tool_gateway.yaml", tools, writer, vault=vault, approver=approver)
+result = await gateway.call(
+    "tenant-a", principal, request_id, tool_call, run_id=run_id, session_id=session_id
+)
 ```
 
-`gateway.allowed(tenant, principal)` gives the tools to put in `Context.tools`. A refusal comes back as a `ToolResult` with `refused` set, so the agent's loop passes it to the model like any result.
+`gateway.allowed(tenant, principal)` gives the tools to put in `Context.tools`. `session_id` is the same session Sanitization uses, set by the application's server: without it, tools get placeholders. A refusal comes back as a `ToolResult` with `refused` set, so the agent's loop passes it to the model like any result.
 
 ## Rules for plug-ins
 

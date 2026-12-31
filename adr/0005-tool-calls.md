@@ -62,3 +62,7 @@ An agent asks a model, the model asks for tool calls, the agent runs them throug
 - The hosted adapters refuse tools until each maps tool calls to its vendor's format, measured with the live check; the mock model calls tools from Day 26.
 - Sanitization doesn't scan the arguments of earlier tool calls in the history. They came from the model, which saw only placeholders; an agent must send them back as the model made them, not with restored values.
 - The audit record and the spans don't record tool calls yet; the Tool Gateway's own record per call comes on Day 24.
+
+## Addendum: the vault's reader (2026-12-30)
+
+The Tool Gateway restores values into the arguments a tool lists, so it reads the vault that Sanitization writes. Layers don't import each other, so `Scope`, a read-only `VaultReader` (`load(scope)`), and `PLACEHOLDER`, the form of a placeholder, move into `eap_contracts`. Sanitization's `Vault` extends `VaultReader` with `put` and `delete`, and Sanitization still exports `Scope`, so nothing that uses it changes. The other option, a copy of the interface in the gateway, would need a cast wherever a solution passes Sanitization's vault to it. Not a breaking change.

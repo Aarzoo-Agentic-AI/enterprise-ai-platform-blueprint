@@ -5,15 +5,17 @@ Not a pipeline layer. The pipeline checks text going to and from the model; tool
 between an agent and its tools, so the gateway sits there. `ToolCall` and `ToolResult` are
 shared types in `eap_contracts` (see adr/0005).
 
-Part 1 (Day 24) runs tools in this process. Approval, placeholders in arguments, MCP servers,
-and sandboxes come on Day 25; until then, tools whose risk class needs approval aren't loaded.
+Runs tools in this process (Day 24), with approval by a person and real values restored only
+into the arguments a tool lists (Day 25). MCP servers and sandboxes come in Day 25's part B.
 """
 
 from __future__ import annotations
 
 import asyncio
+import copy
 import logging
 import time
+import uuid
 from collections.abc import Awaitable, Callable, Iterable
 from dataclasses import dataclass
 from datetime import UTC, datetime
@@ -21,18 +23,24 @@ from pathlib import Path
 from typing import Any, Protocol, runtime_checkable
 
 from eap_contracts import (
+    APPROVAL_REFUSED,
+    APPROVAL_TIMEOUT,
     ARGUMENTS_INVALID,
     AUDIT_UNAVAILABLE,
     TOOL_LIMIT,
     TOOL_NOT_ALLOWED,
     Principal,
+    Scope,
     ToolCall,
     ToolResult,
     ToolSpec,
+    VaultReader,
 )
-from eap_tool_gateway.audit import AuditWriter, Decision, tool_record
-from eap_tool_gateway.checks import ArgumentChecks
+from eap_tool_gateway.approval import Answer, Approver, PendingCall
+from eap_tool_gateway.audit import ApprovalState, AuditWriter, Decision, tool_record
+from eap_tool_gateway.checks import ArgumentChecks, SchemaRefused
 from eap_tool_gateway.config import ToolConfig, ToolGatewayConfig, load_config
+from eap_tool_gateway.dataguard import placeholders_in, restore
 from eap_tool_gateway.limits import CallLimits
 
 logger = logging.getLogger(__name__)
@@ -70,6 +78,7 @@ class ToolGateway(Protocol):
         call: ToolCall,
         *,
         run_id: str | None = None,
+        session_id: str | None = None,
     ) -> ToolResult: ...
 
 
@@ -90,6 +99,17 @@ class _Outcome:
     truncated: bool = False
 
 
+@dataclass
+class _Notes:
+    """What a call's record says beyond its outcome, filled in as the checks go."""
+
+    approval: ApprovalState | None = None
+    approval_id: str | None = None
+    approver: str | None = None
+    restored: int = 0
+    kept: int = 0
+
+
 class AllowlistToolGateway:
     """Allows only the tools listed for the caller's tenant and roles, checks their
     arguments, keeps to the limits, and writes an audit record for every call."""
@@ -99,8 +119,14 @@ class AllowlistToolGateway:
         config: ToolGatewayConfig,
         tools: Iterable[Tool],
         audit: AuditWriter,
+        *,
+        vault: VaultReader | None = None,
+        approver: Approver | None = None,
         now: Callable[[], datetime] = lambda: datetime.now(UTC),
     ) -> None:
+        """`vault` gives real values for the arguments tools list; without one, tools get
+        placeholders. `approver` asks a person; without one, calls that need a person are
+        refused."""
         listed = list(tools)
         given = {tool.spec.name: tool for tool in listed}
         if len(given) != len(listed):
@@ -111,12 +137,13 @@ class AllowlistToolGateway:
             raise ValueError(f"tools in the config with no code: {', '.join(missing)}")
         if unconfigured:
             raise ValueError(f"tools with no config, so no risk class: {', '.join(unconfigured)}")
-        waiting = sorted(
-            name for name, tool in config.tools.items() if tool.risk in config.approval.required_for
-        )
-        if waiting:
-            # Approval comes on Day 25. Until then a tool that needs it isn't loaded at all.
-            raise ValueError(f"tools that need approval, not supported yet: {', '.join(waiting)}")
+        for name, tool in config.tools.items():
+            properties = given[name].spec.input_schema.get("properties", {})
+            for argument in tool.personal_data:
+                if argument not in properties:
+                    raise SchemaRefused(
+                        f"personal_data names an argument the schema doesn't have: {argument}"
+                    )
         self.config = config
         self._entries = {
             name: _Entry(
@@ -126,6 +153,8 @@ class AllowlistToolGateway:
         }
         self._limits = CallLimits(config.limits)
         self._audit = audit
+        self._vault = vault
+        self._approver = approver
         self._now = now
 
     def allowed(self, tenant_id: str, principal: Principal) -> tuple[ToolSpec, ...]:
@@ -143,15 +172,21 @@ class AllowlistToolGateway:
         call: ToolCall,
         *,
         run_id: str | None = None,
+        session_id: str | None = None,
     ) -> ToolResult:
+        """`run_id` names the agent's run, for its limits; `session_id` names the session whose
+        values may be restored. Both come from the agent's runtime, never from the model."""
         start = time.perf_counter()
         run = run_id if run_id is not None else request_id
         entry = self._entries.get(call.name)
+        notes = _Notes(kept=placeholders_in(call.arguments))
         if not self._audit.healthy():
             outcome = _refused(call, AUDIT_UNAVAILABLE)
         else:
             try:
-                outcome = await self._decide(tenant_id, principal, request_id, run, call, entry)
+                outcome = await self._decide(
+                    tenant_id, principal, request_id, run, session_id, call, entry, notes
+                )
             except Exception as error:  # a check failed, not the tool: fail closed
                 logger.warning("tool gateway check failed (%s)", type(error).__name__)
                 outcome = _refused(call, CHECK_FAILED)
@@ -172,6 +207,11 @@ class AllowlistToolGateway:
             rule=outcome.rule,
             error=outcome.error,
             truncated=outcome.truncated,
+            approval=notes.approval,
+            approval_id=notes.approval_id,
+            approver=notes.approver,
+            placeholders_restored=notes.restored,
+            placeholders_kept=notes.kept,
             duration_ms=(time.perf_counter() - start) * 1000,
         )
         try:
@@ -189,23 +229,92 @@ class AllowlistToolGateway:
         principal: Principal,
         request_id: str,
         run_id: str,
+        session_id: str | None,
         call: ToolCall,
         entry: _Entry | None,
+        notes: _Notes,
     ) -> _Outcome:
         if not self._limits.admit(run_id, request_id, call.name, call.arguments):
             return _refused(call, TOOL_LIMIT)
         # Unknown and not allowed get the same refusal, so the agent can't probe what exists.
         if entry is None or call.name not in self._names(tenant_id, principal):
             return _refused(call, TOOL_NOT_ALLOWED)
-        rule = entry.checks.failure(call.arguments)
+        arguments = dict(call.arguments)
+        listed = entry.config.personal_data
+        if listed and self._vault is not None and session_id:
+            scope = Scope(tenant_id, "session", principal.id, session_id)
+            restored = restore(call, listed, await self._vault.load(scope))
+            arguments, notes.restored, notes.kept = (
+                restored.arguments,
+                restored.restored,
+                restored.kept,
+            )
+        # Checked as the tool will receive them, so a `hosts` rule sees the real address.
+        rule = entry.checks.failure(arguments)
         if rule is not None:
             return _refused(call, ARGUMENTS_INVALID, rule)
-        return await self._run(call, entry)
+        if entry.config.risk in self.config.approval.required_for:
+            refusal = await self._approve(
+                tenant_id, principal, request_id, run_id, call, entry, arguments, notes
+            )
+            if refusal is not None:
+                return refusal
+        return await self._run(call, entry, arguments)
 
-    async def _run(self, call: ToolCall, entry: _Entry) -> _Outcome:
+    async def _approve(
+        self,
+        tenant_id: str,
+        principal: Principal,
+        request_id: str,
+        run_id: str,
+        call: ToolCall,
+        entry: _Entry,
+        arguments: dict[str, Any],
+        notes: _Notes,
+    ) -> _Outcome | None:
+        """None if a person approved this exact call; else the refusal."""
+        if self._approver is None:
+            notes.approval = "unavailable"
+            return _refused(call, APPROVAL_REFUSED)
+        risk = entry.config.risk
+        pending = PendingCall(
+            approval_id=uuid.uuid4().hex,
+            tenant_id=tenant_id,
+            requester=principal.id,
+            request_id=request_id,
+            run_id=run_id,
+            tool=call.name,
+            server=call.name.partition(".")[0],
+            risk=risk,
+            second_person=risk in self.config.approval.second_person_for,
+            _shown=dict(call.arguments),
+            _received=arguments,
+        )
+        notes.approval_id = pending.approval_id
+        try:
+            answer = await asyncio.wait_for(
+                self._approver.ask(pending), timeout=self.config.approval.timeout_s
+            )
+        except TimeoutError:
+            notes.approval = "timeout"
+            return _refused(call, APPROVAL_TIMEOUT)
+        except Exception as error:
+            notes.approval = "unavailable"
+            return _refused(call, APPROVAL_REFUSED, error=type(error).__name__)
+        if not isinstance(answer, Answer) or answer.approval_id != pending.approval_id:
+            notes.approval = "refused"  # an answer for another call is no answer for this one
+            return _refused(call, APPROVAL_REFUSED)
+        notes.approver = answer.approver_id
+        if not answer.approved or (pending.second_person and answer.approver_id == principal.id):
+            notes.approval = "refused"
+            return _refused(call, APPROVAL_REFUSED)
+        notes.approval = "approved"
+        return None
+
+    async def _run(self, call: ToolCall, entry: _Entry, arguments: dict[str, Any]) -> _Outcome:
         try:
             content = await asyncio.wait_for(
-                entry.tool.run(dict(call.arguments)), timeout=entry.config.timeout_ms / 1000
+                entry.tool.run(copy.deepcopy(arguments)), timeout=entry.config.timeout_ms / 1000
             )
         except TimeoutError:
             return _refused(call, TOOL_TIMEOUT)
@@ -242,9 +351,12 @@ def load_tool_gateway(
     config: ToolGatewayConfig | str | Path,
     tools: Iterable[Tool],
     audit: AuditWriter,
+    *,
+    vault: VaultReader | None = None,
+    approver: Approver | None = None,
 ) -> AllowlistToolGateway:
     """The gateway from a config file (or a parsed config), with the tools and the audit
-    writer passed in code: a config change can't add code to run or send the records
-    somewhere else."""
+    writer, the vault, and the approver passed in code: a config change can't add code to run,
+    send the records somewhere else, or change who approves."""
     parsed = config if isinstance(config, ToolGatewayConfig) else load_config(config)
-    return AllowlistToolGateway(parsed, tools, audit)
+    return AllowlistToolGateway(parsed, tools, audit, vault=vault, approver=approver)

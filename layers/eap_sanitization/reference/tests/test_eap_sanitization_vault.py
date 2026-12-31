@@ -1,4 +1,5 @@
 import asyncio
+import re
 from collections.abc import Coroutine, Mapping
 from typing import Any
 
@@ -78,3 +79,17 @@ def test_scopes_expire_after_their_last_use() -> None:
     now = 18.0
     assert not load(vault)
     assert not vault._scopes  # the memory is free, too
+
+
+def test_the_vault_is_the_shared_reader_and_scope() -> None:
+    # The Tool Gateway reads values through the shared `VaultReader`, without importing this
+    # layer; mypy checks that this vault fits it.
+    from eap_contracts import PLACEHOLDER, VaultReader
+    from eap_contracts import Scope as SharedScope
+
+    vault = InMemoryVault()
+    reader: VaultReader = vault
+    token = run(vault.put(SCOPE, "EMAIL", "ana@example.com"))
+    assert Scope is SharedScope
+    assert re.fullmatch(PLACEHOLDER, token)
+    assert run(reader.load(SCOPE)) == {token: "ana@example.com"}

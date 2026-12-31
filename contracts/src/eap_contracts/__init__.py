@@ -43,6 +43,7 @@ from eap_contracts.stages import (
     Stage,
 )
 from eap_contracts.tools import ToolCall, ToolResult, ToolSpec
+from eap_contracts.vault import PLACEHOLDER, Scope, VaultReader
 
 __version__ = "0.2.0"
 
@@ -54,6 +55,7 @@ __all__ = [
     "BUDGET_EXCEEDED",
     "LAYER_ERROR",
     "LAYER_TIMEOUT",
+    "PLACEHOLDER",
     "SERVER_CHANGED",
     "TOOL_LIMIT",
     "TOOL_NOT_ALLOWED",
@@ -75,6 +77,7 @@ __all__ = [
     "ProviderError",
     "ProviderErrorKind",
     "Role",
+    "Scope",
     "Stage",
     "StreamChunk",
     "StreamingCall",
@@ -83,6 +86,7 @@ __all__ = [
     "ToolCall",
     "ToolResult",
     "ToolSpec",
+    "VaultReader",
     "Usage",
     "strongest",
     "supports_streaming",

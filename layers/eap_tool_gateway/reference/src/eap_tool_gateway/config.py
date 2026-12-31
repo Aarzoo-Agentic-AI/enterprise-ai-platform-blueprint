@@ -16,6 +16,10 @@ from pydantic import BaseModel, ConfigDict, Field, StringConstraints, model_vali
 RiskClass = Literal["read", "write", "send", "spend", "irreversible"]
 """Set by the operator for each tool, never taken from a tool's own hints."""
 
+PersonalData = Literal["value", "text"]
+"""How an argument may receive personal data: `value`, an argument that is exactly one
+placeholder; `text`, placeholders inside a text, never inside a link."""
+
 ToolName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_-]{1,64}$")]
 """`server.tool`, so no server can offer, or shadow, another server's tool."""
 
@@ -43,7 +47,17 @@ class Limits(_Strict):
 
 class Approval(_Strict):
     required_for: tuple[RiskClass, ...] = ("send", "irreversible")
-    timeout_s: int = Field(default=300, ge=1)
+    """Calls of tools in these classes wait for a person."""
+    second_person_for: tuple[RiskClass, ...] = ()
+    """For these, the user can't approve their own call: someone else must."""
+    timeout_s: float = Field(default=300, gt=0)
+    """No answer in this time is no."""
+
+    @model_validator(mode="after")
+    def _second(self) -> Approval:
+        if not set(self.second_person_for) <= set(self.required_for):
+            raise ValueError("second_person_for names a class that doesn't need approval")
+        return self
 
 
 class ArgumentRule(_Strict):
@@ -81,6 +95,11 @@ class ToolConfig(_Strict):
         Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")], ArgumentRule
     ] = Field(default_factory=dict)
     """Per top-level argument, by name."""
+    personal_data: dict[
+        Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")], PersonalData
+    ] = Field(default_factory=dict)
+    """The top-level arguments that may receive real values instead of placeholders. None by
+    default: a tool gets placeholders."""
 
 
 class ToolGatewayConfig(_Strict):
@@ -92,6 +111,11 @@ class ToolGatewayConfig(_Strict):
 
     @model_validator(mode="after")
     def _known(self) -> ToolGatewayConfig:
+        for name, settings in self.tools.items():
+            waits = settings.risk in self.approval.required_for
+            if "text" in settings.personal_data.values() and not waits:
+                # Values inside a text go wherever the text goes, so a person checks it first.
+                raise ValueError(f"text restoring needs a class that waits for a person: {name}")
         for roles in self.allow.values():
             for tools in roles.values():
                 for tool in tools:

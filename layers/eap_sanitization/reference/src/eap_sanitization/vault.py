@@ -1,4 +1,5 @@
-"""Keeps the token-to-value pairs, separately for each scope."""
+"""Keeps the token-to-value pairs, separately for each scope. `Scope` is a shared type in
+`eap_contracts`, so the Tool Gateway can read values without importing this layer."""
 
 from __future__ import annotations
 
@@ -6,25 +7,18 @@ import time
 from collections import Counter, OrderedDict
 from collections.abc import Callable, Mapping
 from dataclasses import dataclass, field
-from typing import Literal, NamedTuple, Protocol
+from typing import Protocol
+
+from eap_contracts import Scope, VaultReader
+
+__all__ = ["InMemoryVault", "Scope", "Vault"]  # Scope is re-exported for this layer's users
 
 
-class Scope(NamedTuple):
-    """Who may see the values. Two scopes never share anything."""
+class Vault(VaultReader, Protocol):
+    """Reads values back (`load`, from the shared contracts), and also writes and deletes them."""
 
-    tenant_id: str
-    kind: Literal["request", "session"]
-    owner: str  # the principal, for a session
-    id: str  # a random ID for a request, the session ID for a session
-
-
-class Vault(Protocol):
     async def put(self, scope: Scope, label: str, value: str) -> str:
         """Store a value and return its token. The same value gets the same token."""
-        ...
-
-    async def load(self, scope: Scope) -> Mapping[str, str]:
-        """All tokens of a scope with their values, in one call."""
         ...
 
     async def delete(self, scope: Scope) -> None: ...

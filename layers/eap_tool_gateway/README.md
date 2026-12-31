@@ -1,6 +1,6 @@
 # 12 · Agent / Tool Gateway
 
-**Maturity:** ⚪ Planned. The design is done, and part 1 of the code runs: tools in the process, checked and recorded. Part 2 and an agentic reference solution come next, in v0.3.
+**Maturity:** ⚪ Planned. The design is done, and most of the code runs: tools in the process, checked, approved, and recorded, with real values only where a tool lists them. MCP servers, sandboxes, and an agentic reference solution come next, in v0.3.
 
 > Controls which tools an agent may call, with which arguments, and where they run.
 
@@ -10,7 +10,7 @@ Without it, an agent can call any tool it was given with any arguments the model
 
 ## How it works
 
-The first two kinds of refusal run today, in [reference/](reference/), for tools that don't wait for a person; `mail.send` itself loads with part 2, which adds approval. The other rows are designed and come with part 2. Every example is synthetic.
+The first four rows run today, in [reference/](reference/), and the last one in the pipeline; MCP servers come next. Every example is synthetic.
 
 | | Example | Result |
 |---|---|---|
@@ -28,7 +28,7 @@ The first two kinds of refusal run today, in [reference/](reference/), for tools
 | **Where** | Not a pipeline layer: between an agent and its tools. The agent's runtime sends every tool call through it |
 | **Why there** | The pipeline checks text to and from the model; tool calls are actions, and need their own checks |
 | **When it fails** | Closed: the call doesn't run, and the agent gets a refusal code it can report |
-| **Today** | The pipeline carries tool calls ([ADR-0005](../../adr/0005-tool-calls.md)); the gateway runs tools in the process, with allowlists, argument checks, limits, and an audit record per call. No reference solution uses it yet |
+| **Today** | The pipeline carries tool calls ([ADR-0005](../../adr/0005-tool-calls.md)); the gateway runs tools in the process, with allowlists, argument checks, limits, approval, real values only in listed arguments, and an audit record per call. No reference solution uses it yet |
 
 ## Key decisions
 
@@ -64,10 +64,10 @@ The reasons and trade-offs are in [design.md](design.md).
 | [design.md](design.md) | Where it sits, the registry and allowlists, argument checks, personal data in arguments, approval, MCP servers, sandboxes, limits, the audit record, configuration, patterns, decision guide, failure behavior, threat notes, tooling |
 | [extension-points.md](extension-points.md) | Tools, runners, argument rules, approvers, server review, with the worked example: adding an MCP server |
 | [checklist.md](checklist.md) | Targets, risks and limits, anti-patterns, production readiness |
-| [reference/](reference/) | Part 1 of the code: the registry, allowlists, argument checks, limits, the runner for tools in the process, and the audit record; an [example config](reference/examples/tool_gateway.yaml) |
+| [reference/](reference/) | The code so far: the registry, allowlists, argument checks, limits, approval, the data guard, the runner for tools in the process, and the audit record; an [example config](reference/examples/tool_gateway.yaml) |
 
 ## Status and roadmap
 
-- **Now:** part 1 of the code (Day 24). Tools run in the process, and every call is checked against the allowlist, its schema and rules, and the limits, and leaves an audit record. Tools whose risk class needs a person aren't loaded yet.
-- **Done in v0.3:** the contract changes for tool calls ([ADR-0005](../../adr/0005-tool-calls.md)); part 1 of the code.
-- **Next (v0.3):** part 2 on Day 25: approval, placeholders in arguments, pinned MCP servers, and the sandbox options that can be tested offline. Then an IT helpdesk agent as the reference solution, with its Evaluation suites; the threat notes join the platform threat model.
+- **Now:** tools run in the process, and every call is checked against the allowlist, its schema and rules, and the limits, waits for a person if its class needs one, gets real values only in the arguments it lists, and leaves an audit record.
+- **Done in v0.3:** the contract changes for tool calls ([ADR-0005](../../adr/0005-tool-calls.md)); the registry, allowlists, argument checks, limits, and audit record (Day 24); approval and the data guard (Day 25).
+- **Next (v0.3):** pinned MCP servers, refused with `server_changed` when they change; the sandbox options that can be tested offline; the time a call adds. Then an IT helpdesk agent as the reference solution, with its Evaluation suites; the threat notes join the platform threat model.

@@ -96,6 +96,8 @@ def example_tools(ran: Ran) -> list[Tool]:
         ),
         ran.tool("kb.read", {"path": {"type": "string"}}),
         ran.tool("status.check", {"url": {"type": "string"}}),
+        ran.tool("accounts.find", {"email": {"type": "string"}}),
+        ran.tool("mail.send", {"to": {"type": "string"}, "body": {"type": "string"}}),
     ]
 
 
@@ -181,17 +183,11 @@ def test_every_configured_tool_needs_code_and_every_tool_needs_a_config() -> Non
         load_tool_gateway(
             config, [t for t in example_tools(ran) if t.spec.name != "kb.read"], Records()
         )
-    extra = ran.tool("mail.send", {"to": {"type": "string"}})
-    with pytest.raises(ValueError, match="no config, so no risk class: mail.send"):
+    extra = ran.tool("mail.archive", {"id": {"type": "string"}})
+    with pytest.raises(ValueError, match="no config, so no risk class: mail.archive"):
         load_tool_gateway(config, [*example_tools(ran), extra], Records())
     with pytest.raises(ValueError, match="same name"):
         load_tool_gateway(config, [*example_tools(ran), example_tools(ran)[0]], Records())
-
-
-@pytest.mark.parametrize("risk", ["send", "irreversible"])
-def test_tools_that_need_approval_are_not_loaded_yet(risk: str) -> None:
-    with pytest.raises(ValueError, match="need approval"):
-        single(Ran().tool("mail.send", {"to": {"type": "string"}}), risk)
 
 
 def test_a_class_taken_off_the_approval_list_loads() -> None:
@@ -295,7 +291,7 @@ def test_unknown_and_forbidden_tools_get_the_same_refusal(
 def test_roles_add_up_and_the_model_is_told_only_about_allowed_tools() -> None:
     gateway, _, _ = make()
     names = [spec.name for spec in gateway.allowed("tenant-a", AGENT)]
-    assert names == ["kb.read", "tickets.create", "tickets.search"]
+    assert names == ["accounts.find", "kb.read", "mail.send", "tickets.create", "tickets.search"]
     both = Principal(id="p", roles=("helpdesk-agent", "supervisor"))
     assert [s.name for s in gateway.allowed("tenant-a", both)][-1] == "tickets.search"
     assert "status.check" in {s.name for s in gateway.allowed("tenant-a", both)}

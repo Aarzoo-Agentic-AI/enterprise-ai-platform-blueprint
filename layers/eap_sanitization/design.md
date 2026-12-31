@@ -171,6 +171,8 @@ On public data, regex and Presidio miss different things, so the recommended cho
 
 The random ID is used instead of the request ID, so an application that reuses request IDs can't mix users' values. A request's values are deleted as soon as its reply is restored; if the request is blocked, they expire.
 
+`Scope` and the vault's read side, `VaultReader`, are shared types in `eap_contracts`, so the Tool Gateway can restore values into the arguments a tool lists without importing this layer; it reads session scopes only.
+
 The session ID is set by the application's server in `metadata["sanitization"]["session_id"]`, never taken from the user. Without both a principal and a session ID, the scope falls back to `request`. Deterministic tokens per tenant, which would allow joins and analytics, are a documented option and not built: they also let anyone with the tokens link records.
 
 **Altered placeholders.** Models rewrite `<PERSON_1>` as `Person 1`, `[PERSON_1]`, or `PERSON_1`. Detokenize accepts these and similar forms, such as Markdown's `PERSON\_1`, but only for tokens that exist in the scope. A well-formed token it can't restore is left in place and the request is flagged. The cost: an ordinary phrase such as "Person 1" is restored too if that token exists.

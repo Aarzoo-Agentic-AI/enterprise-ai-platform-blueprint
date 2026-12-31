@@ -1,17 +1,20 @@
 """Agent / Tool Gateway: every tool call an agent makes goes through one place, which runs it
-or refuses it by a code. Part 1 of the reference code (Day 24): tools in this process."""
+or refuses it by a code. Tools in this process, approval, and placeholders in arguments."""
 
-from eap_tool_gateway.audit import AuditWriter, tool_record
+from eap_tool_gateway.approval import Answer, Approver, PendingCall
+from eap_tool_gateway.audit import ApprovalState, AuditWriter, tool_record
 from eap_tool_gateway.checks import ArgumentChecks, SchemaRefused, closed_schema
 from eap_tool_gateway.config import (
     Approval,
     ArgumentRule,
     Limits,
+    PersonalData,
     RiskClass,
     ToolConfig,
     ToolGatewayConfig,
     load_config,
 )
+from eap_tool_gateway.dataguard import Restored, restore
 from eap_tool_gateway.gateway import (
     CHECK_FAILED,
     TOOL_ERROR,
@@ -28,11 +31,17 @@ __all__ = [
     "TOOL_ERROR",
     "TOOL_TIMEOUT",
     "AllowlistToolGateway",
+    "Answer",
     "Approval",
+    "ApprovalState",
+    "Approver",
     "ArgumentChecks",
     "ArgumentRule",
     "AuditWriter",
     "Limits",
+    "PendingCall",
+    "PersonalData",
+    "Restored",
     "RiskClass",
     "SchemaRefused",
     "Tool",
@@ -43,5 +52,6 @@ __all__ = [
     "closed_schema",
     "load_config",
     "load_tool_gateway",
+    "restore",
     "tool_record",
 ]

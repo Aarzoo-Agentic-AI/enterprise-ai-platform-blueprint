@@ -19,6 +19,8 @@ RULE = re.compile(r"[A-Za-z0-9_-]{1,64}\.[A-Za-z0-9_]{1,64}")
 ERROR_TYPE = re.compile(r"[A-Za-z_][A-Za-z0-9_]{0,63}")
 
 Decision = Literal["allowed", "refused"]
+ApprovalState = Literal["approved", "refused", "timeout", "unavailable"]
+"""What became of a call that waited for a person; `unavailable` means no one could be asked."""
 
 
 class AuditWriter(Protocol):
@@ -49,6 +51,11 @@ def tool_record(
     rule: str | None = None,
     error: str | None = None,
     truncated: bool = False,
+    approval: ApprovalState | None = None,
+    approval_id: str | None = None,
+    approver: str | None = None,
+    placeholders_restored: int = 0,
+    placeholders_kept: int = 0,
     duration_ms: float,
 ) -> dict[str, Any]:
     server, _, _ = tool.partition(".")
@@ -68,5 +75,9 @@ def tool_record(
         "rule": checked(rule, RULE),
         "error": checked(error, ERROR_TYPE),
         "truncated": truncated,
+        "approval": approval,
+        "approval_id": checked(approval_id, ID),
+        "approver": checked(approver, ID),
+        "placeholders": {"restored": placeholders_restored, "kept": placeholders_kept},
         "duration_ms": round(duration_ms, 2),
     }

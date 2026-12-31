@@ -7,7 +7,7 @@
 | Extension point | Interface | Default in this repo | Examples of what to plug in |
 |---|---|---|---|
 | **Detector** | `Detector.detect(text)` returns spans | `regex` | Presidio, AWS Comprehend, AWS Bedrock Guardrails, Azure Language, your own model |
-| **Vault** | `Vault.put`, `load`, `delete` | In memory | Redis with KMS, HashiCorp Vault, a database |
+| **Vault** | `Vault.put`, `load`, `delete`; `load` is the shared `VaultReader`, which the Tool Gateway uses | In memory | Redis with KMS, HashiCorp Vault, a database |
 | **Strategy per label** | Config: `per_label` | `tokenize` | `mask` for card numbers, `redact` for health details |
 | **Label mapping** | One dictionary per adapter | Common labels | Your own labels, such as `EMPLOYEE_ID` |
 

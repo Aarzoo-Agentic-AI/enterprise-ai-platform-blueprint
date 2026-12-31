@@ -7,10 +7,11 @@ from collections.abc import Iterable, Mapping
 from functools import lru_cache
 from typing import NamedTuple
 
+from eap_contracts import PLACEHOLDER
 from eap_sanitization.links import LONGEST_OPENER, LinkScanner
 
 # A correct token, known or not. At most 34 characters.
-WELL_FORMED = r"<[A-Z][A-Z0-9_]{0,24}_[0-9]{1,6}>"
+WELL_FORMED = PLACEHOLDER
 
 CONTEXT = 2 * LONGEST_OPENER
 
