@@ -1,12 +1,12 @@
 # Agent / Tool Gateway: Checklist
 
-Targets for the code in v0.3. Part 1 of the code is in; nothing is measured yet: the time per call is measured once the whole path runs, with part 2.
+Targets for the code in v0.3. The time a call adds is measured on one computer: see the [benchmark](../../benchmarks/results/tools.md) and [how it is measured](../../benchmarks/README.md#how-the-tool-gateway-is-measured).
 
 ## Non-functional requirements
 
 | Area | Target | Notes |
 |---|---|---|
-| Latency (p95 added per call) | Under 5 ms, without the tool and without waiting for a person | Schema and rule checks, a vault lookup when arguments are listed, an audit record |
+| Latency (p95 added per call) | Under 5 ms, without the tool and without waiting for a person | Schema and rule checks, a vault lookup when arguments are listed, an audit record. Measured: under 0.5 ms on every path, with the hash-chained audit record and with an MCP server in memory |
 | Approval wait | `timeout_s`, 300 by default | No answer is no |
 | Availability | Fails closed | No tool runs while the gateway, the approver, or the audit log is down; the agent can still answer in text |
 | Security | Nothing allowed unless listed; every MCP server pinned | Tools run in a sandbox unless they are your own read-only code |
@@ -19,6 +19,8 @@ Targets for the code in v0.3. Part 1 of the code is in; nothing is measured yet:
 | Allowed tools can still be misused within their rules | An injected call that fits the rules runs | Few tools per role; tight argument rules; `send` and `irreversible` wait for a person |
 | People approve without reading | Approval becomes a click | Approval only on the classes that matter; watch the approval rate, and how fast approvals come |
 | A server changes what a tool does without changing its description | The pin doesn't notice | Prefer servers you run, at pinned versions; remote servers from owners you trust |
+| A server changes its tool list without saying so | The gateway notices only at its next start | Restart the gateway on a schedule; containers by digest, so the server's code can't change under it |
+| A container has no network at all | A server that needs one runs as a process, on the host | An egress proxy with a list per server, designed, not built; run such servers on a separate host |
 | The principal comes from the application | A wrong role gets another role's tools | Identity & Access (Planned); the application's server sets the principal, never text |
 | Tool results carry injected instructions | The model may follow them | Guardrails checks results as their own source; some attacks get through ([CHK-01](../../governance/threat-model.md#attacks-on-the-checks)) |
 | Tools listed for personal data receive real values | Their owners keep them | List as few as possible; check each tool's retention |

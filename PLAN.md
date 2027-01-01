@@ -96,7 +96,7 @@ Existing tools appear as **plug-in options** behind the shared interfaces, not a
 | 09 | **Semantic Cache** | Reuses answers to similar prompts, kept separate per tenant | ⚪ Planned |
 | 10 | **Prompt Registry** | Versioned prompt templates, A/B testing | ⚪ Planned |
 | 11 | **Identity & Access** | SSO/OIDC, API keys, service accounts | ⚪ Planned |
-| 12 | **Agent / Tool Gateway** | Tool allowlists, argument checks, MCP control, sandboxing | ⚪ Planned |
+| 12 | **Agent / Tool Gateway** | Tool allowlists, argument checks, MCP control, sandboxing | 🟢 Reference since v0.3 (designed in v0.2) |
 | 13 | **Red Teaming** | Automated attack suites against the pipeline | ⚪ Planned |
 
 **Future candidates:** Data Residency & Retention, Model Lifecycle / Registry, Human-in-the-Loop Review, RAG with access control.

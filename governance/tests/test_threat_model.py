@@ -14,6 +14,7 @@ LAYERS = [
     "eap_finops",
     "eap_observability",
     "eap_evaluation",
+    "eap_tool_gateway",
 ]
 LINK = re.compile(r"^\[[^\]]+\]\(\.\./layers/(eap_\w+)/design\.md#threat-notes\)$")
 
@@ -43,7 +44,7 @@ def test_every_layer_note_is_in_the_model_word_for_word_once() -> None:
         if row[2] != "Platform"
     )
     wanted = Counter((layer, *note) for layer in LAYERS for note in notes(layer))
-    assert sum(wanted.values()) == 74
+    assert sum(wanted.values()) == 89
     assert found == wanted, {
         "missing or changed": wanted - found,
         "not in a design": found - wanted,

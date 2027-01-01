@@ -6,7 +6,7 @@ between an agent and its tools, so the gateway sits there. `ToolCall` and `ToolR
 shared types in `eap_contracts` (see adr/0005).
 
 Runs tools in this process (Day 24), with approval by a person and real values restored only
-into the arguments a tool lists (Day 25). MCP servers and sandboxes come in Day 25's part B.
+into the arguments a tool lists (Day 25), and tools from pinned MCP servers (`servers`).
 """
 
 from __future__ import annotations
@@ -27,6 +27,7 @@ from eap_contracts import (
     APPROVAL_TIMEOUT,
     ARGUMENTS_INVALID,
     AUDIT_UNAVAILABLE,
+    SERVER_CHANGED,
     TOOL_LIMIT,
     TOOL_NOT_ALLOWED,
     Principal,
@@ -56,16 +57,35 @@ CHECK_FAILED = "check_failed"
 ToolFunction = Callable[[dict[str, Any]], Awaitable[str]]
 
 
+class ServerChanged(Exception):
+    """A server's tool list no longer matches its pin, so its tools don't run."""
+
+
+@runtime_checkable
+class ServerLink(Protocol):
+    """The MCP server a tool comes from, as the gateway sees it."""
+
+    @property
+    def name(self) -> str: ...
+
+    def current(self) -> bool:
+        """True while the server's tool list is the one pinned in the config."""
+        ...
+
+
 @dataclass(frozen=True)
 class Tool:
-    """A tool in this process: what the model is told about it, and the code that runs it.
+    """A tool: what the model is told about it, and the code that runs it.
 
-    The schema and description are part of the code, reviewed with it. The config adds the
-    risk class, the argument rules, and the timeout; a tool needs both to be loaded.
+    A tool in this process has no `server`: its schema and description are part of the code,
+    reviewed with it. A tool from an MCP server links to it, and its schema and description
+    are the ones the server's pin covers. The config adds the risk class, the argument rules,
+    and the timeout; a tool needs both to be loaded.
     """
 
     spec: ToolSpec
     run: ToolFunction
+    server: ServerLink | None = None
 
 
 @runtime_checkable
@@ -137,6 +157,12 @@ class AllowlistToolGateway:
             raise ValueError(f"tools in the config with no code: {', '.join(missing)}")
         if unconfigured:
             raise ValueError(f"tools with no config, so no risk class: {', '.join(unconfigured)}")
+        for name, code in given.items():
+            server = name.partition(".")[0]
+            if server in config.servers and (code.server is None or code.server.name != server):
+                raise ValueError(f"a tool takes the name of an MCP server it isn't from: {name}")
+            if code.server is not None and server not in config.servers:
+                raise ValueError(f"a tool from an MCP server that isn't configured: {name}")
         for name, tool in config.tools.items():
             properties = given[name].spec.input_schema.get("properties", {})
             for argument in tool.personal_data:
@@ -159,9 +185,11 @@ class AllowlistToolGateway:
 
     def allowed(self, tenant_id: str, principal: Principal) -> tuple[ToolSpec, ...]:
         """The tools this caller may call, to put in `Context.tools`: the model is told about
-        no others."""
+        no others, and not about the tools of a server that changed."""
         return tuple(
-            self._entries[name].tool.spec for name in sorted(self._names(tenant_id, principal))
+            self._entries[name].tool.spec
+            for name in sorted(self._names(tenant_id, principal))
+            if _current(self._entries[name].tool)
         )
 
     async def call(
@@ -239,6 +267,9 @@ class AllowlistToolGateway:
         # Unknown and not allowed get the same refusal, so the agent can't probe what exists.
         if entry is None or call.name not in self._names(tenant_id, principal):
             return _refused(call, TOOL_NOT_ALLOWED)
+        # Before any value is restored or anyone is asked: a changed server gets neither.
+        if not _current(entry.tool):
+            return _refused(call, SERVER_CHANGED)
         arguments = dict(call.arguments)
         listed = entry.config.personal_data
         if listed and self._vault is not None and session_id:
@@ -318,6 +349,8 @@ class AllowlistToolGateway:
             )
         except TimeoutError:
             return _refused(call, TOOL_TIMEOUT)
+        except ServerChanged:  # the server changed while the call waited
+            return _refused(call, SERVER_CHANGED)
         except Exception as error:
             return _refused(call, TOOL_ERROR, error=type(error).__name__)
         if not isinstance(content, str):
@@ -330,6 +363,10 @@ class AllowlistToolGateway:
     def _names(self, tenant_id: str, principal: Principal) -> set[str]:
         roles = self.config.allow.get(tenant_id, {})
         return {name for role in principal.roles for name in roles.get(role, ())}
+
+
+def _current(tool: Tool) -> bool:
+    return tool.server is None or tool.server.current()
 
 
 def _refused(

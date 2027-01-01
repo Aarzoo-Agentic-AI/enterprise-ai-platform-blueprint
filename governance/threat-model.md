@@ -6,13 +6,13 @@ Threats to the platform itself: the gateway, the token vault, the stores, the lo
 
 ## Scope
 
-**In scope:** the reference platform as this repository builds it. The HTTP service and its API keys, the pipeline and the six Reference layers (AI Gateway, Sanitization & Tokenization, Guardrails, FinOps, Observability & Audit, Evaluation), the token vault, the spend store, the audit log and its checkpoints, the classifier's model files, the evaluation suites and baseline, the configs, and the code and packages it runs.
+**In scope:** the reference platform as this repository builds it. The HTTP service and its API keys, the pipeline and the seven Reference layers (AI Gateway, Sanitization & Tokenization, Guardrails, FinOps, Observability & Audit, Evaluation, Agent / Tool Gateway), the token vault, the spend store, the audit log and its checkpoints, the classifier's model files, the evaluation suites and baseline, the MCP servers' pins, the configs, and the code and packages it runs.
 
 **Out of scope:**
 
 - The model providers' own systems and how long they keep data: check each provider's terms before a route uses it. The hosted adapters are listed in [providers/README.md](../providers/README.md#hosted).
 - The application in front of the platform: its sign-in, its user interface, and how it stores conversations.
-- Agent tools: the [Agent / Tool Gateway](../layers/eap_tool_gateway/) is Planned. Its design's [threat notes](../layers/eap_tool_gateway/design.md#threat-notes) join this model with its code in v0.3.
+- The tools themselves, and the MCP servers' own code: what a tool does with the values it receives, and what it logs. The [Agent / Tool Gateway](../layers/eap_tool_gateway/) decides which calls reach them, and with which data.
 - The trace backend that spans are exported to, and the write-once store a deployment uses for checkpoints: the [Observability & Audit design](../layers/eap_observability/design.md) says what each must offer.
 - The host, network, and cluster the platform runs on.
 
@@ -30,6 +30,7 @@ Threats to the platform itself: the gateway, the token vault, the stores, the lo
 | Configs, code, and the lockfile | The repository and the deployment | They decide which layers run, which models are used, and every limit |
 | The classifier's model files | Downloaded once into `.eap/models/`, pinned by hash in code | They decide which attacks the classifier stops |
 | Evaluation suites and baseline | The repository: the synthetic sets and each solution's `configs/evaluation.yaml` | They decide what a release must pass |
+| The Tool Gateway's config | `tool_gateway.yaml`: allowlists, risk classes, argument rules, and each MCP server's command and pin | It decides which tools an agent may call, where they run, which calls wait for a person, and which arguments receive real values |
 
 ## Trust boundaries
 
@@ -51,12 +52,14 @@ flowchart LR
         checkpoints[("Checkpoints")]
         models[("Classifier model files")]
         config["Configs and lockfile"]
+        toolgw["Tool Gateway"]
     end
     subgraph third["Third parties"]
         providers["Model providers"]
         cloud["Cloud detectors and checks: off by default"]
         hub["Model hub"]
         traces["Trace backend: optional"]
+        tools["Tools and MCP servers"]
     end
     user --> backend
     attacker -.-> backend
@@ -72,6 +75,8 @@ flowchart LR
     hub -. "5: fetched once, checked by hash" .-> models
     models --> pipeline
     pipeline -. "6: IDs, codes, counts, timings" .-> traces
+    backend -. "each tool call the model asks for" .-> toolgw
+    toolgw -- "7: checked calls; real values only where listed" --> tools
 ```
 
 | # | Boundary | What crosses it | What the platform checks |
@@ -82,6 +87,7 @@ flowchart LR
 | 4 | Operators → configs and code | Routes, limits, budgets, layers, the evaluation baseline | Version control and review; CI pins and checks the lockfile, and runs the release gate with `--strict` |
 | 5 | Model hub → platform | The classifier's model files, once, before the service starts | The SHA-256 of each file, pinned in code, checked each time the check is created; nothing is downloaded while requests run |
 | 6 | Platform → trace backend | Spans and metrics, when the OpenTelemetry extra is turned on | A fixed list of attributes and labels: IDs, codes, counts, and timings, never message text |
+| 7 | Platform → tools and MCP servers | Tool calls, with placeholders except in the arguments a tool lists; results come back | The allowlist per tenant and role, the schema and rules, the limits, a person for `send` and `irreversible`; each server's command and tool list pinned, and local servers in a container with no network by default. Results are untrusted and go back through the pipeline's input checks |
 
 Text from documents, web pages, and model replies is treated as untrusted even when it arrives through the application.
 
@@ -96,8 +102,11 @@ Ranked by judgment, not scored: how likely each is in a typical deployment, and 
 5. **An audit trail that can be changed** ([LOG-05](#logs-and-the-audit-trail)). The reference chains its records and signs checkpoints, but keeps both on the same host. Put the checkpoints in write-once storage and the key in a KMS ([LOG-06](#logs-and-the-audit-trail), [LOG-07](#logs-and-the-audit-trail)).
 6. **Spend counted by each copy of the service** ([FIN-02](#budgets-and-spend)). With the in-memory store, budgets don't hold across copies. Use a shared store.
 7. **The platform trusts the application's user ID** ([ACC-07](#access-and-keys)). The vault's scopes and any per-user rule depend on it. Identity & Access is Planned.
+8. **Injected instructions that act through tools** ([AGT-01](#agent-tools), [AGT-10](#agent-tools)). An injected call that fits a tool's rules runs, or waits for a person who may approve it without reading. Keep few tools per role and tight rules, and watch the approval rate.
 
 Reviewed on 2026-12-13, after the classifier, the audit chain, and the release gate were added: the order is unchanged. The classifier lowers risk 2 only where it is turned on, and the audit chain doesn't lower risk 5 while its checkpoints stay on the same host. The release gate finds when a change makes the checks worse; it doesn't make them catch more, and its cases are the easier ones ([EVL-02](#release-checks)).
+
+Reviewed again on 2026-12-31, when the Agent / Tool Gateway became Reference: its main risk joins at 8, below the risks every request faces, because it applies only where an agent calls tools. The full review is on Day 30.
 
 ## Threats by target
 
@@ -243,6 +252,28 @@ The code, packages, and settings the platform runs.
 | SUP-04 | One layer, or a package it uses, is compromised and reads every request | Platform | Pipeline | Layers are code chosen in the config; few dependencies, pinned in the lockfile | **High.** Every layer runs in the same process and sees the whole request; layers before Sanitization see raw personal data. Nothing isolates one layer from another |
 | SUP-05 | The repository, the CI, or the lockfile is tampered with | Platform | Repository, CI | CI pins its actions to exact commits, fails if `uv.lock` doesn't match, and scans for secrets with gitleaks; it runs only when started by hand | Access to the GitHub account; no signed commits or software bill of materials |
 | SUP-06 | The classifier's model files are replaced, or a config names another model | [Guardrails](../layers/eap_guardrails/design.md#threat-notes) | Classifier | Pinned in code by commit and the SHA-256 of each file, checked each time the check is created; fetched once, never while requests run | The pinned model itself, whose training data is partly unknown |
+
+### Agent tools
+
+The tools an agent calls, the MCP servers that offer them, and the people who approve the calls.
+
+| ID | Threat | From | Where it applies | Mitigation | Remaining risk |
+|---|---|---|---|---|---|
+| AGT-01 | Injected instructions make the agent call a tool to send data out | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Allowlist, arguments | Tools allowed per role; hosts listed per argument and per sandbox; `send` waits for a person | Misuse within what a tool is allowed; approvers who approve without reading |
+| AGT-02 | Hidden instructions in a tool's description | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | MCP servers | Descriptions printed by `pin` for review, with Guardrails' checks and by a person, when the server is added; kept fixed by the pin | Instructions the review misses |
+| AGT-03 | A server changes its tools after review | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | MCP servers | The tool list's hash checked at start and at every change notice; a list that differs, or can't be checked, refuses the server's tools until a restart with a reviewed pin | A server that changes behavior without changing its descriptions, or changes its list without saying so |
+| AGT-04 | One server's tool shadows another's | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Registry | Names are `server.tool` and unique | – |
+| AGT-05 | Injected instructions in a tool result | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Results | Results reach the model only as `tool` messages, checked by Guardrails as their own source; size limit | What the input checks miss (CHK-01) |
+| AGT-06 | Arguments that reach other files or addresses: `..` in paths, internal URLs | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Argument checks | JSON Schema with no extra properties; host and path rules, applied after resolving the path | Tools without rules for the arguments that matter |
+| AGT-07 | Personal data restored into a third party's tool | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Data guard | Placeholders by default; only listed arguments, from the user's own scope, never inside URLs | Listed tools receive real data, and keep it as long as their owner does |
+| AGT-08 | The gateway's credential used for a user who may not use it (confused deputy) | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | MCP servers | No tokens passed through; a credential per server with only the access its listed tools need; the allowlist and scopes decide per user | One credential still acts for many users |
+| AGT-09 | A local server runs harmful code on the host | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Runner | The exact command, or an image by its digest; by default in a container with no network, a read-only file system, no privileges, and only the variables it names | Escapes from a container; servers run as a process; choose gVisor or a microVM |
+| AGT-10 | Approval given without reading, or for a call other than the one shown | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Approval | The call itself shown, never a summary by the model; bound to its exact arguments, once; no answer is no | People who approve many calls |
+| AGT-11 | Loops and runaway calls | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Limits | Calls per request and per run; repeated calls stopped; timeouts; FinOps budgets for the model calls | Cost within the limits; a tool's own cost until it is metered |
+| AGT-12 | A tool's hints trusted as its risk | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Registry | Risk class set by the operator; hints ignored, as the specification requires | A wrong class in the config |
+| AGT-13 | Arguments or results in logs and the audit trail | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Audit record | Tool, decision, and codes only; errors by type | The tool's own logs |
+| AGT-14 | A server uses sampling or elicitation to reach the model or the user | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | MCP servers | Never offered: the client sets no sampling, elicitation, or roots handler, so a server that asks gets an error | – |
+| AGT-15 | The application names the user, so roles can be claimed | [Agent / Tool Gateway](../layers/eap_tool_gateway/design.md#threat-notes) | Allowlist | Roles from the principal the application's server sets, never from text | Until Identity & Access exists (ACC-07) |
 
 ### Release checks
 

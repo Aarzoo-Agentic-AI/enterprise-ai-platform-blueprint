@@ -1,5 +1,6 @@
 """Agent / Tool Gateway: every tool call an agent makes goes through one place, which runs it
-or refuses it by a code. Tools in this process, approval, and placeholders in arguments."""
+or refuses it by a code. Tools in this process and from pinned MCP servers, approval, and
+placeholders in arguments. Connecting to MCP servers needs the `mcp` extra."""
 
 from eap_tool_gateway.approval import Answer, Approver, PendingCall
 from eap_tool_gateway.audit import ApprovalState, AuditWriter, tool_record
@@ -10,6 +11,7 @@ from eap_tool_gateway.config import (
     Limits,
     PersonalData,
     RiskClass,
+    ServerConfig,
     ToolConfig,
     ToolGatewayConfig,
     load_config,
@@ -20,10 +22,23 @@ from eap_tool_gateway.gateway import (
     TOOL_ERROR,
     TOOL_TIMEOUT,
     AllowlistToolGateway,
+    ServerChanged,
+    ServerLink,
     Tool,
     ToolFunction,
     ToolGateway,
     load_tool_gateway,
+)
+from eap_tool_gateway.servers import (
+    Launch,
+    McpServer,
+    McpServers,
+    ToolReportedError,
+    UnsupportedContent,
+    canonical_tools,
+    launch,
+    list_tools,
+    tools_digest,
 )
 
 __all__ = [
@@ -38,20 +53,32 @@ __all__ = [
     "ArgumentChecks",
     "ArgumentRule",
     "AuditWriter",
+    "Launch",
     "Limits",
+    "McpServer",
+    "McpServers",
     "PendingCall",
     "PersonalData",
     "Restored",
     "RiskClass",
     "SchemaRefused",
+    "ServerChanged",
+    "ServerConfig",
+    "ServerLink",
     "Tool",
     "ToolConfig",
     "ToolFunction",
     "ToolGateway",
     "ToolGatewayConfig",
+    "ToolReportedError",
+    "UnsupportedContent",
+    "canonical_tools",
     "closed_schema",
+    "launch",
+    "list_tools",
     "load_config",
     "load_tool_gateway",
     "restore",
     "tool_record",
+    "tools_digest",
 ]

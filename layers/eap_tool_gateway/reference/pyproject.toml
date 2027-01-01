@@ -1,6 +1,6 @@
 [project]
 name = "eap-tool-gateway"
-version = "0.0.1"
+version = "0.1.0"
 description = "Agent / Tool Gateway: reference code for the Enterprise AI Platform Blueprint"
 requires-python = ">=3.12"
 # A layer depends on the shared contracts and on no other layer.
@@ -14,6 +14,11 @@ dependencies = [
 
 [project.optional-dependencies]
 # Optional plug-ins are installed as extras, e.g. `uv sync --extra <name>`.
+mcp = [
+    # The official MCP SDK, to connect to MCP servers. MIT; 2.4.1 uploaded 2026-12-23,
+    # checked on PyPI on 2026-12-31.
+    "mcp>=2.4.1,<3",
+]
 
 [tool.uv.sources]
 eap-contracts = { workspace = true }

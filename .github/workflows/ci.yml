@@ -39,8 +39,9 @@ jobs:
           version: "0.12.15"
       - name: Install
         # The OpenTelemetry extra is small and pure Python, so its adapter is type-checked and
-        # tested here too. Presidio isn't installed: its tests are skipped.
-        run: uv sync --all-packages --extra otel
+        # tested here too, and so is the MCP SDK, for the Tool Gateway's MCP servers and its
+        # benchmark test. Presidio isn't installed: its tests are skipped.
+        run: uv sync --all-packages --extra otel --extra mcp
       - name: Lint and types
         run: uv run tasks.py lint
       - name: Links

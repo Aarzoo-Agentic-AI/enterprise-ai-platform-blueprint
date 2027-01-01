@@ -19,18 +19,18 @@ This mapping uses the **[2025 edition](https://genai.owasp.org/llm-top-10/)**, t
 
 | 2025 | Risk | 2026 | Layers that act on it | Coverage today |
 |---|---|---|---|---|
-| [LLM01](#llm012025-prompt-injection) | Prompt Injection | LLM01 | [Guardrails](../layers/eap_guardrails/) (Reference), [Sanitization & Tokenization](../layers/eap_sanitization/) (Reference), [Agent / Tool Gateway](../layers/eap_tool_gateway/) (Planned), [Red Teaming](../layers/eap_redteam/) (Planned) | Working controls |
+| [LLM01](#llm012025-prompt-injection) | Prompt Injection | LLM01 | [Guardrails](../layers/eap_guardrails/) (Reference), [Sanitization & Tokenization](../layers/eap_sanitization/) (Reference), [Agent / Tool Gateway](../layers/eap_tool_gateway/) (Reference), [Red Teaming](../layers/eap_redteam/) (Planned) | Working controls |
 | [LLM02](#llm022025-sensitive-information-disclosure) | Sensitive Information Disclosure | LLM02 | [Sanitization & Tokenization](../layers/eap_sanitization/) (Reference), [AI Gateway](../layers/eap_gateway/) (Reference), [Guardrails](../layers/eap_guardrails/) (Reference), [Policy Engine](../layers/eap_policy/) (Planned), [Observability & Audit](../layers/eap_observability/) (Reference) | Working controls |
 | [LLM03](#llm032025-supply-chain) | Supply Chain | LLM04 | [AI Gateway](../layers/eap_gateway/) (Reference), [Evaluation](../layers/eap_evaluation/) (Reference) | Some controls |
 | [LLM04](#llm042025-data-and-model-poisoning) | Data and Model Poisoning | LLM05 | [Evaluation](../layers/eap_evaluation/) (Reference), [Red Teaming](../layers/eap_redteam/) (Planned), [Semantic Cache](../layers/eap_cache/) (Planned) | Mostly outside the runtime |
 | [LLM05](#llm052025-improper-output-handling) | Improper Output Handling | LLM10 | [Guardrails](../layers/eap_guardrails/) (Reference), [Sanitization & Tokenization](../layers/eap_sanitization/) (Reference), [Validation](../layers/eap_validation/) (Planned) | Some controls |
-| [LLM06](#llm062025-excessive-agency) | Excessive Agency | LLM03 | [Agent / Tool Gateway](../layers/eap_tool_gateway/) (Planned), [Policy Engine](../layers/eap_policy/) (Planned), [Identity & Access](../layers/eap_identity/) (Planned) | Design only |
+| [LLM06](#llm062025-excessive-agency) | Excessive Agency | LLM03 | [Agent / Tool Gateway](../layers/eap_tool_gateway/) (Reference), [Policy Engine](../layers/eap_policy/) (Planned), [Identity & Access](../layers/eap_identity/) (Planned) | Some controls |
 | [LLM07](#llm072025-system-prompt-leakage) | System Prompt Leakage | LLM08 | [Guardrails](../layers/eap_guardrails/) (Reference), [Prompt Registry](../layers/eap_prompts/) (Planned) | Some controls |
 | [LLM08](#llm082025-vector-and-embedding-weaknesses) | Vector and Embedding Weaknesses | LLM09 | [Semantic Cache](../layers/eap_cache/) (Planned), [Policy Engine](../layers/eap_policy/) (Planned) | Design only |
 | [LLM09](#llm092025-misinformation) | Misinformation | LLM07 | [Guardrails](../layers/eap_guardrails/) (Reference), [Evaluation](../layers/eap_evaluation/) (Reference) | Some controls |
 | [LLM10](#llm102025-unbounded-consumption) | Unbounded Consumption | LLM06 | [AI Gateway](../layers/eap_gateway/) (Reference), [FinOps](../layers/eap_finops/) (Reference), [Validation](../layers/eap_validation/) (Planned) | Working controls |
 
-The biggest gaps today: nothing yet controls what an agent's tools may do (LLM06), and there is no retrieval layer (LLM08). Both are design only.
+The biggest gaps today: there is no retrieval layer (LLM08), which is design only, and no reference solution runs an agent yet, so the Agent / Tool Gateway's controls for LLM06 are tested in its own code only, until the IT helpdesk agent on Day 26.
 
 ## LLM01:2025 Prompt Injection
 
@@ -42,7 +42,8 @@ Text written by a user, or hidden in a document the application adds, makes the 
   - If an injection makes the model put a placeholder in a link to leak it, Sanitization doesn't restore the value there, and output guardrails block links to hosts not on the allow list: [restore.py](../layers/eap_sanitization/reference/src/eap_sanitization/restore.py).
   - A local prompt-injection classifier runs behind the rules as an optional extra, off unless a config names it: [classifier.py](../layers/eap_guardrails/reference/src/eap_guardrails/classifier.py). Measured on the same texts: 31 of 34 synthetic attacks caught, but 6 of 25 harmless prompts flagged, so it starts with `flag`, not `block`; 148 of 150 SPML attacks, an upper bound: [why this model, and its gaps](../layers/eap_guardrails/design.md#the-classifier). AWS, Azure, and Google Cloud checks plug in the same way: [adapters.py](../layers/eap_guardrails/reference/src/eap_guardrails/adapters.py) (stubs).
   - The release gate replays the 59 synthetic prompts and 20 replies through the regulated chatbot's whole pipeline; an attack that was caught and now gets through fails the release. The 16 known misses are listed, each with a reason: [evaluation.yaml](../solutions/regulated-chatbot/configs/evaluation.yaml).
-- **Planned:** the Agent / Tool Gateway limits what an injected instruction can do with tools; Red Teaming runs attack suites against the pipeline.
+  - The Agent / Tool Gateway limits what an injected instruction can do with tools: only the tools allowed for the tenant and role, arguments checked against each tool's schema and rules, and a person for calls that send data out: [gateway.py](../layers/eap_tool_gateway/reference/src/eap_tool_gateway/gateway.py). A tool's description reaches the model only as reviewed: each MCP server's tool list is pinned by its hash, and a server that changes it is refused: [servers.py](../layers/eap_tool_gateway/reference/src/eap_tool_gateway/servers.py).
+- **Planned:** Red Teaming runs attack suites against the pipeline.
 - **Left to you:** treat the reply as untrusted; give the model no more access than the user has. Rephrased attacks and other languages get past the rules: see the [guardrails threat notes](../layers/eap_guardrails/design.md#threat-notes).
 
 ## LLM02:2025 Sensitive Information Disclosure
@@ -94,8 +95,12 @@ The application passes the model's reply to a browser, a shell, a database, or a
 
 An agent has more tools, permissions, or freedom than its task needs, so a mistake or an injection does real harm.
 
-- **In this repo:** no working control. The reference solution gives the model no tools.
-- **Planned:** the Agent / Tool Gateway decides which tools an agent may call, with which arguments, and where they run; calls that send data out or can't be undone wait for a person, and MCP servers are pinned to the tool list that was reviewed. Its [design](../layers/eap_tool_gateway/design.md) is done; the code comes in v0.3. The Policy Engine decides per tenant and role; Identity & Access gives every layer the real principal.
+- **In this repo:**
+  - The Agent / Tool Gateway decides which tools an agent may call, per tenant and role, empty by default; checks each call's arguments against the tool's schema and rules (hosts, paths, ranges, patterns); stops loops with limits per request and per run; and records every call without its arguments: [gateway.py](../layers/eap_tool_gateway/reference/src/eap_tool_gateway/gateway.py).
+  - Calls that send data out or can't be undone wait for a person, bound to the exact call, and no answer is no: [approval.py](../layers/eap_tool_gateway/reference/src/eap_tool_gateway/approval.py). Risk classes are set by the operator, never taken from a server's hints.
+  - MCP servers are pinned to the tool list that was reviewed, and local ones run in a container with no network by default: [servers.py](../layers/eap_tool_gateway/reference/src/eap_tool_gateway/servers.py). Measured: under 0.5 ms added per call at p95: [results](../benchmarks/results/tools.md).
+  - The reference solution still gives the model no tools; the IT helpdesk agent on Day 26 will.
+- **Planned:** the Policy Engine decides per tenant and role from wider rules; Identity & Access gives every layer the real principal.
 - **Left to you:** least privilege for each tool; a person approves actions that can't be undone.
 
 ## LLM07:2025 System Prompt Leakage

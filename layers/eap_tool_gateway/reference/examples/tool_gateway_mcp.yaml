@@ -1,0 +1,38 @@
+# An example Tool Gateway config with an MCP server, with synthetic names. The tools come from
+# the server; this file pins its command and its tool list, and sets what the operator decides:
+# each tool's risk class and argument rules, and who may call what. A tool the server offers
+# but this file doesn't list is never registered. Needs the mcp extra.
+#
+# Print the server's tools and the hash for review, from the repository's root:
+#   uv run python -m eap_tool_gateway pin helpdesk --config layers/eap_tool_gateway/reference/examples/tool_gateway_mcp.yaml
+tool_gateway:
+  servers:
+    helpdesk:
+      transport: stdio
+      # `process`, so the example runs without a container runtime. Use the default,
+      # `container`, for a server you didn't write.
+      runs_in: process
+      # Run as given, with no shell, from the folder the gateway runs in.
+      command: [python, layers/eap_tool_gateway/reference/examples/helpdesk_mcp_server.py]
+      env: []                 # the NAMES of the variables it may have, never their values
+      tools_sha256: "546a54da66be575fda3fdeba5c7302131dae4d5933b2b161a751100eafc67db6"
+    # A server in a container: no network, a read-only file system, no privileges, and the
+    # image by its digest, never a tag.
+    # crm:
+    #   runs_in: container
+    #   image: "registry.example.com/crm-mcp@sha256:<64 hex digits>"
+    #   env: [CRM_TOKEN]
+    #   tools_sha256: "<the hash pin prints>"
+  tools:
+    helpdesk.search_tickets:
+      risk: read
+      rules:
+        status: {pattern: "open|pending|closed"}
+    helpdesk.add_comment:
+      risk: write             # the server's hint says read-only; the config decides
+      rules:
+        ticket_id: {pattern: "T-[0-9]{1,6}"}
+  allow:
+    tenant-a:
+      helpdesk-agent: [helpdesk.search_tickets, helpdesk.add_comment]
+      supervisor: [helpdesk.search_tickets]

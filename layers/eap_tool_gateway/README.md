@@ -1,6 +1,6 @@
 # 12 · Agent / Tool Gateway
 
-**Maturity:** ⚪ Planned. The design is done, and most of the code runs: tools in the process, checked, approved, and recorded, with real values only where a tool lists them. MCP servers, sandboxes, and an agentic reference solution come next, in v0.3.
+**Maturity:** 🟢 Reference. Tools in the process and from pinned MCP servers are checked, approved, and recorded, with real values only where a tool lists them; the time a call adds is measured. An agentic reference solution comes next, in v0.3.
 
 > Controls which tools an agent may call, with which arguments, and where they run.
 
@@ -10,7 +10,7 @@ Without it, an agent can call any tool it was given with any arguments the model
 
 ## How it works
 
-The first four rows run today, in [reference/](reference/), and the last one in the pipeline; MCP servers come next. Every example is synthetic.
+The first five rows run in [reference/](reference/), and the last one in the pipeline. Every example is synthetic.
 
 | | Example | Result |
 |---|---|---|
@@ -28,7 +28,7 @@ The first four rows run today, in [reference/](reference/), and the last one in 
 | **Where** | Not a pipeline layer: between an agent and its tools. The agent's runtime sends every tool call through it |
 | **Why there** | The pipeline checks text to and from the model; tool calls are actions, and need their own checks |
 | **When it fails** | Closed: the call doesn't run, and the agent gets a refusal code it can report |
-| **Today** | The pipeline carries tool calls ([ADR-0005](../../adr/0005-tool-calls.md)); the gateway runs tools in the process, with allowlists, argument checks, limits, approval, real values only in listed arguments, and an audit record per call. No reference solution uses it yet |
+| **Today** | The pipeline carries tool calls ([ADR-0005](../../adr/0005-tool-calls.md)); the gateway runs tools in the process and from pinned MCP servers over stdio, with allowlists, argument checks, limits, approval, real values only in listed arguments, and an audit record per call. It adds under 0.5 ms a call at p95 ([benchmark](../../benchmarks/results/tools.md)). No reference solution uses it yet |
 
 ## Key decisions
 
@@ -38,9 +38,9 @@ The first four rows run today, in [reference/](reference/), and the last one in 
 | Arguments | The tool's JSON Schema with no extra properties, then rules per argument: hosts, paths, ranges | Arguments are model output | Trust the tool to check |
 | Personal data in arguments | Placeholders by default; listed arguments get the real value from the user's own scope | A tool gets only the data it needs | Never restore; restore everything |
 | Which calls need a person | By risk class, set by the operator: `send` and `irreversible` by default | Approval on the few calls that matter, so people keep reading | A flag per tool; every call |
-| MCP servers | Listed and pinned: package version and hash for local servers, and the hash of the reviewed tool list for every server | A server that changes after review is stopped | Trust the server; a registry's metadata |
+| MCP servers | Listed and pinned: the exact command, or a container image by its digest, and the hash of the reviewed tool list | A server that changes after review is stopped | Trust the server; a registry's metadata |
 | Credentials | One per server, never the user's token passed through | As the MCP specification requires; the gateway decides per user | The user's token |
-| Where tools run | In a sandbox with no network by default; in the process only for your own read-only tools | Tools are code that model output drives | All in the process |
+| Where tools run | Local servers in a container with no network by default; in the process only for your own tools | Tools are code that model output drives | All in the process |
 
 The reasons and trade-offs are in [design.md](design.md).
 
@@ -64,10 +64,11 @@ The reasons and trade-offs are in [design.md](design.md).
 | [design.md](design.md) | Where it sits, the registry and allowlists, argument checks, personal data in arguments, approval, MCP servers, sandboxes, limits, the audit record, configuration, patterns, decision guide, failure behavior, threat notes, tooling |
 | [extension-points.md](extension-points.md) | Tools, runners, argument rules, approvers, server review, with the worked example: adding an MCP server |
 | [checklist.md](checklist.md) | Targets, risks and limits, anti-patterns, production readiness |
-| [reference/](reference/) | The code so far: the registry, allowlists, argument checks, limits, approval, the data guard, the runner for tools in the process, and the audit record; an [example config](reference/examples/tool_gateway.yaml) |
+| [reference/](reference/) | The code: the registry, allowlists, argument checks, limits, approval, the data guard, tools in the process, pinned MCP servers with the `pin` command, and the audit record. Example configs for [tools in the process](reference/examples/tool_gateway.yaml) and for [an MCP server](reference/examples/tool_gateway_mcp.yaml), with a [synthetic helpdesk server](reference/examples/helpdesk_mcp_server.py) |
 
 ## Status and roadmap
 
-- **Now:** tools run in the process, and every call is checked against the allowlist, its schema and rules, and the limits, waits for a person if its class needs one, gets real values only in the arguments it lists, and leaves an audit record.
-- **Done in v0.3:** the contract changes for tool calls ([ADR-0005](../../adr/0005-tool-calls.md)); the registry, allowlists, argument checks, limits, and audit record (Day 24); approval and the data guard (Day 25).
-- **Next (v0.3):** pinned MCP servers, refused with `server_changed` when they change; the sandbox options that can be tested offline; the time a call adds. Then an IT helpdesk agent as the reference solution, with its Evaluation suites; the threat notes join the platform threat model.
+- **Now:** tools run in the process or on MCP servers pinned by their command and tool list, and every call is checked against the allowlist, its schema and rules, and the limits, waits for a person if its class needs one, gets real values only in the arguments it lists, and leaves an audit record. A server whose tools change is refused with `server_changed`.
+- **Done in v0.3:** the contract changes for tool calls ([ADR-0005](../../adr/0005-tool-calls.md)); the registry, allowlists, argument checks, limits, and audit record (Day 24); approval and the data guard (Day 25); pinned MCP servers, the container and process runners, and the time a call adds (Day 25). The threat notes are in the [platform threat model](../../governance/threat-model.md#agent-tools).
+- **Next (v0.3):** an IT helpdesk agent as the reference solution, with its Evaluation suites.
+- **Later:** remote MCP servers over HTTP; an egress list for containers, through a proxy; gVisor and microVMs; a shared store for the limits.

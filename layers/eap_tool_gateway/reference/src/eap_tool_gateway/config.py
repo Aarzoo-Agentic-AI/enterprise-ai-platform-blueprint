@@ -1,7 +1,8 @@
-"""The gateway's configuration: limits, risk classes, argument rules, and allowlists.
+"""The gateway's configuration: limits, risk classes, argument rules, MCP servers, allowlists.
 
 The file is reviewed like code. It names tools; their code and schemas are registered in code
-(see `Tool`), so the file can't make the gateway run anything it wasn't given.
+(see `Tool`), or come from an MCP server whose command and tool list it pins, so the file can't
+make the gateway run anything that wasn't reviewed.
 """
 
 from __future__ import annotations
@@ -102,9 +103,58 @@ class ToolConfig(_Strict):
     default: a tool gets placeholders."""
 
 
+ServerName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z0-9_-]{1,64}$")]
+EnvName = Annotated[str, StringConstraints(pattern=r"^[A-Za-z_][A-Za-z0-9_]{0,63}$")]
+Digest = Annotated[str, StringConstraints(pattern=r"^[0-9a-f]{64}$")]
+Image = Annotated[
+    str, StringConstraints(pattern=r"^[a-z0-9][a-z0-9._/:-]{0,254}@sha256:[0-9a-f]{64}$")
+]
+"""A container image pinned by its digest, as `name@sha256:<64 hex>`: a tag can be moved."""
+Argument = Annotated[str, StringConstraints(min_length=1, max_length=4096, pattern=r"^[^\x00]*$")]
+
+
+class ServerConfig(_Strict):
+    """A local MCP server, started by the gateway and spoken to over its stdin and stdout.
+
+    Remote servers over HTTP are designed, not built: `transport` takes only `stdio`.
+    """
+
+    transport: Literal["stdio"] = "stdio"
+    runs_in: Literal["container", "process"] = "container"
+    """`container` by default: no network, a read-only file system, and no privileges.
+    `process` runs the command on the host, for servers you wrote and review like code."""
+    command: tuple[Argument, ...] = ()
+    """`process`: the program and its arguments, run as given, with no shell. `container`: the
+    arguments after the image, if the image needs any."""
+    image: Image | None = None
+    """`container`: the image, by its digest."""
+    env: tuple[EnvName, ...] = ()
+    """The names of the variables the server gets from the gateway's environment, never the
+    values, which stay out of this file."""
+    tools_sha256: Digest
+    """The SHA-256 of the server's tool list as it was reviewed; `python -m eap_tool_gateway pin`
+    prints it. A list that hashes differently is refused with `server_changed`."""
+    connect_timeout_s: float = Field(default=10, gt=0, le=300)
+    memory_mb: int = Field(default=256, ge=16, le=65_536)
+    """`container`: its memory limit."""
+    pids: int = Field(default=64, ge=8, le=4096)
+    """`container`: how many processes it may run."""
+
+    @model_validator(mode="after")
+    def _runs(self) -> ServerConfig:
+        if self.runs_in == "process" and (not self.command or self.image is not None):
+            raise ValueError("a server that runs in the process needs a command and no image")
+        if self.runs_in == "container" and self.image is None:
+            raise ValueError("a server that runs in a container needs an image, by its digest")
+        return self
+
+
 class ToolGatewayConfig(_Strict):
     limits: Limits = Field(default_factory=Limits)
     approval: Approval = Field(default_factory=Approval)
+    servers: dict[ServerName, ServerConfig] = Field(default_factory=dict)
+    """MCP servers, by name. A tool `name.tool` comes from the server `name` if it is listed
+    here; a tool in the process can't take a listed server's name."""
     tools: dict[ToolName, ToolConfig] = Field(default_factory=dict)
     allow: dict[Name, dict[Name, tuple[ToolName, ...]]] = Field(default_factory=dict)
     """Tenant -> role -> tools. Empty by default: a tenant or role not listed can call nothing."""

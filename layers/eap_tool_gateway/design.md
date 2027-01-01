@@ -1,6 +1,6 @@
 # Agent / Tool Gateway: Design
 
-Designed in v0.2, built in v0.3 with an agentic reference solution. The code ([reference/](reference/)) runs the registry, the allowlist, the argument checks, the limits, the runner for tools in the process, and the audit record (Day 24), and approval and the data guard (Day 25). MCP servers and sandboxes are designed here and come next.
+Designed in v0.2, built in v0.3 with an agentic reference solution. The code ([reference/](reference/)) runs the registry, the allowlist, the argument checks, the limits, the runner for tools in the process, and the audit record (Day 24), and approval, the data guard, and pinned MCP servers in a container or a process (Day 25). Remote MCP servers, egress lists, gVisor, and microVMs are designed here, not built.
 
 ## Goals and non-goals
 
@@ -77,7 +77,7 @@ flowchart LR
 | Data guard | Restores personal data only into the arguments the tool lists, from the user's own vault scope ([below](#personal-data-in-arguments)) |
 | Approval | Holds calls whose risk class needs a person; binds each approval to the exact call |
 | Limits | Calls per request and per agent run, the same call repeated, the time per tool |
-| Runner | Runs the call where the config says: in the process, in a sandbox, or on an MCP server |
+| Runner | Runs the call where the config says: in the process, or on an MCP server, which runs in a container or as a process |
 | Result handler | Limits the result's size, checks it against the tool's output schema if it has one, and marks it as a `tool` result for the next request |
 | Audit record | One per call, through [Observability & Audit](../eap_observability/)'s chain |
 
@@ -151,18 +151,27 @@ The gateway is an MCP client to the servers it uses. Only servers listed in the 
 
 | | Local server (`stdio`) | Remote server (HTTP) |
 |---|---|---|
-| **Pinned by** | Package and exact version, and the SHA-256 of what is run | Its URL, fixed in the config |
+| **Pinned by** | The exact command, or a container image by its digest | Its URL, fixed in the config |
 | **Tools pinned by** | The SHA-256 of its tool list as reviewed: names, descriptions, input and output schemas, annotations | The same |
 | **Runs** | In a sandbox, with no network unless the config lists hosts; the exact command is in the config | On its owner's side; the gateway reaches only that URL |
 | **Credentials** | From the environment the gateway gives it, per server | The gateway's own, per server, from a secrets manager |
 
 **The tool list is checked, not trusted.** Each time the gateway connects, and when a server announces that its tools changed, it hashes the list again. If the hash differs from the pinned one, the server's tools are refused with `server_changed` until someone reviews the new list and updates the pin. This covers a server that changes its descriptions after it was approved; it doesn't cover a server that changes what a tool does while keeping its description.
 
+**In the code**, the gateway is a client built on the official [MCP Python SDK](https://pypi.org/project/mcp/), the optional `mcp` extra, and speaks to local servers over stdio; HTTP isn't built. `McpServers` starts every server the config lists and checks each one before any of its tools is registered:
+
+- **The pin** is the SHA-256 of the tool list in a canonical form: each tool's name, title, description, input and output schemas, and annotations, sorted by name, as JSON with sorted keys. `_meta` and icons aren't part of it, because the model never sees them. A tool added or removed changes the hash too. `python -m eap_tool_gateway pin SERVER --config FILE` starts the server, prints those parts for review, escaped so a description can't send control characters to the terminal or show text backwards, and prints the hash and whether it matches the config.
+- **At start,** a list that doesn't match its pin stops the gateway from starting: nothing that wasn't reviewed is registered. So does a configured tool the server doesn't offer. A tool the server offers but the config doesn't list is never registered, though the pin covers it.
+- **While it runs,** the gateway listens for changes (`subscriptions/listen` on MCP 2026-07-28, and the older `notifications/tools/list_changed`), and hashes the list again on each one. A list that differs, can't be listed, or stops being watched refuses the server's tools with `server_changed` for as long as the gateway runs, and `allowed` no longer offers them. Changing the list back doesn't lift it: only a restart with a reviewed pin does. A call whose server changed while it ran is refused too.
+- **Names** become `server.tool`. A server's tool whose name isn't 1 to 64 letters, digits, `_`, or `-` can't be configured, so it never runs; `pin` counts them. A tool in the process can't take a configured server's name.
+- **Results** pass on as text. An error result is `tool_error`, with `ToolReportedError` in the record and never its text; any other content, such as an image, is `tool_error` too.
+- **Risk classes** come from the config only; a server's `readOnlyHint` changes nothing.
+
 **Descriptions are reviewed when a server is added.** Tool descriptions go to the model, so instructions hidden in them reach it. They are checked once, at review, with Guardrails' input checks and by a person, and then kept fixed by the pin.
 
 **Tokens are never passed through.** The [MCP security best practices](https://modelcontextprotocol.io/specification/2026-07-28/basic/security_best_practices) say a server must not accept tokens that weren't issued for it. The gateway never forwards the agent's or the user's token to a server; it uses a credential issued for that server. Because one gateway credential then acts for many users, the allowlist and the vault scopes, not the server, decide what each user may do, and the server's credential gets only the access the listed tools need.
 
-**Other MCP features are off by default.** Resources and prompts from servers are treated like tool results. Sampling, a server asking the client to call a model, would go through the AI Gateway with a route and a budget, or not at all. Elicitation, a server asking the user for input, is passed to the application, never answered by the agent.
+**Other MCP features are off by default.** Resources and prompts from servers are treated like tool results. Sampling, a server asking the client to call a model, would go through the AI Gateway with a route and a budget, or not at all. Elicitation, a server asking the user for input, is passed to the application, never answered by the agent. In the code, none of them is offered: the client sets no sampling, elicitation, or roots handler, so a server that asks gets an error, and its call is `tool_error`. Resources and prompts aren't read.
 
 ## Where tools run
 
@@ -176,12 +185,19 @@ The gateway is an MCP client to the servers it uses. Only servers listed in the 
 
 Each tool's network is closed unless its config lists hosts. A sandbox without an egress limit still lets an injected call send data anywhere.
 
+**In the code**, a local server runs in one of two ways, set by `runs_in`:
+
+- **`container`, the default:** the gateway runs `docker run --rm --interactive` with `--network none`, `--read-only`, a small `/tmp` that can't run programs, `--cap-drop ALL`, `no-new-privileges`, the user `65534` (nobody), and limits on memory (no swap) and processes. The image must be named by its digest, `name@sha256:…`, because a tag can be moved. Variables are passed with `--env NAME`, by name only, so a value is never on a command line. Another runtime with the same flags, such as Podman, can be passed in code. The tests check this command line as text; nothing in the repository runs a container.
+- **`process`:** the command runs on the host, as given, with no shell. For servers you wrote and review like code, such as the [example](reference/examples/helpdesk_mcp_server.py).
+
+Either way, the server gets only the variables its config names, in `env`, plus a few the MCP SDK passes so that a program can start (`PATH`, the home folder, the user's name, and on Windows the system folders and `TEMP`); inside a container it sees only the named ones. A variable that isn't set stops the start. There is no egress list yet: a container has no network at all, and a server that needs one runs as a process or waits for an egress proxy.
+
 ## Limits
 
 - `calls_per_request` and `calls_per_run` stop loops; the same call with the same arguments three times in a row (`repeats`) stops the run with `tool_limit`. A stopped run stays stopped: every later call in it is refused.
 - Every call counts, refused or not, so a model that keeps sending bad calls is stopped too. A request is one model reply's calls; a run is what the agent's loop names with one `run_id`, and without one, the request is the run.
 - In the code, counts are kept in memory, per process: two copies of the gateway count separately, and only the latest `runs_tracked` runs are kept. A shared store, as for FinOps' spend, comes when a deployment needs one.
-- Each tool has a timeout; a call that times out is refused, and its sandbox is stopped.
+- Each tool has a timeout; a call that times out is refused. In the code, the call is cancelled and the server keeps running for the next one.
 - Results are limited in size before they go back to the agent.
 - [FinOps](../eap_finops/) meters the model calls a run makes, as today; metering a tool's own cost is designed for v0.3, with the `spend` class.
 
@@ -193,7 +209,7 @@ A tool's name is recorded only when the caller may call it; otherwise the record
 
 ## Configuration
 
-A sketch of `tool_gateway.yaml`. The code reads `limits`, `approval`, `tools` (with `risk`, `timeout_ms`, `rules`, and `personal_data`), and `allow` today, as in the [example](reference/examples/tool_gateway.yaml); `servers` comes next, and its names may change. Server addresses come from this file, which is reviewed like code, never from a request or the model.
+A sketch of `tool_gateway.yaml`. The code reads every part, as in the examples for [tools in the process](reference/examples/tool_gateway.yaml) and for [an MCP server](reference/examples/tool_gateway_mcp.yaml), except a remote server (`transport: http`), which isn't built. Server commands and addresses come from this file, which is reviewed like code, never from a request or the model.
 
 ```yaml
 tool_gateway:
@@ -209,12 +225,11 @@ tool_gateway:
   servers:
     crm:                              # a local MCP server
       transport: stdio
-      package: "pypi:example-crm-mcp==1.4.2"
-      sha256: "<hash of the package file>"
+      runs_in: container              # the default: no network, read-only, no privileges
+      image: "registry.example.com/crm-mcp@sha256:<64 hex digits>"
+      env: [CRM_TOKEN]                # the NAMES of its variables, never the values
       tools_sha256: "<hash of the tool list as reviewed>"
-      runs_in: container
-      egress: [crm.internal.example]
-    mail:                             # a remote MCP server
+    mail:                             # a remote MCP server: designed, not built
       transport: http
       url: "https://mail-tools.internal.example/mcp"
       tools_sha256: "<hash of the tool list as reviewed>"
@@ -260,7 +275,9 @@ tool_gateway:
 | Unknown or forbidden tool | Refused with `tool_not_allowed`; the same for both, so the agent can't probe what exists |
 | Arguments fail the schema or a rule | Refused with `arguments_invalid` and the rule's name |
 | Approval refused, or no answer in time | Refused with `approval_refused` or `approval_timeout` |
-| A server's tool list changed | Its tools refused with `server_changed` until the pin is updated |
+| A server's tool list changed | Its tools refused with `server_changed` until the pin is updated. At start, the gateway doesn't start |
+| A server can't be listed again, or stops being watched | Its tools refused with `server_changed`, as for a change: what can't be checked doesn't run |
+| A server answers with an error, or with something other than text | Refused with `tool_error`; `ToolReportedError` or `UnsupportedContent` in the record, never the error's text |
 | Too many calls, or the same call repeated | Refused with `tool_limit`; the run should end |
 | The tool times out | Refused with `tool_timeout`, a code of this layer |
 | The tool fails, or returns something other than text | Refused with `tool_error`; the error's type goes in the audit record, never its text, which can hold data |
@@ -270,32 +287,33 @@ tool_gateway:
 
 ## Threat notes
 
-Collected here on the design day. They join the [platform threat model](../../governance/threat-model.md) with the code in v0.3; until then, its out-of-scope line points here.
+Collected here on the design day, and updated with the code on Day 25. The [platform threat model](../../governance/threat-model.md) groups them under [Agent tools](../../governance/threat-model.md#agent-tools) and ranks the ones that matter most; a test keeps the two word for word the same.
 
 | Threat | Where it applies | Mitigation in this layer | Remaining risk |
 |---|---|---|---|
 | Injected instructions make the agent call a tool to send data out | Allowlist, arguments | Tools allowed per role; hosts listed per argument and per sandbox; `send` waits for a person | Misuse within what a tool is allowed; approvers who approve without reading |
-| Hidden instructions in a tool's description | MCP servers | Descriptions reviewed with Guardrails' checks and by a person when the server is added; kept fixed by the pin | Instructions the review misses |
-| A server changes its tools after review | MCP servers | The tool list's hash checked at every connection and change; tools refused until the pin is updated | A server that changes behavior without changing its descriptions |
+| Hidden instructions in a tool's description | MCP servers | Descriptions printed by `pin` for review, with Guardrails' checks and by a person, when the server is added; kept fixed by the pin | Instructions the review misses |
+| A server changes its tools after review | MCP servers | The tool list's hash checked at start and at every change notice; a list that differs, or can't be checked, refuses the server's tools until a restart with a reviewed pin | A server that changes behavior without changing its descriptions, or changes its list without saying so |
 | One server's tool shadows another's | Registry | Names are `server.tool` and unique | – |
 | Injected instructions in a tool result | Results | Results reach the model only as `tool` messages, checked by Guardrails as their own source; size limit | What the input checks miss (CHK-01) |
 | Arguments that reach other files or addresses: `..` in paths, internal URLs | Argument checks | JSON Schema with no extra properties; host and path rules, applied after resolving the path | Tools without rules for the arguments that matter |
 | Personal data restored into a third party's tool | Data guard | Placeholders by default; only listed arguments, from the user's own scope, never inside URLs | Listed tools receive real data, and keep it as long as their owner does |
 | The gateway's credential used for a user who may not use it (confused deputy) | MCP servers | No tokens passed through; a credential per server with only the access its listed tools need; the allowlist and scopes decide per user | One credential still acts for many users |
-| A local server runs harmful code on the host | Runner | Pinned by version and hash; run in a sandbox with no network by default | Escapes from a container; choose gVisor or a microVM |
+| A local server runs harmful code on the host | Runner | The exact command, or an image by its digest; by default in a container with no network, a read-only file system, no privileges, and only the variables it names | Escapes from a container; servers run as a process; choose gVisor or a microVM |
 | Approval given without reading, or for a call other than the one shown | Approval | The call itself shown, never a summary by the model; bound to its exact arguments, once; no answer is no | People who approve many calls |
 | Loops and runaway calls | Limits | Calls per request and per run; repeated calls stopped; timeouts; FinOps budgets for the model calls | Cost within the limits; a tool's own cost until it is metered |
 | A tool's hints trusted as its risk | Registry | Risk class set by the operator; hints ignored, as the specification requires | A wrong class in the config |
 | Arguments or results in logs and the audit trail | Audit record | Tool, decision, and codes only; errors by type | The tool's own logs |
-| A server uses sampling or elicitation to reach the model or the user | MCP servers | Off by default; sampling only through the AI Gateway with a route and a budget; elicitation passed to the application | – |
+| A server uses sampling or elicitation to reach the model or the user | MCP servers | Never offered: the client sets no sampling, elicitation, or roots handler, so a server that asks gets an error | – |
 | The application names the user, so roles can be claimed | Allowlist | Roles from the principal the application's server sets, never from text | Until Identity & Access exists (ACC-07) |
 
 ## Tooling landscape (as of 2026-12)
 
-Public, verifiable facts only, checked on 2026-12-15. Tools here are options to compare or plug in, not endorsements.
+Public, verifiable facts only, checked on 2026-12-15, except where a row gives its own date. Tools here are options to compare or plug in, not endorsements.
 
 | Tool | Type | Fits which pattern | Notes |
 |---|---|---|---|
+| [MCP Python SDK](https://pypi.org/project/mcp/) | Open source (MIT) | The gateway as a client: the optional `mcp` extra | Checked on 2026-12-31: version 2.4.1, uploaded to PyPI on 2026-12-23, for Python 3.11 and later; speaks MCP 2026-07-28 and older versions, and connects to a server in memory for tests. Brings Starlette, Uvicorn, `httpx2`, `pyjwt[crypto]`, OpenTelemetry's API, and `pywin32` on Windows; all under MIT, BSD, Apache-2.0, or the PSF license |
 | [Model Context Protocol](https://modelcontextprotocol.io/specification/2026-07-28) | Open specification | Servers and the gateway as a client | Version 2026-07-28. "There SHOULD always be a human in the loop with the ability to deny tool invocations"; tools have an input schema; annotations are untrusted unless from trusted servers; servers must not accept tokens not issued for them |
 | [MCP Registry](https://modelcontextprotocol.io/registry/about) | Open, run by the MCP project | Finding servers | In preview: "Breaking changes or data resets may occur". Holds metadata that points to packages, not the code, and leaves security scanning to package registries and others |
 | [Docker MCP Gateway](https://docs.docker.com/ai/mcp-catalog-and-toolkit/mcp-gateway/) | Open source; a governed version is invite-only | MCP proxy, sandbox | Runs MCP servers "in isolated Docker containers with restricted privileges, network access, and resource usage"; injects credentials |

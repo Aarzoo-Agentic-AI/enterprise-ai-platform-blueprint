@@ -13,18 +13,18 @@ Progress is tracked in milestones called "days": [PLAN.md](PLAN.md) holds the pl
 Requires uv and Python 3.12+. Everything runs through `tasks.py`, which is the same on every OS:
 
 ```
-uv sync --all-packages --extra otel     # set up; otel is needed for mypy on Observability
+uv sync --all-packages --extra otel --extra mcp  # set up; mypy needs otel and mcp
 uv run tasks.py demo                    # the regulated chatbot, offline, with mock models
 uv run tasks.py test                    # pytest over the whole workspace
 uv run tasks.py lint                    # ruff check, ruff format --check, mypy (strict)
 uv run tasks.py links                   # checks every Markdown link and anchor
 uv run tasks.py eval --strict           # the release gate (what CI runs)
-uv run tasks.py bench [name] [--write]  # sanitization | guardrails | gateway | finops | layers
+uv run tasks.py bench [name] [--write]  # sanitization | guardrails | gateway | finops | layers | tools
 uv lock --check                         # the lockfile matches every pyproject.toml
 ```
 
 - One test: `uv run pytest layers/eap_guardrails/reference/tests/test_eap_guardrails_classifier.py -k window`. Pytest runs with `--import-mode=importlib`, so test file names can repeat across layers; `-q` is already in `addopts`.
-- `uv sync` without an extra removes it if it was installed. Optional extras are `presidio` (Sanitization) and `classifier` (Guardrails). The classifier also needs `uv run python -m eap_guardrails fetch protectai-deberta-v3-base-injection-v2`, which downloads into the git-ignored `.eap/models/`. Tests that need an extra or the model are skipped without it.
+- `uv sync` without an extra removes it if it was installed. Optional extras are `presidio` (Sanitization), `classifier` (Guardrails), and `mcp` (the Agent / Tool Gateway's MCP servers). The classifier also needs `uv run python -m eap_guardrails fetch protectai-deberta-v3-base-injection-v2`, which downloads into the git-ignored `.eap/models/`. Tests that need an extra or the model are skipped without it.
 - `bench --write` needs a benchmark name, because timings differ on every run. Thresholds are fixed before a run, and nothing is tuned on benchmark data.
 - New layer: `uv run scripts/new_layer.py <name> "<Title>" --number NN --summary "..."` (add `--maturity planned` for a stub). It generates the layer from [templates/layer/](templates/layer/).
 - CI ([.github/workflows/ci.yml](.github/workflows/ci.yml)) runs only by hand (`workflow_dispatch`): sync, lint, links, test, `eval --strict` and the demo on Windows and Linux, plus gitleaks over the history. Don't turn on push triggers.
@@ -38,7 +38,7 @@ A **uv workspace** with no installable root. The members are `contracts`, `pipel
 - **[pipeline/](pipeline/) (`eap_pipeline`)** runs layers by name in four stages, `pre`, `call`, `post` and `finally`, in the order given by a `pipeline.yaml`. `Pipeline(config, layers, call)` matches config names to layer objects, and the stage in the config must match the layer's own stage. Each layer works on a deep copy of the context, with its own timeout and fail mode (open or closed). A block in `pre` or `post` stops the request. In `finally` it can't, so it is recorded as a flag. Streaming `post` layers get the reply chunk by chunk; other `post` layers get it buffered. Layers are shared between requests, so per-request state goes in `context.metadata[layer.name]`.
 - **[providers/](providers/)**: `mock` (the default, offline) and `hosted` (OpenAI, Groq, Anthropic and Gemini, tested offline only; `tasks.py live` is the only path that calls them, and never from tests or CI).
 - **A solution puts it together.** [solutions/regulated-chatbot/](solutions/regulated-chatbot/) `chatbot.parts()` loads every layer from `configs/*.yaml` and wires the mock models into the gateway. `build()` makes the `Pipeline`. The demo, the HTTP service (`serve.py`, through the gateway's FastAPI service) and the release gate (`evaluate.py`, with `configs/evaluation.yaml`) all start from there.
-- **Each layer folder** in [layers/](layers/) has the same docs: `README.md` (with a maturity badge, Reference or Planned), `design.md` (with threat notes and a dated tooling landscape), `extension-points.md` and `checklist.md`. Reference layers also have code in `reference/`. Planned layers have only an interface stub at version 0.0.1, except the Agent / Tool Gateway, whose code is being built in v0.3. Six layers are Reference: gateway, sanitization, guardrails, finops, observability and evaluation.
+- **Each layer folder** in [layers/](layers/) has the same docs: `README.md` (with a maturity badge, Reference or Planned), `design.md` (with threat notes and a dated tooling landscape), `extension-points.md` and `checklist.md`. Reference layers also have code in `reference/`. Planned layers have only an interface stub at version 0.0.1. Seven layers are Reference: gateway, sanitization, guardrails, finops, observability, evaluation and tool_gateway. The Agent / Tool Gateway isn't a pipeline layer: an agent's runtime calls it for each tool call, and `McpServers` connects the MCP servers its config pins.
 - **[governance/](governance/)**: the platform threat model, plus the OWASP LLM Top 10 and NIST AI RMF 1.0 mappings.
 
 ## Tests that tie docs to code

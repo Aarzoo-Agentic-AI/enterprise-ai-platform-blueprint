@@ -87,6 +87,7 @@ From the [benchmarks](benchmarks/README.md), which state each dataset, baseline,
 | | Rules: injection-style attacks 16/60 (27%), other attacks 0/90, 0/150 harmless flagged. Classifier: 148/150 attacks (99%), an upper bound, and 12/150 harmless flagged (8%); p50 63 ms per prompt on a CPU | [SPML prompt injection](benchmarks/DATASETS.md#spml-chatbot-prompt-injection), sample of 300 |
 | AI Gateway | Time added in the pipeline: p50 0.19 ms, p95 0.36 ms | Mock model |
 | FinOps | Costs: 9 of 9 the same as prices worked out by hand | Synthetic requests |
+| Agent / Tool Gateway | Time added per call: p50 0.07 ms, p95 0.12 ms; for a tool on an MCP server, p95 0.06 ms | Synthetic tools and MCP server |
 | All layers | Whole allowed request: p50 1.99 ms, p95 4.49 ms. The largest part is the hash-chained audit record, about 0.5 ms | [Regulated chatbot](solutions/regulated-chatbot/), mock model |
 
 Before a release, the regulated chatbot's [release gate](solutions/regulated-chatbot/README.md#release-gate) replays the synthetic sets through its whole pipeline: 239 checks, 58 of them known failures, each listed with its reason; every other check must pass. It checks what the platform's layers do, with a test model, not how good a model's answers are.
@@ -140,7 +141,7 @@ Existing tools appear as **plug-in options** behind the shared interfaces.
 | 09 | [Semantic Cache](layers/eap_cache/) | Reuses answers to similar prompts, per tenant | ⚪ Planned |
 | 10 | [Prompt Registry](layers/eap_prompts/) | Versioned prompt templates | ⚪ Planned |
 | 11 | [Identity & Access](layers/eap_identity/) | SSO/OIDC, API keys, service accounts | ⚪ Planned |
-| 12 | [Agent / Tool Gateway](layers/eap_tool_gateway/) | Tool allowlists, argument checks, approval by a person, pinned MCP servers, sandboxing: designed | ⚪ Planned |
+| 12 | [Agent / Tool Gateway](layers/eap_tool_gateway/) | Tool allowlists, argument checks, approval by a person, pinned MCP servers, sandboxing | 🟢 Reference |
 | 13 | [Red Teaming](layers/eap_redteam/) | Automated attack suites against the pipeline | ⚪ Planned |
 
 **Maturity levels:** ⚪ Planned (README and interface stub) · 🟢 Reference (design docs, runnable skeleton, at least one measured number) · 🔵 Working (extended implementation with plug-ins). No layer is production-ready: this is a proof of concept.
